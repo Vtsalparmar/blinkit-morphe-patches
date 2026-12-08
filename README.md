@@ -45,3 +45,7 @@ Replace new color-table values with four file-based solid-color drawable backgro
 ## Alpha 11 candidate
 
 Custom icon gallery now uses a rounded, fully themed custom dialog with native-style fixed header/footer, dedicated Cancel/Apply icon buttons, and selection/window animations. Profile and patch Settings activity transitions are scoped to those screens; OS reduced-motion setting respected. Both video patches and their in-app controls removed; original video playback untouched. New optional `Order Again opens order history` patch intercepts only the explicit Home bottom-tab click matching exact visible Order Again title and calls the existing login-required Your orders route; normal tab behavior remains fallback. Native history opens as a separate screen, not a fabricated or embedded duplicate list. 11 selectable patches. Device testing required.
+
+## Alpha 12 candidate
+
+Replaces the Alpha 11 Order Again activity shortcut with an in-tab native fragment substitution. The original tab selection, fragment manager, cache, lifecycle, and navigation remain in control. Exact original authenticated order-history model is resolved via the stock model resolver and only expected history endpoints and fragment classes accepted; if login or model checks fail, use stock fragment. Closing transitions on Profile and Settings use a single 150 ms outgoing translation, no incoming fade. Opening transitions and gallery unchanged. Device verification required, including logout/account changes and repeat tab switching.

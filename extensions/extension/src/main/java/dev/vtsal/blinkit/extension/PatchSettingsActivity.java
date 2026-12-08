@@ -29,7 +29,7 @@ public final class PatchSettingsActivity extends Activity {
         {"refresh","Prefer 120 Hz refresh rate","Requests a supported high refresh rate."},
         {"settings","In-app patch settings","Local controls, adaptive icon gallery and patch details."},
         {"system_appearance","Default to system appearance","Fresh installations follow the system unless a theme is explicitly selected."},
-        {"order_history","Order Again opens order history","Uses the original authenticated order history page."}
+        {"order_history","Order history inside Order Again","Uses the original authenticated history fragment inside the native tab."}
     };
     @Override public void onCreate(Bundle b){
         renderedDark=SettingsStyle.dark(this);
@@ -90,7 +90,7 @@ public final class PatchSettingsActivity extends Activity {
         section("Patch information");
         int count=0;for(String[] d:details)if(installed(d[0]))count++;
         addRow("Patch details",count+" of "+details.length+" patches applied",()->render(true));
-        addRow("Community patches","Alpha 11 · Unofficial Blinkit modification",null);
+        addRow("Community patches","Alpha 12 · Unofficial Blinkit modification",null);
         TextView foot=SettingsStyle.text(this,"Other patch-time options, including custom icon colors, remain in Morphe Manager.",12,SettingsStyle.secondary(this),false);
         foot.setPadding(dp(4),dp(12),dp(4),0);content.addView(foot);
     }

@@ -10,21 +10,22 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val NAV = "Lcom/blinkit/consumerapp/ui/bottomnavbar/BottomNavBar;"
+private const val CONTROLLER = "Lcom/blinkit/consumerapp/ui/bottomnavbar/i;"
 private const val TAB = "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigData\$BottomNavBarData\$TabData;"
-private object BottomTabClick : Fingerprint(
-    definingClass = "Lcom/blinkit/commons/ui/ui/customviews/customStripView/g;",
-    name = "onClick", parameters = listOf("Landroid/view/View;"), returnType = "V"
+private const val STATE = "Lcom/blinkit/quickdelivery/config/constants/FetchConfigState;"
+private object NativeTabFragment : Fingerprint(
+    definingClass = CONTROLLER, name = "u",
+    parameters = listOf(TAB, STATE), returnType = "V"
 )
 @Suppress("unused")
 val orderAgainHistory = patch(
-    name = "Order Again opens order history",
-    description = "Open the original authenticated Your orders page when the Order Again bottom tab is tapped. All other tabs and native order actions remain untouched.",
+    name = "Order history inside Order Again",
+    description = "Use the original authenticated order history fragment inside Blinkit's existing bottom-tab container, without launching an activity. Preserve tab selection, navigation and native order actions.",
     default = false
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
@@ -33,31 +34,44 @@ val orderAgainHistory = patch(
             versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = true))))
     extendWith("extensions/extension.mpe")
     execute {
-        val m = BottomTabClick.method
-        check(m.accessFlags == 17 && m.implementation?.registerCount == 22)
+        val m = NativeTabFragment.method
+        check(m.accessFlags == 17 && m.implementation?.registerCount == 23)
         val code = checkNotNull(m.implementation).instructions.toList()
-        fun cast(index: Int, type: String, reg: Int): Boolean {
-            val i = code.getOrNull(index) ?: return false
-            return i.opcode == Opcode.CHECK_CAST && (i as? OneRegisterInstruction)?.registerA == reg &&
-                ((i as? ReferenceInstruction)?.reference as? TypeReference)?.type == type
+        fun call(i: Int, owner: String, name: String, args: List<String>, result: String): Boolean {
+            val ref = (code.getOrNull(i) as? ReferenceInstruction)?.reference as? MethodReference ?: return false
+            return ref.definingClass == owner && ref.name == name &&
+                ref.parameterTypes.map { it.toString() } == args && ref.returnType == result
         }
         val sites = code.indices.filter { i ->
-            cast(i, NAV, 0) && cast(i+1, "Landroid/content/Context;", 11) && cast(i+2, TAB, 10)
+            val put = code[i] as? FiveRegisterInstruction
+            val next = code.getOrNull(i+1)
+            val field = (next as? ReferenceInstruction)?.reference as? FieldReference
+            code[i].opcode == Opcode.INVOKE_INTERFACE &&
+                call(i, "Ljava/util/Map;", "put", listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), "Ljava/lang/Object;") &&
+                put?.registerCount == 3 && put.registerC == 5 && put.registerD == 2 && put.registerE == 8 &&
+                next?.opcode == Opcode.IGET_OBJECT && field?.definingClass == CONTROLLER &&
+                field.name == "b" && field.type == "Landroid/widget/FrameLayout;" &&
+                (next as? TwoRegisterInstruction)?.registerA == 0 && next.registerB == 1 &&
+                call(i+2, "Landroid/view/View;", "getId", emptyList(), "I") &&
+                code.getOrNull(i+3)?.opcode == Opcode.MOVE_RESULT &&
+                call(i+4, "Landroidx/fragment/app/a;", "j",
+                    listOf("I", "Landroidx/fragment/app/Fragment;", "Ljava/lang/String;", "I"), "V")
         }
-        check(sites.size == 1) { "Expected exactly one bottom-tab click branch" }
-        val i = sites.single()+3
-        val next = code[i]
-        val field = (next as? ReferenceInstruction)?.reference as? FieldReference
-        check(next.opcode == Opcode.IGET && field?.definingClass == NAV && field.name == "V0" && field.type == "F" &&
-            (next as? TwoRegisterInstruction)?.registerA == 1 && next.registerB == 0)
-        // Only a real user tap enters this branch. v1 is overwritten immediately
-        // by the original IGET on fallback, preserving other click paths.
-        m.addInstructions(i, """
-            invoke-static {v11, v10}, Ldev/vtsal/blinkit/extension/OrderHistoryNavigation;->open(Landroid/content/Context;Ljava/lang/Object;)Z
-            move-result v1
-            if-eqz v1, :stock_tab
-            return-void
-            :stock_tab
+        check(sites.size == 1) { "Expected exactly one newly-created bottom-tab fragment insertion" }
+        // At this point the stock fragment has been cached but is not attached.
+        // v1=controller, v2=tab ID, v5=fragment map, v8=stock fragment.
+        // v0 is immediately overwritten by the original container IGET.
+        // All stock branches converge here after their Map.put; cached/attached
+        // fragments keep the original show/hide and lifecycle behavior.
+        m.addInstructions(sites.single()+1, """
+            move-object/from16 v0, p1
+            invoke-static {v1, v0, v8}, Ldev/vtsal/blinkit/extension/OrderHistoryNavigation;->embedded(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object v0
+            if-eq v0, v8, :stock_fragment
+            move-object v8, v0
+            check-cast v8, Landroidx/fragment/app/Fragment;
+            invoke-interface {v5, v2, v8}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+            :stock_fragment
             nop
         """.trimIndent())
         document("AndroidManifest.xml").use { markInstalled(it, "order_history") }

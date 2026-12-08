@@ -22,7 +22,7 @@ final class CommunityTransitions {
             int leave=anim(a,"community_screen_exit",android.R.anim.fade_out);
             if(Build.VERSION.SDK_INT>=34){
                 a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN,enter,android.R.anim.fade_out);
-                a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,android.R.anim.fade_in,leave);
+                a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,0,leave);
             }else if(isProfile(a))a.overridePendingTransition(enter,android.R.anim.fade_out);
         }catch(RuntimeException ignored){}
     }
@@ -33,6 +33,6 @@ final class CommunityTransitions {
     }
     static void onFinish(Activity a){
         if(Build.VERSION.SDK_INT<34 && ValueAnimator.areAnimatorsEnabled())
-            a.overridePendingTransition(android.R.anim.fade_in,anim(a,"community_screen_exit",android.R.anim.fade_out));
+            a.overridePendingTransition(0,anim(a,"community_screen_exit",android.R.anim.fade_out));
     }
 }

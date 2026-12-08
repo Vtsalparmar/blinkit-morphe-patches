@@ -25,8 +25,9 @@ public final class ProductCardLabels {
             Class<?> cls = label.getClass();
             if (!TEXT.equals(cls.getName())) return label;
             if (Boolean.TRUE.equals(field(cls, "markdown").get(label))) return label;
-            Class<?> model = card.getClass().getSuperclass();
-            if (model == null || !BASE_CARD.equals(model.getName())) return label;
+            Class<?> model = card.getClass();
+            while (model != null && !BASE_CARD.equals(model.getName())) model = model.getSuperclass();
+            if (model == null) return label;
             Object pricing = field(model, "priceContainer").get(card);
             if (pricing == null) return label;
             Object tag = field(pricing.getClass(), "price").get(pricing);

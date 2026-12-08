@@ -1,4 +1,4 @@
-# Blinkit Community Patches (unofficial)
+# vts:) patches — Blinkit 0.0.1 (unofficial)
 
 Experimental Morphe patches for the supplied Blinkit 18.44.0 ARM64 build 280180440. Not affiliated with Blinkit or Morphe. Original APK not distributed. All patches opt-in. Preserve original animations; no auth, payment, integrity or order tracking changes.
 
@@ -58,3 +58,7 @@ Alpha 13 device feedback confirms native history in Order Again with bottom navi
 
 ## Alpha 13.2 release candidate
 Alpha 13.1 tester reports layout and animation fixes working. Rename the native Profile entry and internal title to Patches Settings, remove Patch details and explanatory footer (retain unofficial version row and functional controls). Stop the exact grocery-order/e-gift-card rotating hint pair at native Compose and legacy presentation binding, using a single fixed grocery hint; all other search animations, actions and endpoints preserved. Remove unused calculator code/tests and replace outdated CI calculator test with scoped hint policy tests. All 11 opt-in patches retained. This is not the final release: verify actual patching, search behavior, regression and account/session isolation on device.
+
+## Blinkit 0.0.1 — first release build
+
+Independent vts:) patches for use with Morphe. Not affiliated with Blinkit or the Morphe project. The app name remains Blinkit. Supported target: original Blinkit 18.44.0, build 280180440, ARM64 APKM; Morphe Patcher 2.8.2. All eleven opt-in patches and tested behavior retained. Settings has a centered drawn back icon, single-line refresh and haptic toggles, independent branding, and user-initiated GitHub/Telegram links. The refresh toggle requests the highest supported same-resolution rate up to 120 Hz; Android/device policies may override it. Community support: https://t.me/vtspatches. GitHub: https://github.com/Vtsalparmar/blinkit-morphe-patches. Release version 0.0.1; release title Blinkit 0.0.1. Build and verify on development branch before publishing a release. No original APK distributed.

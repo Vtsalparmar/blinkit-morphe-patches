@@ -1,6 +1,10 @@
 package dev.vtsal.blinkit.extension;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.widget.ImageView;
+import android.widget.Toast;
 import android.os.Bundle;
 import android.os.Build;
 import android.content.pm.PackageManager;
@@ -47,11 +51,17 @@ public final class PatchSettingsActivity extends Activity {
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
         });
         LinearLayout toolbar=new LinearLayout(this);toolbar.setGravity(Gravity.CENTER_VERTICAL);toolbar.setBackgroundColor(SettingsStyle.surface(this));
-        TextView back=SettingsStyle.text(this,"‹",32,SettingsStyle.ink(this),false);
-        back.setGravity(Gravity.CENTER);back.setContentDescription("Back");
+        ImageView back=icon(SettingsGlyph.BACK,SettingsStyle.ink(this));
+        back.setPadding(dp(14),dp(16),dp(14),dp(16));
+        back.setContentDescription("Back");back.setFocusable(true);
+        back.setBackground(new android.graphics.drawable.RippleDrawable(
+            ColorStateList.valueOf(renderedDark?0x24ffffff:0x18000000),null,
+            SettingsStyle.rounded(this,Color.WHITE,24)));
         toolbar.addView(back,new LinearLayout.LayoutParams(dp(52),dp(56)));
         back.setOnClickListener(v->finish());
-        toolbar.addView(SettingsStyle.text(this,"Patches Settings",19,SettingsStyle.ink(this),true));
+        TextView heading=SettingsStyle.text(this,"Patches Settings",19,SettingsStyle.ink(this),true);
+        heading.setIncludeFontPadding(false);
+        toolbar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(56)));
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(16),dp(16),dp(24));
@@ -59,17 +69,46 @@ public final class PatchSettingsActivity extends Activity {
         section("Appearance");
         addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render()));
         section("Performance");
-        toggle("Prefer 120 Hz","Uses the highest supported rate up to 120 Hz","refresh");
+        toggle("Force highest refresh rate","refresh");
         section("Feedback");
-        toggle("Reduce haptic feedback","App vibration helper only","haptics");
-        section("Patch information");
-        addRow("Community patches","Alpha 13.2 · Unofficial Blinkit modification",null);
+        toggle("Reduce haptic feedback","haptics");
+        createCard(24);
+        addLinkRow("vts:) patches","morphe blinkit 0.0.1",SettingsGlyph.REPOSITORY,
+            SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
+        addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
+            renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");
     }
     private void section(String title){
         TextView t=SettingsStyle.text(this,title,16,SettingsStyle.ink(this),true);
         t.setPadding(dp(3),dp(12),0,dp(8));content.addView(t);
+        createCard(0);
+    }
+    private void createCard(int top){
         card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setBackground(SettingsStyle.rounded(this,SettingsStyle.surface(this),12));card.setClipToOutline(true);
-        content.addView(card,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+        params.topMargin=dp(top);content.addView(card,params);
+    }
+    private ImageView icon(int kind,int color){
+        ImageView v=new ImageView(this);v.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        v.setImageDrawable(new SettingsGlyph(kind,color));return v;
+    }
+    private void addLinkRow(String title,String sub,int kind,int color,String url){
+        divider();
+        LinearLayout row=SettingsStyle.row(this,title,sub,false);
+        ImageView leading=icon(kind,color);
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(dp(24),dp(24));
+        left.rightMargin=dp(12);row.addView(leading,0,left);
+        ImageView external=icon(SettingsGlyph.EXTERNAL,SettingsStyle.secondary(this));
+        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(dp(18),dp(18));
+        right.leftMargin=dp(12);row.addView(external,right);
+        row.setFocusable(true);row.setOnClickListener(v->openLink(url));card.addView(row);
+    }
+    private void openLink(String url){
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+        } catch(android.content.ActivityNotFoundException | SecurityException ignored){
+            Toast.makeText(this,"No app available to open this link",Toast.LENGTH_SHORT).show();
+        }
     }
     private void divider(){
         if(card.getChildCount()==0)return;
@@ -80,12 +119,13 @@ public final class PatchSettingsActivity extends Activity {
         divider();LinearLayout r=SettingsStyle.row(this,title,sub,action!=null);
         if(action!=null)r.setOnClickListener(v->action.run());card.addView(r);
     }
-    private void toggle(String title,String sub,String key){
+    private void toggle(String title,String key){
         divider();
         boolean applied=installed(key);
-        LinearLayout r=SettingsStyle.row(this,title,applied?sub:"Not applied · enable in Morphe Manager",false);
+        LinearLayout r=SettingsStyle.row(this,title,null,false);
+        if(!applied)r.setAlpha(.55f);
         Switch s=new Switch(this);s.setEnabled(applied);
-        s.setContentDescription(title);s.setChecked(applied&&("refresh".equals(key)?RefreshPreference.isEnabled(this):RuntimePreferences.enabled(key)));
+        s.setContentDescription(applied?title:title+" (not applied in Morphe Manager)");s.setChecked(applied&&("refresh".equals(key)?RefreshPreference.isEnabled(this):RuntimePreferences.enabled(key)));
         s.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.green(this),SettingsStyle.inactive(this)}));
         s.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.selected(this),SettingsStyle.line(this)}));
         s.setOnCheckedChangeListener((button,checked)->{if(applied){if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);else RuntimePreferences.set(this,key,checked);}});

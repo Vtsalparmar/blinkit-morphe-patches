@@ -21,7 +21,7 @@ jobs:
           mkdir -p /tmp/blinkit-hint-test
           javac -d /tmp/blinkit-hint-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HistoryHintPolicy.java tests/HistoryHintPolicyTest.java
           java -cp /tmp/blinkit-hint-test HistoryHintPolicyTest
-      - name: Build experimental bundle
+      - name: Build Blinkit 0.0.1 bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
@@ -30,7 +30,7 @@ jobs:
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-experimental-mpp
+          name: blinkit-0.0.1-mpp
           path: patches/build/libs/*.mpp
           if-no-files-found: error
           retention-days: 14

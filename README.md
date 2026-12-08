@@ -1,6 +1,6 @@
 # Blinkit Community Patches
 
-Unofficial personal-use Morphe patch development. Not affiliated with Blinkit or Morphe. Experimental, no published or runtime-tested bundle yet.
+Unofficial personal-use Morphe patch development. Not affiliated with Blinkit or Morphe. Experimental; Alpha 1 device smoke checks reported passing. Alpha 2 candidates are not yet device-tested.
 
 Target: Blinkit 18.44.0, version code 280180440, arm64-v8a APKM. Patcher 2.8.2. Exact base SHA-256: 8c070708f910947b3ee8a08cf9d8ee623206ad672257aeba1fb6e259a924730d. Bundle SHA-256: d433a0655859ad21a3cdd37d34ccfc6a52541c5b4a01733a3453b41897d83c04. Splits: base, arm64-v8a, xxhdpi.
 
@@ -26,16 +26,16 @@ Target: Blinkit 18.44.0, version code 280180440, arm64-v8a APKM. Patcher 2.8.2. 
 | Advertising ID opt-out | Partial candidate |
 | Disable local search history | Planned |
 | Clear local search history | Planned |
-| Disable app rating pop-up | Planned |
+| Disable app rating pop-up | Alpha 2 candidate |
 | Disable optional update reminders | Planned |
 | Disable video autoplay | Planned |
 | Reduce decorative animations | Planned |
-| Disable decorative Lottie animations | Planned |
+| Disable decorative Lottie animations | Partial Alpha 2 candidate: cap repeat setter |
 | AMOLED theme | Planned |
 | Custom accent colors | Planned |
-| Custom icon and name | Planned |
+| Custom icon and name | Partial Alpha 2 candidate: fixed launcher name |
 | Custom splash screen | Planned |
-| Disable haptic feedback | Planned |
+| Disable haptic feedback | Partial Alpha 2 candidate: one helper |
 | Promotional banners | Planned |
 | Sponsored product filtering | Planned |
 | Nonessential analytics | Planned |
@@ -44,3 +44,5 @@ Target: Blinkit 18.44.0, version code 280180440, arm64-v8a APKM. Patcher 2.8.2. 
 
 ## Test gates
 Build bundle, test each patch individually using original split APKs; smoke test launch, search, cart, checkout and order tracking before any production-account use. Do not bypass signature, integrity, authentication or payment checks. Preserve real prices, fees and order status. Do not commit original APK, personal data or credentials. No purchase is required for initial smoke tests. Release only after device testing.
+
+See [device test record](docs/device-tests.md) for scope and limitations.

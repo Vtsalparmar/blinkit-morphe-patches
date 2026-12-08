@@ -22,7 +22,7 @@ Optional patches for Blinkit, focused on appearance, everyday usability and redu
 | Input | ARM64-v8a APKM |
 | Tested tools | Morphe Manager 2.10.2 / Patcher 2.8.2 |
 
-Other versions and architectures have not been validated. The compatibility target remains experimental.
+Other versions and architectures have not been validated. The published 0.0.1 target remains experimental. The 0.0.2 development candidate marks only the exact device-tested build as supported; release awaits Manager and device validation.
 
 ## Installation
 

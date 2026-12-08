@@ -73,7 +73,7 @@ public final class PatchSettingsActivity extends Activity {
         section("Feedback");
         toggle("Reduce haptic feedback","haptics");
         createCard(24);
-        addLinkRow("vts:) patches","morphe blinkit 0.0.1",SettingsGlyph.REPOSITORY,
+        addLinkRow("vts:) patches","morphe blinkit 0.0.2",SettingsGlyph.REPOSITORY,
             SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
         addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
             renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");

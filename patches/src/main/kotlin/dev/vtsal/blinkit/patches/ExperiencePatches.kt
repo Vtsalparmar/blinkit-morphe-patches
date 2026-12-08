@@ -66,7 +66,7 @@ private const val PKG = "com.grofers.customerapp"
 private val target = Compatibility(
     name = "Blinkit", packageName = PKG, apkFileType = ApkFileType.APKM,
     appIconColor = 0xF8CB46, targets = listOf(AppTarget(version = "18.44.0",
-        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = true))
+        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = false))
 )
 private object ApplicationCreate : Fingerprint(definingClass = APP, name = "onCreate", parameters = emptyList(), returnType = "V")
 private const val PROFILE = "Lcom/blinkit/consumerapp/ui/screens/profile/views/"

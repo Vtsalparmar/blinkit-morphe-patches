@@ -32,7 +32,7 @@ val defaultSystemAppearance = patch(
         name = "Blinkit", packageName = "com.grofers.customerapp",
         apkFileType = ApkFileType.APKM, appIconColor = 0xF8CB46,
         targets = listOf(AppTarget(version = "18.44.0",
-            versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = true))
+            versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = false))
     ))
     execute {
         val m = FollowSystemPreference.method

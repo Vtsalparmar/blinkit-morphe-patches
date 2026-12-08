@@ -19,7 +19,7 @@ private val target = Compatibility(
     appIconColor = 0xF8CB46,
     targets = listOf(AppTarget(version = "18.44.0",
         versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440),
-        isExperimental = true))
+        isExperimental = false))
 )
 
 private object Haptic : Fingerprint(

@@ -16,7 +16,7 @@ private val blinkit = Compatibility(
     appIconColor = 0xF8CB46,
     targets = listOf(AppTarget(version = "18.44.0",
         versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440),
-        isExperimental = true))
+        isExperimental = false))
 )
 private const val SDK = "Lcom/appsflyer/internal/AFb1tSDK;"
 private object OptOut : Fingerprint(definingClass = SDK, name = "setDisableAdvertisingIdentifiers",

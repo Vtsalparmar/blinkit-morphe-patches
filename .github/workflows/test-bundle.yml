@@ -21,16 +21,22 @@ jobs:
           mkdir -p /tmp/blinkit-hint-test
           javac -d /tmp/blinkit-hint-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HistoryHintPolicy.java tests/HistoryHintPolicyTest.java
           java -cp /tmp/blinkit-hint-test HistoryHintPolicyTest
-      - name: Build Blinkit 0.0.1 bundle
+      - name: Build Blinkit 0.0.2 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
       - name: Verify four approved icon assets in MPP
         run: python3 tests/verify_icon_assets.py
+      - name: Generate patch compatibility metadata
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew :patches:generatePatchesList --no-daemon
+      - name: Verify supported target in generated metadata
+        run: python3 tests/verify_compatibility.py
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.1-mpp
+          name: blinkit-0.0.2-mpp
           path: patches/build/libs/*.mpp
           if-no-files-found: error
           retention-days: 14

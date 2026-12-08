@@ -19,3 +19,7 @@ Approved source commit: `91101e145c68bc9edbae8be8d467dafa8af6cda1`.
 Tested MPP SHA-256: `216efe46e2a0d2ff0f605e9858a3c5941332b7d09051543948e66db19831fdcb`.
 
 Cross-device coverage, instrumented network/privacy testing, full security review, memory profiling and real payment transactions have not been independently established.
+
+## Blinkit 0.0.2 development candidate
+
+The exact tested Blinkit 18.44.0 ARM64 build 280180440 is marked supported instead of experimental in all seven compatibility declarations covering eleven selectable patches. No target expansion, hook changes, resource changes, preference changes or behavior changes. Gradle version and Settings subtitle updated to 0.0.2. CI generates patch metadata and checks every target, ABI, build number, experimental flag and opt-in default. Test local MPP import in Morphe Manager, exact APKM selection without experimental warning, all eleven patches, patching and installation, Settings subtitle and core app regression. Verify unsupported builds still warn. Public 0.0.1 stays unchanged pending approval. Release metadata generated in CI only, not manually edited.

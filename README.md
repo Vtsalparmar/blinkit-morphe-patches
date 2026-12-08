@@ -22,3 +22,7 @@ Alpha 5 tester reported 35/36 pass; scrolling not verified. Retains all eight Al
 ## Alpha 6.1 candidate
 
 Two additional opt-in patches: Prefer 120 Hz refresh rate (same resolution, best supported rate up to 120 Hz, OS may override); In-app icon picker (profile button, Android 13+, switch patch-selected icon or bundled HFS/Diwali, restore automatic behavior). Custom HEX and PNG are not runtime options. Existing animations and transaction logic untouched. Device testing pending.
+
+## Alpha 7 candidate
+
+Replace the missing in-app icon button with a centralized Settings entry in Profile, using direct legacy/Compose initialization hooks and a legacy layout-specific button. Internal Settings activity (not exported, no launcher). Includes actual patch-selection metadata, bundled icon picker and live high-refresh preference. All other options are patch-time only; no false switches. Retains 12 selectable patches. Device test required.

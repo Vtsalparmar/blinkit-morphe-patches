@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.document
 
 private val blinkit = Compatibility(
     name = "Blinkit",
@@ -32,6 +33,7 @@ val advertisingPrivacyPatch = patch(
 ) {
     compatibleWith(blinkit)
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "advertising_id") }
         val setter = OptOut.method
         val init = Initialize.method
         // Exact supplied APK has 4 and 13 registers, respectively.
@@ -59,6 +61,7 @@ val reduceNonessentialAnalytics = patch(
 ) {
     compatibleWith(blinkit)
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "analytics") }
         val methods = listOf(AttributionNoMap.method, AttributionWithMap.method)
         methods.forEach { m ->
             check(m.accessFlags == 1 && m.implementation?.registerCount == 5)

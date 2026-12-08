@@ -23,12 +23,28 @@ public final class RefreshPreference {
             }
         });
     }
+    public static boolean isEnabled(Activity a) {
+        return a.getSharedPreferences("blinkit_community_settings", 0).getBoolean("prefer_high_refresh", true);
+    }
+    public static void setEnabled(Activity a, boolean enabled) {
+        a.getSharedPreferences("blinkit_community_settings", 0).edit().putBoolean("prefer_high_refresh", enabled).apply();
+        apply(a);
+    }
     private static void apply(Activity a) {
         try {
             if (a.isFinishing() || a.isDestroyed()) return;
             Window w = a.getWindow();
             Display display = a.getWindowManager().getDefaultDisplay();
             if (w == null || display == null) return;
+            if (!isEnabled(a)) {
+                WindowManager.LayoutParams params = w.getAttributes();
+                if (params.preferredDisplayModeId != 0 || params.preferredRefreshRate != 0f) {
+                    params.preferredDisplayModeId = 0;
+                    params.preferredRefreshRate = 0f;
+                    w.setAttributes(params);
+                }
+                return;
+            }
             Display.Mode current = display.getMode();
             Display.Mode best = null;
             for (Display.Mode mode : display.getSupportedModes()) {

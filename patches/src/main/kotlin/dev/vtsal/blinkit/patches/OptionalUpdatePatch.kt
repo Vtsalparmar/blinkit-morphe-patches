@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.document
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -32,6 +33,7 @@ val disableOptionalUpdateReminders = patch(
             versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = true))
     ))
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "optional_update") }
         val m = StartUpdate.method
         check(m.accessFlags == 17 && m.implementation?.registerCount == 13)
         check(checkNotNull(m.implementation).instructions.any {

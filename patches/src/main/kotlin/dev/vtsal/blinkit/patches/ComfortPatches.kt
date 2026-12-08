@@ -47,6 +47,7 @@ val reduceHapticFeedback = patch(
 ) {
     compatibleWith(target)
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "haptics") }
         val m = Haptic.method
         check(m.parameterTypes.map { it.toString() } == listOf("Landroid/content/Context;"))
         check(m.accessFlags == 9 && m.implementation?.registerCount == 5)
@@ -62,6 +63,7 @@ val hideRatingDialog = patch(
 ) {
     compatibleWith(target)
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "rating") }
         val m = DialogDispatcher.method
         check(m.parameterTypes.map { it.toString() } == listOf(
             "Landroid/content/Context;", "Ljava/lang/String;",
@@ -89,6 +91,7 @@ val customAppName = patch(
     val appName by stringOption(key = "appName", default = "Blinkit Patched", title = "App name", required = true,
         validator = { it != null && it.trim().length in 1..40 && it.none { c -> c.isISOControl() } && !it.trim().startsWith("@") && !it.trim().startsWith("?") })
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "name") }
         val name = checkNotNull(appName).trim()
         document("AndroidManifest.xml").use { manifest ->
             val ns = "http://schemas.android.com/apk/res/android"

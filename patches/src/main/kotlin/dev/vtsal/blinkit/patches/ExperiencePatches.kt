@@ -24,6 +24,13 @@ private val target = Compatibility(
         versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = true))
 )
 private object ApplicationCreate : Fingerprint(definingClass = APP, name = "onCreate", parameters = emptyList(), returnType = "V")
+private const val PROFILE = "Lcom/blinkit/consumerapp/ui/screens/profile/views/"
+private object LegacyProfile : Fingerprint(definingClass = PROFILE + "ProfileActivity;", name = "E0",
+    parameters = listOf("Landroid/os/Bundle;"), returnType = "V")
+private object ComposeProfile : Fingerprint(definingClass = PROFILE + "ProfileCwActivity;", name = "F0",
+    parameters = listOf("Landroid/os/Bundle;"), returnType = "V")
+private object ProfileFragment : Fingerprint(definingClass = PROFILE + "ProfileFragment;", name = "i3",
+    parameters = emptyList(), returnType = "V")
 private object ReconcileIcons : Fingerprint(definingClass = ICON, name = "c", parameters = listOf("Landroid/content/Context;"), returnType = "V")
 private object SwitchIcons : Fingerprint(definingClass = ICON, name = "e", parameters = listOf("Landroid/content/Context;"), returnType = "V")
 
@@ -45,18 +52,37 @@ val prefer120Hz = patch(
 ) {
     compatibleWith(target)
     extendWith("extensions/extension.mpe")
-    execute { installCallback("RefreshPreference") }
+    execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "refresh") }
+        installCallback("RefreshPreference")
+    }
 }
 
 @Suppress("unused")
 val inAppIconPicker = patch(
-    name = "In-app icon picker",
-    description = "Add a Change app icon option on the profile screen. Switch between the patch-selected icon and two bundled seasonal icons on Android 13+. Custom HEX colors still require repatching.",
+    name = "In-app patch settings",
+    description = "Add Settings in Profile with an internal settings screen, actual applied patch list, refresh preference and launcher icon picker. Patch-time choices require repatching.",
     default = false
 ) {
     compatibleWith(target)
     extendWith("extensions/extension.mpe")
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "settings") }
+        val legacy = LegacyProfile.method
+        val compose = ComposeProfile.method
+        val fragment = ProfileFragment.method
+        check(legacy.accessFlags == 17 && legacy.implementation?.registerCount == 9)
+        check(compose.accessFlags == 17 && compose.implementation?.registerCount == 3)
+        check(fragment.accessFlags == 17 && fragment.implementation?.registerCount == 1)
+        listOf(legacy to "E0", compose to "F0").forEach { (m, name) ->
+            val first = checkNotNull(m.implementation).instructions.first()
+            val ref = (first as? ReferenceInstruction)?.reference as? MethodReference
+            check(first.opcode == Opcode.INVOKE_SUPER && ref?.name == name && ref.parameterTypes.map { it.toString() } == listOf("Landroid/os/Bundle;"))
+        }
+        val fragmentCode = checkNotNull(fragment.implementation).instructions.toList()
+        check(fragmentCode.size == 3 && fragmentCode.last().opcode == Opcode.RETURN_VOID)
+        val fragmentCall = (fragmentCode[1] as? ReferenceInstruction)?.reference as? MethodReference
+        check(fragmentCall?.definingClass == PROFILE + "ProfileFragment;" && fragmentCall.name == "a4")
         val reconcile = ReconcileIcons.method
         val switch = SwitchIcons.method
         check(reconcile.accessFlags == 9 && reconcile.implementation?.registerCount == 13)
@@ -71,6 +97,12 @@ val inAppIconPicker = patch(
             check(originals.count { it.getAttributeNS(NS, "name") in stock } == 3)
             val home = "com.blinkit.home.HomeActivity"
             check(originals.filter { it.getAttributeNS(NS, "name") in stock }.all { it.getAttributeNS(NS, "targetActivity") == home })
+            val settings = manifest.createElement("activity")
+            settings.setAttributeNS(NS, "android:name", "dev.vtsal.blinkit.extension.PatchSettingsActivity")
+            settings.setAttributeNS(NS, "android:exported", "false")
+            settings.setAttributeNS(NS, "android:label", "Settings")
+            settings.setAttributeNS(NS, "android:theme", "@android:style/Theme.Material.Light.NoActionBar")
+            app.appendChild(settings)
             // New disabled aliases are deliberately distinct from the stock aliases recolored by Custom app icon.
             listOf("PATCH_HFS" to "_hfs", "PATCH_DIWALI" to "_diwali").forEach { (id, suffix) ->
                 check(originals.none { it.getAttributeNS(NS, "name") == "$PKG.$id" })
@@ -105,6 +137,15 @@ val inAppIconPicker = patch(
         """.trimIndent()
         reconcile.addInstructions(0, guard)
         switch.addInstructions(0, guard)
-        installCallback("ProfileIconPicker")
+        // p0 is still the activity immediately after the verified super call.
+        legacy.addInstructions(1, "invoke-static {p0}, ${EXT}ProfileSettingsEntry;->schedule(Landroid/app/Activity;)V")
+        compose.addInstructions(1, "invoke-static {p0}, ${EXT}ProfileSettingsEntry;->schedule(Landroid/app/Activity;)V")
+        // Legacy fragment may be hosted elsewhere. Its exact view is used, never a global overlay.
+        fragment.addInstructions(2, """
+            invoke-virtual {p0}, Landroidx/fragment/app/Fragment;->w3()Landroid/view/View;
+            move-result-object p0
+            invoke-static {p0}, ${EXT}ProfileSettingsEntry;->attachLegacy(Landroid/view/View;)V
+        """.trimIndent())
+        installCallback("ProfileSettingsEntry")
     }
 }

@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.document
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -41,6 +42,7 @@ val muteShoppingVideos = patch(
 ) {
     compatibleWith(videoTarget)
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "video_mute") }
         verifyGetter(Muted, "muted")
         Muted.method.replaceInstruction(0, "sget-object v0, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;")
     }
@@ -54,6 +56,7 @@ val showShoppingVideoControls = patch(
 ) {
     compatibleWith(videoTarget)
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "video_controls") }
         verifyGetter(ShowMute, "showMute")
         verifyGetter(ShowPause, "showPause")
         ShowMute.method.replaceInstruction(0, "sget-object v0, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;")

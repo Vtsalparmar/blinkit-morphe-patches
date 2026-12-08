@@ -32,6 +32,7 @@ val customAppIcon = patch(
     val foreground by stringOption(key = "foreground", default = "#F8CB46", title = "Custom logo color (hex)", required = true,
         validator = { it != null && hex.matches(it) })
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "icon") }
         val style = checkNotNull(iconStyle)
         check(style in setOf("custom", "original", "hfs", "diwali"))
         if (style == "custom") {
@@ -74,6 +75,7 @@ val themedAppIcon = patch(
 ) {
     compatibleWith(target)
     execute {
+        document("AndroidManifest.xml").use { markInstalled(it, "themed_icon") }
         listOf("ic_launcher_hfs", "ic_launcher_hfs_round").forEach { name ->
             document("res/mipmap-anydpi-v26/$name.xml").use { doc ->
                 val icon = doc.documentElement

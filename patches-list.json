@@ -1,5 +1,358 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.0.0",
-  "patches": []
+  "version": "0.0.1",
+  "patches": [
+    {
+      "name": "AppsFlyer advertising identifier opt-out",
+      "description": "Request AppsFlyer's advertising identifier opt-out on initialization. Experimental; does not block all tracking.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Complete themed app icon support",
+      "description": "Add Blinkit's existing monochrome logo to the two HFS adaptive icons lacking it. The other four icons already have monochrome layers. Requires launcher support.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Custom app icon",
+      "description": "Choose a stock seasonal icon or custom colors for the standard adaptive icon. Apply the same choice to all launcher aliases; no arbitrary image import in this version.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "iconStyle",
+          "title": "Icon style",
+          "description": null,
+          "required": true,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "custom",
+          "values": {
+            "Custom colors": "custom",
+            "Original": "original",
+            "HFS": "hfs",
+            "Diwali": "diwali"
+          }
+        },
+        {
+          "key": "background",
+          "title": "Custom background (hex)",
+          "description": null,
+          "required": true,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "#151515",
+          "values": null
+        },
+        {
+          "key": "foreground",
+          "title": "Custom logo color (hex)",
+          "description": null,
+          "required": true,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "#F8CB46",
+          "values": null
+        }
+      ]
+    },
+    {
+      "name": "Default to system appearance",
+      "description": "Use System Default on fresh installs by changing only the missing is_follow_system preference fallback. Explicit Light or Dark selections are preserved.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Disable optional update reminders",
+      "description": "Skip the Play Store update prompt only when Blinkit's own update type is OPTIONAL. Mandatory, rollback and already downloaded updates unchanged.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide app-rating dialog",
+      "description": "Skip the verified app-rating dialog branch in the quick-delivery dialog dispatcher. Other alerts are unchanged.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "In-app patch settings",
+      "description": "Native Profile Patches Settings with light/dark appearance, existing refresh/haptic controls, and four adaptive custom launcher icons.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Order history inside Order Again",
+      "description": "Use the original authenticated order history fragment inside Blinkit's existing bottom-tab container, without launching an activity. Preserve tab selection, navigation and native order actions.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Prefer 120 Hz refresh rate",
+      "description": "Request a supported 120 Hz display mode at current resolution on activity resume, or the highest supported mode below 120 Hz. System policies may override it. No animation changes.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Reduce app haptic feedback",
+      "description": "Skip one verified Blinkit vibration helper. Other vibration paths and system notifications are unchanged.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Reduce nonessential analytics",
+      "description": "Filter only af_ad_view, af_ad_click, af_content_view, af_list_view and af_search at two verified Blinkit AppsFlyer wrappers. Other events and callbacks remain unchanged.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.44.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180440
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    }
+  ]
 }

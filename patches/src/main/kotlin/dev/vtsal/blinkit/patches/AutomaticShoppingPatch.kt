@@ -11,6 +11,8 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val BASE = "Lcom/blinkit/quickdelivery/compose/components/productcard/"
@@ -53,15 +55,27 @@ val automaticShoppingLabels = patch(
             check(m.implementation?.registerCount == regs && m.accessFlags == 17)
             val code = checkNotNull(m.implementation).instructions.toList()
             fun ref(i: Int) = (code.getOrNull(i) as? ReferenceInstruction)?.reference as? MethodReference
+            val horizontal = suffix == "horizontal/ProductCardHorizontalData;"
+            val converterDistance = if (horizontal) 4 else 2
             val hits = code.indices.filter { i ->
                 val r = ref(i)
                 val next = code.getOrNull(i+1)
-                val convert = ref(i+2)
+                val convert = ref(i + converterDistance)
+                // Horizontal renderer joins the non-null and null paths before converting.
+                // On its non-null path, inject before the goto, not at the shared join.
+                val branchMatches = if (horizontal) {
+                    val jump = code.getOrNull(i+2)
+                    val fallback = code.getOrNull(i+3)
+                    jump?.opcode == Opcode.GOTO && (jump as? OffsetInstruction)?.codeOffset == 2 &&
+                        fallback?.opcode == Opcode.MOVE_OBJECT && (fallback as? TwoRegisterInstruction)?.registerA == labelReg &&
+                        (fallback as? TwoRegisterInstruction)?.registerB == 2
+                } else true
                 r?.definingClass == UNIT && r.name == "f" && r.parameterTypes.isEmpty() && r.returnType == TEXT &&
                     next?.opcode == Opcode.MOVE_RESULT_OBJECT && (next as? OneRegisterInstruction)?.registerA == labelReg &&
+                    branchMatches && code.getOrNull(i + converterDistance)?.opcode == Opcode.INVOKE_STATIC &&
                     convert?.definingClass == CONVERTER && convert.name == "a" &&
                     convert.parameterTypes.map { it.toString() } == listOf(TEXT) &&
-                    (code[i+2] as? FiveRegisterInstruction)?.registerC == labelReg
+                    (code.getOrNull(i + converterDistance) as? FiveRegisterInstruction)?.registerC == labelReg
             }
             check(hits.size == 1) { "Expected one quantity converter in $suffix; found ${hits.size}" }
             val at = hits.single()
@@ -72,6 +86,8 @@ val automaticShoppingLabels = patch(
                     (code[i] as? FiveRegisterInstruction)?.registerC == 0
             }
             check(unitLookup != null && at - unitLookup < 12)
+            // Always inject immediately after the quantity move-result. In the horizontal
+            // case this is before the goto; the null fallback remains unmodified.
             Triple(m, at + 2, labelReg)
         }
         // Resolve and validate all targets before changing any method.

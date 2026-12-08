@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "patches": [
     {
       "name": "AppsFlyer advertising identifier opt-out",
-      "description": "Request AppsFlyer's advertising identifier opt-out on initialization. Experimental; does not block all tracking.",
+      "description": "Requests advertising identifier opt-out from AppsFlyer. Does not block all tracking.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -22,7 +22,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -33,7 +33,7 @@
     },
     {
       "name": "Complete themed app icon support",
-      "description": "Add Blinkit's existing monochrome logo to the two HFS adaptive icons lacking it. The other four icons already have monochrome layers. Requires launcher support.",
+      "description": "Adds missing monochrome icon layers for supported themed launchers.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -51,7 +51,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -62,7 +62,7 @@
     },
     {
       "name": "Custom app icon",
-      "description": "Choose a stock seasonal icon or custom colors for the standard adaptive icon. Apply the same choice to all launcher aliases; no arbitrary image import in this version.",
+      "description": "Choose a seasonal launcher icon or customize its colors.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -80,7 +80,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -124,7 +124,7 @@
     },
     {
       "name": "Default to system appearance",
-      "description": "Use System Default on fresh installs by changing only the missing is_follow_system preference fallback. Explicit Light or Dark selections are preserved.",
+      "description": "Follows the system theme by default. Keeps manual light or dark choices.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -142,7 +142,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -153,7 +153,7 @@
     },
     {
       "name": "Disable optional update reminders",
-      "description": "Skip the Play Store update prompt only when Blinkit's own update type is OPTIONAL. Mandatory, rollback and already downloaded updates unchanged.",
+      "description": "Hides optional update prompts. Mandatory updates are unaffected.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -171,7 +171,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -182,7 +182,7 @@
     },
     {
       "name": "Hide app-rating dialog",
-      "description": "Skip the verified app-rating dialog branch in the quick-delivery dialog dispatcher. Other alerts are unchanged.",
+      "description": "Hides the app-rating prompt without affecting other alerts.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -200,7 +200,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -211,7 +211,7 @@
     },
     {
       "name": "In-app patch settings",
-      "description": "Native Profile Patches Settings with light/dark appearance, existing refresh/haptic controls, and four adaptive custom launcher icons.",
+      "description": "Adds Patches Settings with custom icons and refresh rate and haptic controls.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -229,7 +229,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -240,7 +240,7 @@
     },
     {
       "name": "Order history inside Order Again",
-      "description": "Use the original authenticated order history fragment inside Blinkit's existing bottom-tab container, without launching an activity. Preserve tab selection, navigation and native order actions.",
+      "description": "Fixes the Order Again tab with native order history and a grocery search hint.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -258,7 +258,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -269,7 +269,7 @@
     },
     {
       "name": "Prefer 120 Hz refresh rate",
-      "description": "Request a supported 120 Hz display mode at current resolution on activity resume, or the highest supported mode below 120 Hz. System policies may override it. No animation changes.",
+      "description": "Requests the highest supported refresh rate up to 120 Hz.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -287,7 +287,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -298,7 +298,7 @@
     },
     {
       "name": "Reduce app haptic feedback",
-      "description": "Skip one verified Blinkit vibration helper. Other vibration paths and system notifications are unchanged.",
+      "description": "Reduces vibration from a targeted app feedback helper.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -316,7 +316,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }
@@ -327,7 +327,7 @@
     },
     {
       "name": "Reduce nonessential analytics",
-      "description": "Filter only af_ad_view, af_ad_click, af_content_view, af_list_view and af_search at two verified Blinkit AppsFlyer wrappers. Other events and callbacks remain unchanged.",
+      "description": "Filters five nonessential AppsFlyer analytics events.",
       "default": false,
       "category": null,
       "compatiblePackages": [
@@ -345,7 +345,7 @@
               "versionCodes": {
                 "ARM64_V8A": 280180440
               },
-              "isExperimental": true,
+              "isExperimental": false,
               "minSdk": null,
               "description": null
             }

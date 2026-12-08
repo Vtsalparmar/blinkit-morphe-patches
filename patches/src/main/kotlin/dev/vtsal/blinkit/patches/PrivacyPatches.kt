@@ -28,7 +28,7 @@ private object Initialize : Fingerprint(definingClass = SDK, name = "init",
 @Suppress("unused")
 val advertisingPrivacyPatch = patch(
     name = "AppsFlyer advertising identifier opt-out",
-    description = "Request AppsFlyer's advertising identifier opt-out on initialization. Experimental; does not block all tracking.",
+    description = "Requests advertising identifier opt-out from AppsFlyer. Does not block all tracking.",
     default = false
 ) {
     compatibleWith(blinkit)
@@ -56,7 +56,7 @@ private object AttributionWithMap : Fingerprint(definingClass = CLIENT, name = "
 @Suppress("unused")
 val reduceNonessentialAnalytics = patch(
     name = "Reduce nonessential analytics",
-    description = "Filter only af_ad_view, af_ad_click, af_content_view, af_list_view and af_search at two verified Blinkit AppsFlyer wrappers. Other events and callbacks remain unchanged.",
+    description = "Filters five nonessential AppsFlyer analytics events.",
     default = false
 ) {
     compatibleWith(blinkit)

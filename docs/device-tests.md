@@ -27,3 +27,7 @@ The exact tested Blinkit 18.44.0 ARM64 build 280180440 is marked supported inste
 ### 0.0.2 packaging correction
 
 The first CI artifact was a JVM-only MPP: generating the patch list after buildAndroid reran the jar task and overwrote the Android-ready file, removing classes.dex. Stage the Android-ready MPP before generating metadata, validate both DEX files and their checksums, and upload only the staged Android bundle. No patch implementation changes. Retest Manager loading and compatibility before publication.
+
+### 0.0.2 release approval
+
+Corrected candidate from run 48157941900 passed device detection, all eleven patches, compatibility warning removal, patching, installation, existing features and crash checks. User subsequently confirmed the experimental label was no longer visible and approved release. Final release changes only patch descriptions; source comparison and CI checks gate publication. The text-only final bundle has not been separately device-tested. The exact device-tested candidate SHA-256 was `5b87cf789d91a2eb74d63a44ba24366e33eeb6fce57e4d076de45bc0bb7d44c5`.

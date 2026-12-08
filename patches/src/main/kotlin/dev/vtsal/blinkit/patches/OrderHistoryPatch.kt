@@ -44,7 +44,7 @@ private object NativeTabFragment : Fingerprint(
 @Suppress("unused")
 val orderAgainHistory = patch(
     name = "Order history inside Order Again",
-    description = "Use the original authenticated order history fragment inside Blinkit's existing bottom-tab container, without launching an activity. Preserve tab selection, navigation and native order actions.",
+    description = "Fixes the Order Again tab with native order history and a grocery search hint.",
     default = false
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",

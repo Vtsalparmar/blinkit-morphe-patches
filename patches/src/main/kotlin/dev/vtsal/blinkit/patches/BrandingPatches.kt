@@ -21,7 +21,7 @@ private val hex = Regex("#[0-9a-fA-F]{6}")
 @Suppress("unused")
 val customAppIcon = patch(
     name = "Custom app icon",
-    description = "Choose a stock seasonal icon or custom colors for the standard adaptive icon. Apply the same choice to all launcher aliases; no arbitrary image import in this version.",
+    description = "Choose a seasonal launcher icon or customize its colors.",
     default = false
 ) {
     compatibleWith(target)
@@ -70,7 +70,7 @@ val customAppIcon = patch(
 @Suppress("unused")
 val themedAppIcon = patch(
     name = "Complete themed app icon support",
-    description = "Add Blinkit's existing monochrome logo to the two HFS adaptive icons lacking it. The other four icons already have monochrome layers. Requires launcher support.",
+    description = "Adds missing monochrome icon layers for supported themed launchers.",
     default = false
 ) {
     compatibleWith(target)

@@ -23,7 +23,7 @@ private object StartUpdate : Fingerprint(
 @Suppress("unused")
 val disableOptionalUpdateReminders = patch(
     name = "Disable optional update reminders",
-    description = "Skip the Play Store update prompt only when Blinkit's own update type is OPTIONAL. Mandatory, rollback and already downloaded updates unchanged.",
+    description = "Hides optional update prompts. Mandatory updates are unaffected.",
     default = false
 ) {
     compatibleWith(Compatibility(

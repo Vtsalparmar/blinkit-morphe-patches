@@ -40,7 +40,7 @@ private object DialogDispatcher : Fingerprint(
 @Suppress("unused")
 val reduceHapticFeedback = patch(
     name = "Reduce app haptic feedback",
-    description = "Skip one verified Blinkit vibration helper. Other vibration paths and system notifications are unchanged.",
+    description = "Reduces vibration from a targeted app feedback helper.",
     default = false
 ) {
     compatibleWith(target)
@@ -65,7 +65,7 @@ val reduceHapticFeedback = patch(
 @Suppress("unused")
 val hideRatingDialog = patch(
     name = "Hide app-rating dialog",
-    description = "Skip the verified app-rating dialog branch in the quick-delivery dialog dispatcher. Other alerts are unchanged.",
+    description = "Hides the app-rating prompt without affecting other alerts.",
     default = false
 ) {
     compatibleWith(target)

@@ -44,6 +44,9 @@ jobs:
           if git tag --list 'v[0-9]*' | grep -v '^v0\.0\.0$' | grep -q .; then
             exit 0
           fi
+          baseline="$(git rev-parse HEAD^)"
+          git merge-base --is-ancestor "$approved" "$baseline"
+          git diff --exit-code "$baseline" HEAD -- .github/workflows
           git merge-base --is-ancestor "$approved" HEAD
           git diff --exit-code "$approved" HEAD -- patches extensions gradle gradle.properties build.gradle.kts settings.gradle.kts
           if [ -n "$MORPHE_SIGNING_KEY" ]; then
@@ -54,9 +57,9 @@ jobs:
           gh run download 48147778077 --name blinkit-0.0.1-mpp --dir "$RUNNER_TEMP/tested-bundle"
           echo "216efe46e2a0d2ff0f605e9858a3c5941332b7d09051543948e66db19831fdcb  $RUNNER_TEMP/tested-bundle/patches-0.0.1.mpp" | sha256sum -c -
           if git rev-parse --verify refs/tags/v0.0.0 >/dev/null 2>&1; then
-            test "$(git rev-list -n 1 v0.0.0)" = "$approved"
+            test "$(git rev-list -n 1 v0.0.0)" = "$baseline"
           else
-            git tag v0.0.0 "$approved"
+            git tag v0.0.0 "$baseline"
             git push origin refs/tags/v0.0.0
           fi
       - name: Release

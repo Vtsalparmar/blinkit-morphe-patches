@@ -8,6 +8,7 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.stringOption
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
@@ -79,13 +80,16 @@ val hideRatingDialog = patch(
 }
 
 @Suppress("unused")
-val renameLauncher = patch(
-    name = "Rename app to Blinkit Patched",
-    description = "Change the app and its three launcher aliases to Blinkit Patched. Package name and icon remain unchanged.",
+val customAppName = patch(
+    name = "Custom app name",
+    description = "Choose an app display name in patch options. Package name unchanged.",
     default = false
 ) {
     compatibleWith(target)
+    val appName by stringOption(key = "appName", default = "Blinkit Patched", title = "App name", required = true,
+        validator = { it != null && it.trim().length in 1..40 && it.none { c -> c.isISOControl() } && !it.trim().startsWith("@") && !it.trim().startsWith("?") })
     execute {
+        val name = checkNotNull(appName).trim()
         document("AndroidManifest.xml").use { manifest ->
             val ns = "http://schemas.android.com/apk/res/android"
             val apps = manifest.getElementsByTagName("application")
@@ -97,7 +101,7 @@ val renameLauncher = patch(
                 .filter { it.getAttributeNS(ns, "name") in expected }
             check(launchers.map { it.getAttributeNS(ns, "name") }.toSet() == expected)
             (listOf(app) + launchers).forEach {
-                it.setAttributeNS(ns, "android:label", "Blinkit Patched")
+                it.setAttributeNS(ns, "android:label", name)
             }
         }
     }

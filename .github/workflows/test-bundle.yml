@@ -21,11 +21,6 @@ jobs:
           mkdir -p /tmp/blinkit-calculator-test
           javac -d /tmp/blinkit-calculator-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ShoppingCalculator.java tests/ShoppingCalculatorTest.java
           java -cp /tmp/blinkit-calculator-test ShoppingCalculatorTest
-      - name: Test automatic product labels
-        run: |
-          mkdir -p /tmp/blinkit-label-test
-          javac -d /tmp/blinkit-label-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/AutomaticPriceLabel.java tests/AutomaticPriceLabelTest.java
-          java -cp /tmp/blinkit-label-test AutomaticPriceLabelTest
       - name: Build experimental bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

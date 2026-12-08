@@ -23,8 +23,6 @@ private object OptOut : Fingerprint(definingClass = SDK, name = "setDisableAdver
 private object Initialize : Fingerprint(definingClass = SDK, name = "init",
     parameters = listOf("Ljava/lang/String;", "Lcom/appsflyer/AppsFlyerConversionListener;", "Landroid/content/Context;"),
     returnType = "Lcom/appsflyer/AppsFlyerLib;")
-private object LogEvent : Fingerprint(definingClass = SDK, name = "logEvent",
-    parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;", "Ljava/util/Map;"), returnType = "V")
 
 @Suppress("unused")
 val advertisingPrivacyPatch = patch(
@@ -47,17 +45,45 @@ val advertisingPrivacyPatch = patch(
     }
 }
 
+
+private const val PAYLOAD = "Lcom/blinkit/analytics/consumer/client/models/ClientEventPayload;"
+private const val CLIENT = "Lcom/blinkit/analytics/consumer/client/a;"
+private object AttributionNoMap : Fingerprint(definingClass = CLIENT, name = "c", parameters = listOf(PAYLOAD), returnType = "V")
+private object AttributionWithMap : Fingerprint(definingClass = CLIENT, name = "d", parameters = listOf(PAYLOAD), returnType = "V")
+
 @Suppress("unused")
-val attributionEventPrivacyPatch = patch(
-    name = "Reduce AppsFlyer event reporting",
-    description = "Skip the three-argument AppsFlyer logEvent API. Does not block all events; may affect attribution or referrals. Experimental.",
+val reduceNonessentialAnalytics = patch(
+    name = "Reduce nonessential analytics",
+    description = "Filter only af_ad_view, af_ad_click, af_content_view, af_list_view and af_search at two verified Blinkit AppsFlyer wrappers. Other events and callbacks remain unchanged.",
     default = false
 ) {
     compatibleWith(blinkit)
     execute {
-        val event = LogEvent.method
-        check(event.parameterTypes.map { it.toString() } == listOf("Landroid/content/Context;", "Ljava/lang/String;", "Ljava/util/Map;") && event.implementation?.registerCount == 6)
-        // Leave the overload with an explicit completion callback untouched.
-        event.addInstructions(0, "return-void")
+        val methods = listOf(AttributionNoMap.method, AttributionWithMap.method)
+        methods.forEach { m ->
+            check(m.accessFlags == 1 && m.implementation?.registerCount == 5)
+            check(m.parameterTypes.map { it.toString() } == listOf(PAYLOAD))
+        }
+        val checks = listOf("af_ad_view", "af_ad_click", "af_content_view", "af_list_view", "af_search").joinToString("\n") { event ->
+            """
+                const-string v1, "$event"
+                invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                move-result v1
+                if-nez v1, :skip_marketing
+            """.trimIndent()
+        }
+        methods.forEach { m ->
+            m.addInstructions(0, """
+                if-eqz p1, :keep_event
+                invoke-virtual {p1}, $PAYLOAD->d()Ljava/lang/String;
+                move-result-object v0
+                $checks
+                goto :keep_event
+                :skip_marketing
+                return-void
+                :keep_event
+                nop
+            """.trimIndent())
+        }
     }
 }

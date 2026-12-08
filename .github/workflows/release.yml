@@ -15,6 +15,8 @@ jobs:
     permissions:
       contents: write
       packages: write
+      issues: read
+      pull-requests: read
       actions: read
       id-token: write
       attestations: write
@@ -69,14 +71,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
       - name: Verify and title first release
-        if: steps.release.outputs.new_release_published == 'true' && steps.release.outputs.new_release_git_tag == 'v0.0.1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+          if ! gh release view v0.0.1 --json tagName >/dev/null 2>&1; then
+            exit 0
+          fi
           mkdir -p "$RUNNER_TEMP/released-bundle"
           gh release download v0.0.1 --pattern 'patches-0.0.1.mpp' --dir "$RUNNER_TEMP/released-bundle"
           echo "216efe46e2a0d2ff0f605e9858a3c5941332b7d09051543948e66db19831fdcb  $RUNNER_TEMP/released-bundle/patches-0.0.1.mpp" | sha256sum -c -
           gh release edit v0.0.1 --title "Blinkit 0.0.1" --notes-file docs/releases/0.0.1.md
+          gh release view v0.0.1 --json name,tagName,isDraft,isPrerelease,assets,url
+          jq -e '.version=="0.0.1" and (.patches|length)==11' patches-list.json
+          jq -e '.version=="0.0.1" and (.download_url|endswith("/v0.0.1/patches-0.0.1.mpp"))' patches-bundle.json
       - name: Attest
         if: steps.release.outputs.new_release_published == 'true'
         uses: actions/attest-build-provenance@v4

@@ -14,3 +14,7 @@ Experimental Morphe patches for the supplied Blinkit 18.44.0 ARM64 build 2801804
 - Reduce app haptic feedback (existing independent optional patch, previously device-tested).
 
 Automatic pricing and separate calculator launcher removed per tester request. Alpha 4.1 applied and installed, but no pricing label visible. See docs/device-tests.md. Alpha 5 requires build, device and feature-specific validation.
+
+## Alpha 6 candidate
+
+Alpha 5 tester reported 35/36 pass; scrolling not verified. Retains all eight Alpha 5 patches and adds two independent opt-in video comfort patches: Mute shopping videos by default and Show shopping video controls. Exact getter fields and Compose conversion call sites inspected in the supplied APK. Configured videos only; null configurations and other renderers not covered. No autoplay, looping, speed, animation or transactional changes. Device testing pending.

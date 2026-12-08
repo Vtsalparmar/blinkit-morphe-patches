@@ -47,6 +47,15 @@ public final class ProfileSettingsEntry {
         });
         return b;
     }
+    public static void attachFragment(Object fragment) {
+        if (fragment == null) return;
+        try {
+            Object view = fragment.getClass().getMethod("w3").invoke(fragment);
+            if (view instanceof View) attachLegacy((View) view);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // The view may not be available yet; the activity hook retries.
+        }
+    }
     public static void attachLegacy(View view) {
         if (view == null) return;
         View target = view.findViewById(LEGACY_ROOT);
@@ -62,8 +71,10 @@ public final class ProfileSettingsEntry {
     }
     public static void schedule(Activity a) {
         if (a == null || !isProfile(a)) return;
-        View decor = a.getWindow().getDecorView();
-        decor.post(() -> attach(a, 0));
+        try {
+            View decor = a.getWindow().getDecorView();
+            decor.post(() -> attach(a, 0));
+        } catch (RuntimeException ignored) {}
     }
     private static void attach(Activity a, int attempt) {
         if (a.isFinishing() || a.isDestroyed() || !isProfile(a)) return;

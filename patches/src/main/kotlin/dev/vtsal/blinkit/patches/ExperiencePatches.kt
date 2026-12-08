@@ -142,9 +142,7 @@ val inAppIconPicker = patch(
         compose.addInstructions(1, "invoke-static {p0}, ${EXT}ProfileSettingsEntry;->schedule(Landroid/app/Activity;)V")
         // Legacy fragment may be hosted elsewhere. Its exact view is used, never a global overlay.
         fragment.addInstructions(2, """
-            invoke-virtual {p0}, Landroidx/fragment/app/Fragment;->w3()Landroid/view/View;
-            move-result-object p0
-            invoke-static {p0}, ${EXT}ProfileSettingsEntry;->attachLegacy(Landroid/view/View;)V
+            invoke-static {p0}, ${EXT}ProfileSettingsEntry;->attachFragment(Ljava/lang/Object;)V
         """.trimIndent())
         installCallback("ProfileSettingsEntry")
     }

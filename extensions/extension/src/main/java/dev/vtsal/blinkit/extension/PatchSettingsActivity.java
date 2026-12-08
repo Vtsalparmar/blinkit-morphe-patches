@@ -72,6 +72,7 @@ public final class PatchSettingsActivity extends Activity {
         ImageView icon = new ImageView(this);
         icon.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
         content.addView(icon, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        label("Patch-time icon preview", 12, 0xff666666);
         label("App name: " + getApplicationInfo().loadLabel(getPackageManager()), 15, 0xff333333);
         Button picker = new Button(this);
         picker.setText("Change app icon"); picker.setAllCaps(false);

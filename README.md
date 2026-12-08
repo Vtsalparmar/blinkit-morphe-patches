@@ -26,3 +26,7 @@ Two additional opt-in patches: Prefer 120 Hz refresh rate (same resolution, best
 ## Alpha 7 candidate
 
 Replace the missing in-app icon button with a centralized Settings entry in Profile, using direct legacy/Compose initialization hooks and a legacy layout-specific button. Internal Settings activity (not exported, no launcher). Includes actual patch-selection metadata, bundled icon picker and live high-refresh preference. All other options are patch-time only; no false switches. Retains 12 selectable patches. Device test required.
+
+## Alpha 8 candidate
+
+Remove custom app name; 11 selectable patches remain. Replace floating Profile Settings with a native Compose header component inserted into the profile list after profile_header, or first position if absent. Local action is intercepted only at the exact settings marker and only opened from profile activities. Legacy profile uses an inline row before its RecyclerView. Settings redesigned with original Okra fonts and compact rows, live video/haptic/refresh switches, bundled icon picker and details page. Other controls remain patch-time. Native component requires a suitable live header template; if unavailable, original list is unchanged. Device verification pending.

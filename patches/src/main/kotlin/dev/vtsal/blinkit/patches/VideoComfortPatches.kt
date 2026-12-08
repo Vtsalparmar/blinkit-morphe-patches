@@ -1,7 +1,7 @@
 package dev.vtsal.blinkit.patches
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
@@ -41,10 +41,15 @@ val muteShoppingVideos = patch(
     default = false
 ) {
     compatibleWith(videoTarget)
+    extendWith("extensions/extension.mpe")
     execute {
+        installCallback("RuntimePreferences")
         document("AndroidManifest.xml").use { markInstalled(it, "video_mute") }
         verifyGetter(Muted, "muted")
-        Muted.method.replaceInstruction(0, "sget-object v0, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;")
+        Muted.method.addInstructions(1, """
+            invoke-static {v0}, Ldev/vtsal/blinkit/extension/RuntimePreferences;->mute(Ljava/lang/Boolean;)Ljava/lang/Boolean;
+            move-result-object v0
+        """.trimIndent())
     }
 }
 
@@ -55,11 +60,19 @@ val showShoppingVideoControls = patch(
     default = false
 ) {
     compatibleWith(videoTarget)
+    extendWith("extensions/extension.mpe")
     execute {
+        installCallback("RuntimePreferences")
         document("AndroidManifest.xml").use { markInstalled(it, "video_controls") }
         verifyGetter(ShowMute, "showMute")
         verifyGetter(ShowPause, "showPause")
-        ShowMute.method.replaceInstruction(0, "sget-object v0, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;")
-        ShowPause.method.replaceInstruction(0, "sget-object v0, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;")
+        ShowMute.method.addInstructions(1, """
+            invoke-static {v0}, Ldev/vtsal/blinkit/extension/RuntimePreferences;->controls(Ljava/lang/Boolean;)Ljava/lang/Boolean;
+            move-result-object v0
+        """.trimIndent())
+        ShowPause.method.addInstructions(1, """
+            invoke-static {v0}, Ldev/vtsal/blinkit/extension/RuntimePreferences;->controls(Ljava/lang/Boolean;)Ljava/lang/Boolean;
+            move-result-object v0
+        """.trimIndent())
     }
 }

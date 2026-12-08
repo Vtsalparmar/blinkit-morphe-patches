@@ -10,6 +10,9 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.w3c.dom.Element
 
@@ -27,14 +30,23 @@ private object ApplicationCreate : Fingerprint(definingClass = APP, name = "onCr
 private const val PROFILE = "Lcom/blinkit/consumerapp/ui/screens/profile/views/"
 private object LegacyProfile : Fingerprint(definingClass = PROFILE + "ProfileActivity;", name = "E0",
     parameters = listOf("Landroid/os/Bundle;"), returnType = "V")
-private object ComposeProfile : Fingerprint(definingClass = PROFILE + "ProfileCwActivity;", name = "F0",
-    parameters = listOf("Landroid/os/Bundle;"), returnType = "V")
+private const val PAGE = "Lcom/blinkit/commonwidgetized/compose/models/page/response/CwPageResponseV2;"
+private const val RESPONSE = "Lcom/blinkit/commonwidgetized/compose/models/response/CwResponseV2;"
+private const val DEEPLINK = "Lcom/blinkit/commons/ui/base/action/blinkitaction/models/BlinkitDeeplinkActionData;"
+private object ProfileTransformer : Fingerprint(
+    definingClass = "Lcom/blinkit/quickdelivery/compose/pagetransformer/transformers/profile/d;",
+    name = "a", parameters = listOf(PAGE), returnType = PAGE
+)
+private object ProfileClick : Fingerprint(
+    definingClass = "Lcom/blinkit/quickdelivery/base/action/i;",
+    name = "e", parameters = listOf("Landroid/content/Context;", DEEPLINK), returnType = "V"
+)
 private object ProfileFragment : Fingerprint(definingClass = PROFILE + "ProfileFragment;", name = "i3",
     parameters = emptyList(), returnType = "V")
 private object ReconcileIcons : Fingerprint(definingClass = ICON, name = "c", parameters = listOf("Landroid/content/Context;"), returnType = "V")
 private object SwitchIcons : Fingerprint(definingClass = ICON, name = "e", parameters = listOf("Landroid/content/Context;"), returnType = "V")
 
-private fun installCallback(className: String) {
+internal fun installCallback(className: String) {
     val m = ApplicationCreate.method
     check(m.accessFlags == 17 && m.implementation?.registerCount == 1)
     val first = checkNotNull(m.implementation).instructions.first()
@@ -61,7 +73,7 @@ val prefer120Hz = patch(
 @Suppress("unused")
 val inAppIconPicker = patch(
     name = "In-app patch settings",
-    description = "Add Settings in Profile with an internal settings screen, actual applied patch list, refresh preference and launcher icon picker. Patch-time choices require repatching.",
+    description = "Insert Settings in the native Profile component list and provide live refresh, video, haptic and bundled-icon controls for applied patches.",
     default = false
 ) {
     compatibleWith(target)
@@ -69,12 +81,10 @@ val inAppIconPicker = patch(
     execute {
         document("AndroidManifest.xml").use { markInstalled(it, "settings") }
         val legacy = LegacyProfile.method
-        val compose = ComposeProfile.method
         val fragment = ProfileFragment.method
         check(legacy.accessFlags == 17 && legacy.implementation?.registerCount == 9)
-        check(compose.accessFlags == 17 && compose.implementation?.registerCount == 3)
         check(fragment.accessFlags == 17 && fragment.implementation?.registerCount == 1)
-        listOf(legacy to "E0", compose to "F0").forEach { (m, name) ->
+        listOf(legacy to "E0").forEach { (m, name) ->
             val first = checkNotNull(m.implementation).instructions.first()
             val ref = (first as? ReferenceInstruction)?.reference as? MethodReference
             check(first.opcode == Opcode.INVOKE_SUPER && ref?.name == name && ref.parameterTypes.map { it.toString() } == listOf("Landroid/os/Bundle;"))
@@ -83,6 +93,25 @@ val inAppIconPicker = patch(
         check(fragmentCode.size == 3 && fragmentCode.last().opcode == Opcode.RETURN_VOID)
         val fragmentCall = (fragmentCode[1] as? ReferenceInstruction)?.reference as? MethodReference
         check(fragmentCall?.definingClass == PROFILE + "ProfileFragment;" && fragmentCall.name == "a4")
+        val transformer = ProfileTransformer.method
+        check(transformer.accessFlags == 17 && transformer.implementation?.registerCount == 38)
+        val code = checkNotNull(transformer.implementation).instructions.toList()
+        val sites = code.withIndex().filter { (i, ins) ->
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            val range = ins as? RegisterRangeInstruction
+            val prev = code.getOrNull(i - 1)
+            ins.opcode == Opcode.INVOKE_DIRECT_RANGE && ref?.definingClass == RESPONSE &&
+                ref.name == "<init>" && ref.parameterTypes.firstOrNull()?.toString() == "Ljava/util/List;" &&
+                range?.startRegister == 18 && range.registerCount == 8 &&
+                prev?.opcode == Opcode.NEW_INSTANCE && (prev as? OneRegisterInstruction)?.registerA == 18 &&
+                ((prev as? ReferenceInstruction)?.reference as? TypeReference)?.type == RESPONSE
+        }
+        check(sites.size == 1) { "Expected one native profile list assembly, found ${sites.size}" }
+        val click = ProfileClick.method
+        check(click.accessFlags == 9 && click.implementation?.registerCount == 30)
+        val clickCode = checkNotNull(click.implementation).instructions.toList()
+        val getter = (clickCode.getOrNull(1) as? ReferenceInstruction)?.reference as? MethodReference
+        check(getter?.definingClass == DEEPLINK && getter.name == "f" && getter.returnType == "Ljava/lang/String;")
         val reconcile = ReconcileIcons.method
         val switch = SwitchIcons.method
         check(reconcile.accessFlags == 9 && reconcile.implementation?.registerCount == 13)
@@ -111,7 +140,7 @@ val inAppIconPicker = patch(
                 alias.setAttributeNS(NS, "android:targetActivity", home)
                 alias.setAttributeNS(NS, "android:enabled", "false")
                 alias.setAttributeNS(NS, "android:exported", "true")
-                // No explicit label: inherit the app label, including Custom app name.
+                // Inherit the original Blinkit application label.
                 alias.setAttributeNS(NS, "android:icon", "@mipmap/ic_launcher$suffix")
                 alias.setAttributeNS(NS, "android:roundIcon", "@mipmap/ic_launcher${suffix}_round")
                 val filter = manifest.createElement("intent-filter")
@@ -139,7 +168,19 @@ val inAppIconPicker = patch(
         switch.addInstructions(0, guard)
         // p0 is still the activity immediately after the verified super call.
         legacy.addInstructions(1, "invoke-static {p0}, ${EXT}ProfileSettingsEntry;->schedule(Landroid/app/Activity;)V")
-        compose.addInstructions(1, "invoke-static {p0}, ${EXT}ProfileSettingsEntry;->schedule(Landroid/app/Activity;)V")
+        // Insert a local native component before CwResponseV2 construction.
+        transformer.addInstructions(sites.single().index - 1, """
+            invoke-static/range {v19 .. v19}, ${EXT}NativeProfileSettings;->insert(Ljava/util/List;)V
+        """.trimIndent())
+        // Consume only the exact local settings marker; every other deeplink is untouched.
+        click.addInstructions(0, """
+            invoke-static/range {p0 .. p1}, ${EXT}NativeProfileSettings;->handle(Landroid/content/Context;Ljava/lang/Object;)Z
+            move-result v0
+            if-eqz v0, :stock_link
+            return-void
+            :stock_link
+            nop
+        """.trimIndent())
         // Legacy fragment may be hosted elsewhere. Its exact view is used, never a global overlay.
         fragment.addInstructions(2, """
             invoke-static {p0}, ${EXT}ProfileSettingsEntry;->attachFragment(Ljava/lang/Object;)V

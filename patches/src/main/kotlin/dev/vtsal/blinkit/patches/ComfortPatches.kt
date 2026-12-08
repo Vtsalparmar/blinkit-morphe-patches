@@ -8,11 +8,9 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.patch.stringOption
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import org.w3c.dom.Element
 
 private val target = Compatibility(
     name = "Blinkit",
@@ -46,12 +44,21 @@ val reduceHapticFeedback = patch(
     default = false
 ) {
     compatibleWith(target)
+    extendWith("extensions/extension.mpe")
     execute {
         document("AndroidManifest.xml").use { markInstalled(it, "haptics") }
+        installCallback("RuntimePreferences")
         val m = Haptic.method
         check(m.parameterTypes.map { it.toString() } == listOf("Landroid/content/Context;"))
         check(m.accessFlags == 9 && m.implementation?.registerCount == 5)
-        m.addInstructions(0, "return-void")
+        m.addInstructions(0, """
+            invoke-static {}, Ldev/vtsal/blinkit/extension/RuntimePreferences;->haptics()Z
+            move-result v0
+            if-eqz v0, :stock_haptic
+            return-void
+            :stock_haptic
+            nop
+        """.trimIndent())
     }
 }
 
@@ -81,31 +88,3 @@ val hideRatingDialog = patch(
     }
 }
 
-@Suppress("unused")
-val customAppName = patch(
-    name = "Custom app name",
-    description = "Choose an app display name in patch options. Package name unchanged.",
-    default = false
-) {
-    compatibleWith(target)
-    val appName by stringOption(key = "appName", default = "Blinkit Patched", title = "App name", required = true,
-        validator = { it != null && it.trim().length in 1..40 && it.none { c -> c.isISOControl() } && !it.trim().startsWith("@") && !it.trim().startsWith("?") })
-    execute {
-        document("AndroidManifest.xml").use { markInstalled(it, "name") }
-        val name = checkNotNull(appName).trim()
-        document("AndroidManifest.xml").use { manifest ->
-            val ns = "http://schemas.android.com/apk/res/android"
-            val apps = manifest.getElementsByTagName("application")
-            check(apps.length == 1)
-            val app = apps.item(0) as Element
-            val aliases = app.getElementsByTagName("activity-alias")
-            val expected = setOf("com.grofers.customerapp.DEFAULT", "com.grofers.customerapp.HFS", "com.grofers.customerapp.DIWALI")
-            val launchers = (0 until aliases.length).map { aliases.item(it) as Element }
-                .filter { it.getAttributeNS(ns, "name") in expected }
-            check(launchers.map { it.getAttributeNS(ns, "name") }.toSet() == expected)
-            (listOf(app) + launchers).forEach {
-                it.setAttributeNS(ns, "android:label", name)
-            }
-        }
-    }
-}

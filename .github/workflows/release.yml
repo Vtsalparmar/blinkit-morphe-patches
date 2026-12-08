@@ -78,9 +78,20 @@ jobs:
           if ! gh release view v0.0.1 --json tagName >/dev/null 2>&1; then
             exit 0
           fi
-          mkdir -p "$RUNNER_TEMP/released-bundle"
-          gh release download v0.0.1 --pattern 'patches-0.0.1.mpp' --dir "$RUNNER_TEMP/released-bundle"
-          echo "216efe46e2a0d2ff0f605e9858a3c5941332b7d09051543948e66db19831fdcb  $RUNNER_TEMP/released-bundle/patches-0.0.1.mpp" | sha256sum -c -
+          expected=216efe46e2a0d2ff0f605e9858a3c5941332b7d09051543948e66db19831fdcb
+          filename=patches-0.0.1.mpp
+          mkdir -p "$RUNNER_TEMP/released-bundle" "$RUNNER_TEMP/approved-bundle"
+          gh release download v0.0.1 --pattern "$filename" --dir "$RUNNER_TEMP/released-bundle"
+          if ! echo "$expected  $RUNNER_TEMP/released-bundle/$filename" | sha256sum -c -; then
+            # Only repair the initial private release using the exact device-tested artifact.
+            test "$(gh repo view --json isPrivate --jq '.isPrivate')" = "true"
+            gh run download 48147778077 --name blinkit-0.0.1-mpp --dir "$RUNNER_TEMP/approved-bundle"
+            echo "$expected  $RUNNER_TEMP/approved-bundle/$filename" | sha256sum -c -
+            gh release upload v0.0.1 "$RUNNER_TEMP/approved-bundle/$filename" --clobber
+            rm "$RUNNER_TEMP/released-bundle/$filename"
+            gh release download v0.0.1 --pattern "$filename" --dir "$RUNNER_TEMP/released-bundle"
+          fi
+          echo "$expected  $RUNNER_TEMP/released-bundle/$filename" | sha256sum -c -
           gh release edit v0.0.1 --title "Blinkit 0.0.1" --notes-file docs/releases/0.0.1.md
           gh release view v0.0.1 --json name,tagName,isDraft,isPrerelease,assets,url
           jq -e '.version=="0.0.1" and (.patches|length)==11' patches-list.json

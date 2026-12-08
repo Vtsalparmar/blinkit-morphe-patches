@@ -16,6 +16,7 @@ import android.widget.TextView;
 public final class PatchSettingsActivity extends Activity {
     private static final String PREFIX="dev.vtsal.blinkit.patch.";
     private Bundle applied;
+    private boolean detailsOpen;
     private LinearLayout content,root,card;
     private final String[][] details={
         {"analytics","Reduce nonessential analytics","Filters five AppsFlyer browsing and advertising events."},
@@ -38,7 +39,9 @@ public final class PatchSettingsActivity extends Activity {
     }
     private boolean installed(String k){return applied!=null && applied.getBoolean(PREFIX+k,false);}
     private int dp(int n){return SettingsStyle.dp(this,n);}
+    @Override public void onBackPressed(){ if(detailsOpen)render(false);else super.onBackPressed(); }
     private void render(boolean showDetails){
+        detailsOpen=showDetails;
         getWindow().setStatusBarColor(Color.WHITE);getWindow().setNavigationBarColor(Color.WHITE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xfff6f6f6);

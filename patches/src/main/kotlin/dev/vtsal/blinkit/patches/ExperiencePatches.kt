@@ -8,6 +8,7 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceFile
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -20,6 +21,21 @@ private const val APP = "Lcom/blinkit/BlinkitApplication;"
 private const val ICON = "Lcom/blinkit/consumerapp/appicon/a;"
 private const val EXT = "Ldev/vtsal/blinkit/extension/"
 private const val NS = "http://schemas.android.com/apk/res/android"
+private object GalleryAssets {
+    val names = listOf("midnight", "grocery", "rose", "festive")
+    fun install() {
+        names.forEach { name ->
+            val input = checkNotNull(GalleryAssets::class.java.getResourceAsStream("/blinkit/icons/$name.webp")) {
+                "Missing approved icon artwork: $name"
+            }
+            input.use { source ->
+                val dest = resourceFile("res/drawable-nodpi/community_icon_$name.webp", copy = false)
+                dest.parentFile?.mkdirs()
+                dest.outputStream().use { source.copyTo(it) }
+            }
+        }
+    }
+}
 private const val PKG = "com.grofers.customerapp"
 private val target = Compatibility(
     name = "Blinkit", packageName = PKG, apkFileType = ApkFileType.APKM,
@@ -73,13 +89,14 @@ val prefer120Hz = patch(
 @Suppress("unused")
 val inAppIconPicker = patch(
     name = "In-app patch settings",
-    description = "Insert Settings in the native Profile component list and provide live refresh, video, haptic and bundled-icon controls for applied patches.",
+    description = "Native Profile Settings, live refresh/video/haptic controls, and a visual gallery of four approved custom launcher icons.",
     default = false
 ) {
     compatibleWith(target)
     extendWith("extensions/extension.mpe")
     execute {
         document("AndroidManifest.xml").use { markInstalled(it, "settings") }
+        GalleryAssets.install()
         val legacy = LegacyProfile.method
         val fragment = ProfileFragment.method
         check(legacy.accessFlags == 17 && legacy.implementation?.registerCount == 9)
@@ -133,7 +150,9 @@ val inAppIconPicker = patch(
             settings.setAttributeNS(NS, "android:theme", "@android:style/Theme.Material.Light.NoActionBar")
             app.appendChild(settings)
             // New disabled aliases are deliberately distinct from the stock aliases recolored by Custom app icon.
-            listOf("PATCH_HFS" to "_hfs", "PATCH_DIWALI" to "_diwali").forEach { (id, suffix) ->
+            val gallery = GalleryAssets.names.map { "PATCH_" + it.uppercase(java.util.Locale.ROOT) to "@drawable/community_icon_$it" }
+            val stockOptions = listOf("PATCH_HFS" to "@mipmap/ic_launcher_hfs", "PATCH_DIWALI" to "@mipmap/ic_launcher_diwali")
+            (stockOptions + gallery).forEach { (id, iconResource) ->
                 check(originals.none { it.getAttributeNS(NS, "name") == "$PKG.$id" })
                 val alias = manifest.createElement("activity-alias")
                 alias.setAttributeNS(NS, "android:name", "$PKG.$id")
@@ -141,8 +160,8 @@ val inAppIconPicker = patch(
                 alias.setAttributeNS(NS, "android:enabled", "false")
                 alias.setAttributeNS(NS, "android:exported", "true")
                 // Inherit the original Blinkit application label.
-                alias.setAttributeNS(NS, "android:icon", "@mipmap/ic_launcher$suffix")
-                alias.setAttributeNS(NS, "android:roundIcon", "@mipmap/ic_launcher${suffix}_round")
+                alias.setAttributeNS(NS, "android:icon", iconResource)
+                alias.setAttributeNS(NS, "android:roundIcon", if (id in setOf("PATCH_HFS", "PATCH_DIWALI")) "${iconResource}_round" else iconResource)
                 val filter = manifest.createElement("intent-filter")
                 val action = manifest.createElement("action")
                 action.setAttributeNS(NS, "android:name", "android.intent.action.MAIN")

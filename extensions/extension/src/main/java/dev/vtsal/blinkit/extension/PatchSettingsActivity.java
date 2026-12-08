@@ -65,7 +65,7 @@ public final class PatchSettingsActivity extends Activity {
             return;
         }
         section("Appearance");
-        addRow("Change app icon","Choose a bundled icon without repatching",()->ProfileIconPicker.choose(this));
+        addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render(false)));
         section("Performance");
         toggle("Prefer 120 Hz","Uses the highest supported rate up to 120 Hz","refresh");
         section("Video");
@@ -76,7 +76,7 @@ public final class PatchSettingsActivity extends Activity {
         section("Patch information");
         int count=0;for(String[] d:details)if(installed(d[0]))count++;
         addRow("Patch details",count+" of "+details.length+" patches applied",()->render(true));
-        addRow("Community patches","Alpha 8 · Unofficial Blinkit modification",null);
+        addRow("Community patches","Alpha 9 · Unofficial Blinkit modification",null);
         TextView foot=SettingsStyle.text(this,"Other patch-time options, including custom icon colors, remain in Morphe Manager.",12,SettingsStyle.SECONDARY,false);
         foot.setPadding(dp(4),dp(12),dp(4),0);content.addView(foot);
     }

@@ -38,3 +38,6 @@ Retains Alpha 8 native Profile Settings and all 11 selectable patches. In Settin
 ## Alpha 10 candidate
 
 Fixes the reported nested white circle and small custom icon by using four 216×216 border-free adaptive icon foregrounds generated from the original approved designs. Separate color background and adaptive mask XML, existing alias IDs and icon choices unchanged. The Settings page, legacy row, patch details and icon gallery follow Blinkit's effective light/dark choice, including System Default. New optional patch `Default to system appearance` changes only the missing `is_follow_system` boolean fallback from false to true. Existing explicit selections are preserved. Total 12 selectable patches. No new custom monochrome, product video or runtime privacy features; existing patches retained. Build and actual device testing pending.
+
+## Alpha 10.1 hotfix
+Replace new color-table values with four file-based solid-color drawable backgrounds to address ARSCLib's undefined color entry during full APK resource rebuild. Adaptive foregrounds and all other Alpha 10 functionality unchanged. Actual patching must be retested.

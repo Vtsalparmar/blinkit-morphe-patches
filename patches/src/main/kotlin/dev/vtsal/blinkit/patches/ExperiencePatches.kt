@@ -39,18 +39,23 @@ private object GalleryAssets {
         dest.writeText(contents, Charsets.UTF_8)
     }
     fun install() {
-        val colors = names.zip(backgrounds).joinToString("\n") { (name, color) ->
-            "<color name=\"community_icon_${name}_bg\">$color</color>"
-        }
-        writeResource("res/values/community_icon_colors.xml", "<resources>$colors</resources>")
-        names.forEach { name ->
+        // Use file-based drawable backgrounds rather than new values declarations.
+        // The 2.8.2 resource ID processor enumerates every file-based drawable,
+        // including when the encoder falls back to a full resource-table rebuild.
+        names.zip(backgrounds).forEach { (name, color) ->
+            writeResource("res/drawable/community_icon_${name}_bg.xml", """
+                <shape xmlns:android="http://schemas.android.com/apk/res/android"
+                    android:shape="rectangle">
+                    <solid android:color="$color" />
+                </shape>
+            """.trimIndent())
             // Legacy fallback keeps the original approved image. Android 26+ uses the
             // optimized, border-free layer with the launcher-provided adaptive mask.
             copyAsset("/blinkit/icons/$name.webp", "res/drawable-nodpi/community_icon_$name.webp")
             copyAsset("/blinkit/adaptive/$name.webp", "res/drawable-nodpi/community_icon_${name}_layer.webp")
             writeResource("res/drawable-anydpi-v26/community_icon_$name.xml", """
                 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-                    <background android:drawable="@color/community_icon_${name}_bg" />
+                    <background android:drawable="@drawable/community_icon_${name}_bg" />
                     <foreground android:drawable="@drawable/community_icon_${name}_layer" />
                 </adaptive-icon>
             """.trimIndent())

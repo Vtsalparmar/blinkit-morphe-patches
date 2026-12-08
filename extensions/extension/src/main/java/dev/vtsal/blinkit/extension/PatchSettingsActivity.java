@@ -16,7 +16,7 @@ import android.widget.TextView;
 public final class PatchSettingsActivity extends Activity {
     private static final String PREFIX="dev.vtsal.blinkit.patch.";
     private Bundle applied;
-    private boolean detailsOpen;
+    private boolean detailsOpen, renderedDark;
     private LinearLayout content,root,card;
     private final String[][] details={
         {"analytics","Reduce nonessential analytics","Filters five AppsFlyer browsing and advertising events."},
@@ -29,32 +29,46 @@ public final class PatchSettingsActivity extends Activity {
         {"video_mute","Mute shopping videos by default","Supported videos start muted."},
         {"video_controls","Show shopping video controls","Requests mute and pause controls."},
         {"refresh","Prefer 120 Hz refresh rate","Requests a supported high refresh rate."},
-        {"settings","In-app patch settings","Local controls and patch details."}
+        {"settings","In-app patch settings","Local controls, adaptive icon gallery and patch details."},
+        {"system_appearance","Default to system appearance","Fresh installations follow the system unless a theme is explicitly selected."}
     };
     @Override public void onCreate(Bundle b){
+        renderedDark=SettingsStyle.dark(this);
+        setTheme(renderedDark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(b);
         try { applied=getPackageManager().getApplicationInfo(getPackageName(),PackageManager.GET_META_DATA).metaData; }
         catch(PackageManager.NameNotFoundException ignored){}
-        render(false);
+        render(b!=null && b.getBoolean("detailsOpen",false));
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(renderedDark!=SettingsStyle.dark(this))recreate();
+    }
+    @Override protected void onSaveInstanceState(Bundle b){
+        b.putBoolean("detailsOpen",detailsOpen);super.onSaveInstanceState(b);
     }
     private boolean installed(String k){return applied!=null && applied.getBoolean(PREFIX+k,false);}
     private int dp(int n){return SettingsStyle.dp(this,n);}
     @Override public void onBackPressed(){ if(detailsOpen)render(false);else super.onBackPressed(); }
     private void render(boolean showDetails){
         detailsOpen=showDetails;
-        getWindow().setStatusBarColor(Color.WHITE);getWindow().setNavigationBarColor(Color.WHITE);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xfff6f6f6);
+        getWindow().setStatusBarColor(SettingsStyle.surface(this));getWindow().setNavigationBarColor(SettingsStyle.surface(this));
+        getWindow().getDecorView().setSystemUiVisibility(renderedDark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if(Build.VERSION.SDK_INT>=30 && getWindow().getInsetsController()!=null){
+            int flags=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(renderedDark?0:flags,flags);
+        }
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(SettingsStyle.background(this));
         if(Build.VERSION.SDK_INT>=30) root.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars());
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
         });
-        LinearLayout toolbar=new LinearLayout(this);toolbar.setGravity(Gravity.CENTER_VERTICAL);toolbar.setBackgroundColor(Color.WHITE);
-        TextView back=SettingsStyle.text(this,"‹",32,SettingsStyle.INK,false);
+        LinearLayout toolbar=new LinearLayout(this);toolbar.setGravity(Gravity.CENTER_VERTICAL);toolbar.setBackgroundColor(SettingsStyle.surface(this));
+        TextView back=SettingsStyle.text(this,"‹",32,SettingsStyle.ink(this),false);
         back.setGravity(Gravity.CENTER);back.setContentDescription("Back");
         toolbar.addView(back,new LinearLayout.LayoutParams(dp(52),dp(56)));
         back.setOnClickListener(v->{if(showDetails)render(false);else finish();});
-        toolbar.addView(SettingsStyle.text(this,showDetails?"Patch details":"Settings",19,SettingsStyle.INK,true));
+        toolbar.addView(SettingsStyle.text(this,showDetails?"Patch details":"Settings",19,SettingsStyle.ink(this),true));
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(56)));
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(16),dp(16),dp(24));
@@ -76,19 +90,19 @@ public final class PatchSettingsActivity extends Activity {
         section("Patch information");
         int count=0;for(String[] d:details)if(installed(d[0]))count++;
         addRow("Patch details",count+" of "+details.length+" patches applied",()->render(true));
-        addRow("Community patches","Alpha 9 · Unofficial Blinkit modification",null);
-        TextView foot=SettingsStyle.text(this,"Other patch-time options, including custom icon colors, remain in Morphe Manager.",12,SettingsStyle.SECONDARY,false);
+        addRow("Community patches","Alpha 10 · Unofficial Blinkit modification",null);
+        TextView foot=SettingsStyle.text(this,"Other patch-time options, including custom icon colors, remain in Morphe Manager.",12,SettingsStyle.secondary(this),false);
         foot.setPadding(dp(4),dp(12),dp(4),0);content.addView(foot);
     }
     private void section(String title){
-        TextView t=SettingsStyle.text(this,title,16,SettingsStyle.INK,true);
+        TextView t=SettingsStyle.text(this,title,16,SettingsStyle.ink(this),true);
         t.setPadding(dp(3),dp(12),0,dp(8));content.addView(t);
-        card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setBackground(SettingsStyle.rounded(this,Color.WHITE,12));card.setClipToOutline(true);
+        card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setBackground(SettingsStyle.rounded(this,SettingsStyle.surface(this),12));card.setClipToOutline(true);
         content.addView(card,new LinearLayout.LayoutParams(-1,-2));
     }
     private void divider(){
         if(card.getChildCount()==0)return;
-        View v=new View(this);v.setBackgroundColor(SettingsStyle.LINE);
+        View v=new View(this);v.setBackgroundColor(SettingsStyle.line(this));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.leftMargin=p.rightMargin=dp(16);card.addView(v,p);
     }
     private void addRow(String title,String sub,Runnable action){
@@ -101,7 +115,8 @@ public final class PatchSettingsActivity extends Activity {
         LinearLayout r=SettingsStyle.row(this,title,applied?sub:"Not applied · enable in Morphe Manager",false);
         Switch s=new Switch(this);s.setEnabled(applied);
         s.setContentDescription(title);s.setChecked(applied&&("refresh".equals(key)?RefreshPreference.isEnabled(this):RuntimePreferences.enabled(key)));
-        s.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.GREEN,0xffbdbdbd}));
+        s.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.green(this),SettingsStyle.inactive(this)}));
+        s.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.selected(this),SettingsStyle.line(this)}));
         s.setOnCheckedChangeListener((button,checked)->{if(applied){if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);else RuntimePreferences.set(this,key,checked);}});
         r.addView(s);if(applied)r.setOnClickListener(v->s.setChecked(!s.isChecked()));card.addView(r);
     }

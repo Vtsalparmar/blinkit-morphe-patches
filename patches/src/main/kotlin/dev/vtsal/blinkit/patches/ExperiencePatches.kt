@@ -23,16 +23,37 @@ private const val EXT = "Ldev/vtsal/blinkit/extension/"
 private const val NS = "http://schemas.android.com/apk/res/android"
 private object GalleryAssets {
     val names = listOf("midnight", "grocery", "rose", "festive")
+    private val backgrounds = listOf("#121216", "#FFCF00", "#E4BEB3", "#19100C")
+    private fun copyAsset(sourcePath: String, targetPath: String) {
+        checkNotNull(GalleryAssets::class.java.getResourceAsStream(sourcePath)) {
+            "Missing approved icon artwork: $sourcePath"
+        }.use { source ->
+            val dest = resourceFile(targetPath, copy = false)
+            dest.parentFile?.mkdirs()
+            dest.outputStream().use { source.copyTo(it) }
+        }
+    }
+    private fun writeResource(path: String, contents: String) {
+        val dest = resourceFile(path, copy = false)
+        dest.parentFile?.mkdirs()
+        dest.writeText(contents, Charsets.UTF_8)
+    }
     fun install() {
+        val colors = names.zip(backgrounds).joinToString("\n") { (name, color) ->
+            "<color name=\"community_icon_${name}_bg\">$color</color>"
+        }
+        writeResource("res/values/community_icon_colors.xml", "<resources>$colors</resources>")
         names.forEach { name ->
-            val input = checkNotNull(GalleryAssets::class.java.getResourceAsStream("/blinkit/icons/$name.webp")) {
-                "Missing approved icon artwork: $name"
-            }
-            input.use { source ->
-                val dest = resourceFile("res/drawable-nodpi/community_icon_$name.webp", copy = false)
-                dest.parentFile?.mkdirs()
-                dest.outputStream().use { source.copyTo(it) }
-            }
+            // Legacy fallback keeps the original approved image. Android 26+ uses the
+            // optimized, border-free layer with the launcher-provided adaptive mask.
+            copyAsset("/blinkit/icons/$name.webp", "res/drawable-nodpi/community_icon_$name.webp")
+            copyAsset("/blinkit/adaptive/$name.webp", "res/drawable-nodpi/community_icon_${name}_layer.webp")
+            writeResource("res/drawable-anydpi-v26/community_icon_$name.xml", """
+                <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+                    <background android:drawable="@color/community_icon_${name}_bg" />
+                    <foreground android:drawable="@drawable/community_icon_${name}_layer" />
+                </adaptive-icon>
+            """.trimIndent())
         }
     }
 }
@@ -89,7 +110,7 @@ val prefer120Hz = patch(
 @Suppress("unused")
 val inAppIconPicker = patch(
     name = "In-app patch settings",
-    description = "Native Profile Settings, live refresh/video/haptic controls, and a visual gallery of four approved custom launcher icons.",
+    description = "Native Profile Settings with light/dark appearance, existing runtime controls, and four adaptive custom launcher icons.",
     default = false
 ) {
     compatibleWith(target)
@@ -147,7 +168,7 @@ val inAppIconPicker = patch(
             settings.setAttributeNS(NS, "android:name", "dev.vtsal.blinkit.extension.PatchSettingsActivity")
             settings.setAttributeNS(NS, "android:exported", "false")
             settings.setAttributeNS(NS, "android:label", "Settings")
-            settings.setAttributeNS(NS, "android:theme", "@android:style/Theme.Material.Light.NoActionBar")
+            settings.setAttributeNS(NS, "android:theme", "@android:style/Theme.Material.NoActionBar")
             app.appendChild(settings)
             // New disabled aliases are deliberately distinct from the stock aliases recolored by Custom app icon.
             val gallery = GalleryAssets.names.map { "PATCH_" + it.uppercase(java.util.Locale.ROOT) to "@drawable/community_icon_$it" }

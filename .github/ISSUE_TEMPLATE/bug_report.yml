@@ -1,47 +1,38 @@
-name: 🐞 Bug report
-description: Report a bug or an issue.
+name: Bug report
+description: Report a reproducible patch or app issue.
 title: "bug: "
-labels: ["Bug report"]
 body:
   - type: markdown
     attributes:
-      value: |
-        # Patches template bug report
-
-        Before creating a new bug report, please keep the following in mind:
-
-        - **Do not submit a duplicate bug report**: Search for existing bug reports [here](https://github.com/MorpheApp/morphe-patches-template/issues?q=is%3Aissue).
-  - type: textarea
+      value: "Search existing issues first. Redact private order details, phone numbers, addresses and tokens from logs and screenshots."
+  - type: input
     attributes:
-      label: Bug description
-      description: |
-        - Describe your bug in detail
-        - Add steps to reproduce the bug if possible (Step 1. ... Step 2. ...)
-        - Add images and videos if possible
+      label: Blinkit version and build
+      placeholder: 18.44.0 / 280180440
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Patch release and Morphe Manager version
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Device and Android version
     validations:
       required: true
   - type: textarea
     attributes:
-      label: Error logs
-      description: Exceptions can be captured by running `logcat | grep AndroidRuntime` in a shell.
-      render: shell
+      label: Selected patches
+    validations:
+      required: true
   - type: textarea
     attributes:
-      label: Solution
-      description: If applicable, add a possible solution to the bug.
+      label: Steps to reproduce and expected result
+    validations:
+      required: true
   - type: textarea
     attributes:
-      label: Additional context
-      description: Add additional context here.
-  - type: checkboxes
-    id: acknowledgements
-    attributes:
-      label: Acknowledgements
-      description: Your bug report will be closed if you don't follow the checklist below.
-      options:
-        - label: I have checked all open and closed bug reports and this is not a duplicate.
-          required: true
-        - label: I have chosen an appropriate title.
-          required: true
-        - label: All requested information has been provided properly.
-          required: true
+      label: Actual result and relevant redacted logs
+    validations:
+      required: true

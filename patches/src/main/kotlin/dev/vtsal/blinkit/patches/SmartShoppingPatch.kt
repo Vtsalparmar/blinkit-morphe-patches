@@ -35,6 +35,11 @@ val smartShoppingTools = patch(
             activity.setAttributeNS(ns, "android:name", ACTIVITY)
             activity.setAttributeNS(ns, "android:label", "Smart Shopping")
             activity.setAttributeNS(ns, "android:exported", "true")
+            // The launcher can reuse an existing task for activities sharing the app's affinity.
+            // This independent calculator must have its own task even when Blinkit is open.
+            activity.setAttributeNS(ns, "android:taskAffinity", "com.grofers.customerapp.smartshopping")
+            activity.setAttributeNS(ns, "android:launchMode", "singleTask")
+            activity.setAttributeNS(ns, "android:allowTaskReparenting", "false")
             activity.setAttributeNS(ns, "android:theme", "@android:style/Theme.Material.Light.NoActionBar")
             val filter = manifest.createElement("intent-filter")
             val action = manifest.createElement("action")

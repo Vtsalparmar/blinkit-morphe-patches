@@ -79,6 +79,7 @@ public final class PatchSettingsActivity extends Activity {
         if(showDetails){
             section("Installed patches");
             for(String[] d:details) addRow(d[1],(installed(d[0])?"Applied":"Not applied")+" · "+d[2],null);
+            if(installed("order_history"))addRow("Order Again diagnostics",OrderHistoryNavigation.status(),null);
             return;
         }
         section("Appearance");
@@ -90,7 +91,7 @@ public final class PatchSettingsActivity extends Activity {
         section("Patch information");
         int count=0;for(String[] d:details)if(installed(d[0]))count++;
         addRow("Patch details",count+" of "+details.length+" patches applied",()->render(true));
-        addRow("Community patches","Alpha 12 · Unofficial Blinkit modification",null);
+        addRow("Community patches","Alpha 13 · Unofficial Blinkit modification",null);
         TextView foot=SettingsStyle.text(this,"Other patch-time options, including custom icon colors, remain in Morphe Manager.",12,SettingsStyle.secondary(this),false);
         foot.setPadding(dp(4),dp(12),dp(4),0);content.addView(foot);
     }

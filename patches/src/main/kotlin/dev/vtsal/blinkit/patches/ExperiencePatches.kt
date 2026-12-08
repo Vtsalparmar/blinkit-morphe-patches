@@ -128,10 +128,6 @@ val inAppIconPicker = patch(
                 <translate android:fromXDelta="12%p" android:toXDelta="0%p"/>
                 <alpha android:fromAlpha="0.65" android:toAlpha="1.0"/>
             </set>
-        """, "exit" to """
-            <translate xmlns:android="http://schemas.android.com/apk/res/android"
-                android:duration="150" android:interpolator="@android:anim/decelerate_interpolator"
-                android:fromXDelta="0%p" android:toXDelta="10%p"/>
         """).forEach { (name, xml) ->
             val dest = resourceFile("res/anim/community_screen_$name.xml", copy = false)
             dest.parentFile?.mkdirs()

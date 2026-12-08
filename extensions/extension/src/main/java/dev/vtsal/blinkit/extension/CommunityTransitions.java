@@ -19,10 +19,10 @@ final class CommunityTransitions {
         if(!ValueAnimator.areAnimatorsEnabled())return;
         try{
             int enter=anim(a,"community_screen_enter",android.R.anim.fade_in);
-            int leave=anim(a,"community_screen_exit",android.R.anim.fade_out);
             if(Build.VERSION.SDK_INT>=34){
                 a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN,enter,android.R.anim.fade_out);
-                a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,0,leave);
+                // Leave close and predictive-back transitions to the original theme / Android.
+                // Do not set a competing custom close override.
             }else if(isProfile(a))a.overridePendingTransition(enter,android.R.anim.fade_out);
         }catch(RuntimeException ignored){}
     }
@@ -32,7 +32,6 @@ final class CommunityTransitions {
             a.overridePendingTransition(anim(a,"community_screen_enter",android.R.anim.fade_in),android.R.anim.fade_out);
     }
     static void onFinish(Activity a){
-        if(Build.VERSION.SDK_INT<34 && ValueAnimator.areAnimatorsEnabled())
-            a.overridePendingTransition(0,anim(a,"community_screen_exit",android.R.anim.fade_out));
+        // Native close transition: no overridePendingTransition on finish.
     }
 }

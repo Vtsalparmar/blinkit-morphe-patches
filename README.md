@@ -16,7 +16,7 @@ Optional patches for Blinkit, focused on appearance, everyday usability and redu
 
 | | Supported target |
 | :-- | :-- |
-| Patch release | `0.0.2` |
+| Patch release | `0.0.3` |
 | Blinkit | `18.44.0` (build `280180440`) |
 | Package | `com.grofers.customerapp` |
 | Input | ARM64-v8a APKM |
@@ -46,11 +46,11 @@ All eleven patches are opt-in.
 | Complete themed app icon support | Adds missing stock monochrome icon layers. |
 | Default to system appearance | System theme on fresh installs; explicit choices retained. |
 | In-app patch settings | Icon gallery and applicable runtime controls in Profile. |
-| Order history inside Order Again | Fixes the Order Again tab with native grocery order history and search hint. |
+| Fixed Order Again tab | Fixes the Order Again tab with native grocery order history and search hint. |
 
 | Performance & feedback | |
 | :-- | :-- |
-| Prefer 120 Hz refresh rate | Requests the highest supported same-resolution rate up to 120 Hz. |
+| Force highest refresh rate | Requests the highest supported same-resolution rate up to 120 Hz. |
 | Reduce app haptic feedback | Reduces vibration from the targeted helper. |
 | Hide app-rating dialog | Suppresses the identified rating prompt. |
 | Disable optional update reminders | Skips the optional prompt; mandatory updates remain unchanged. |
@@ -76,7 +76,7 @@ Select these designs in Patches Settings without repatching. Stock icon options 
 
 [GitHub Issues](https://github.com/Vtsalparmar/blinkit-morphe-patches/issues) — reproducible bugs.
 
-[Release notes](docs/releases/0.0.2.md) · [Testing notes](docs/device-tests.md)
+[Release notes](docs/releases/0.0.3.md) · [Testing notes](docs/device-tests.md)
 
 Include your Blinkit version, device, Android version, Morphe version and selected patches when reporting a problem. Redact private information from logs and screenshots.
 

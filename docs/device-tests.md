@@ -31,3 +31,7 @@ The first CI artifact was a JVM-only MPP: generating the patch list after buildA
 ### 0.0.2 release approval
 
 Corrected candidate from run 48157941900 passed device detection, all eleven patches, compatibility warning removal, patching, installation, existing features and crash checks. User subsequently confirmed the experimental label was no longer visible and approved release. Final release changes only patch descriptions; source comparison and CI checks gate publication. The text-only final bundle has not been separately device-tested. The exact device-tested candidate SHA-256 was `5b87cf789d91a2eb74d63a44ba24366e33eeb6fce57e4d076de45bc0bb7d44c5`.
+
+## Blinkit 0.0.3
+
+User approved a naming-only follow-up release. Two patch titles and the bundle and Settings version strings change. Exact source comparison against published 0.0.2, metadata and Android DEX checks gate publication. Separate device testing has not been performed. Renamed patches may require reselection in Manager.

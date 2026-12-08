@@ -100,7 +100,7 @@ internal fun installCallback(className: String) {
 
 @Suppress("unused")
 val prefer120Hz = patch(
-    name = "Prefer 120 Hz refresh rate",
+    name = "Force highest refresh rate",
     description = "Requests the highest supported refresh rate up to 120 Hz.",
     default = false
 ) {

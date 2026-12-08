@@ -1,3 +1,8 @@
+## [0.0.3](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.0.2...v0.0.3)
+
+- Rename patches to Force highest refresh rate and Fixed Order Again tab.
+- Keep existing patch behavior and compatibility unchanged.
+
 ## [0.0.2](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.0.1...v0.0.2)
 
 - Fix unsupported version warning for the exact tested Blinkit build.

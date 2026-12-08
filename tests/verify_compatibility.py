@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 metadata = json.loads(Path("patches-list.json").read_text())
-assert metadata["version"] == "0.0.2", metadata["version"]
+assert metadata["version"] == "0.0.3", metadata["version"]
 patches = metadata["patches"]
 assert len(patches) == 11, len(patches)
 for patch in patches:

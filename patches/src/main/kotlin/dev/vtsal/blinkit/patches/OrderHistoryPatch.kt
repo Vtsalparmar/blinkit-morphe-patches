@@ -43,7 +43,7 @@ private object NativeTabFragment : Fingerprint(
 )
 @Suppress("unused")
 val orderAgainHistory = patch(
-    name = "Order history inside Order Again",
+    name = "Fixed Order Again tab",
     description = "Fixes the Order Again tab with native order history and a grocery search hint.",
     default = false
 ) {

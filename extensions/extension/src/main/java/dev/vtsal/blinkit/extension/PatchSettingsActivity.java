@@ -16,21 +16,8 @@ import android.widget.TextView;
 public final class PatchSettingsActivity extends Activity {
     private static final String PREFIX="dev.vtsal.blinkit.patch.";
     private Bundle applied;
-    private boolean detailsOpen, renderedDark;
+    private boolean renderedDark;
     private LinearLayout content,root,card;
-    private final String[][] details={
-        {"analytics","Reduce nonessential analytics","Filters five AppsFlyer browsing and advertising events."},
-        {"advertising_id","Advertising identifier opt-out","Requests AppsFlyer identifier opt-out."},
-        {"rating","Hide app-rating dialog","Skips the identified rating dialog branch."},
-        {"optional_update","Disable optional update reminders","Mandatory updates unchanged."},
-        {"haptics","Reduce app haptic feedback","Skips one vibration helper."},
-        {"icon","Custom app icon","Patch-time custom colors or seasonal style."},
-        {"themed_icon","Themed app icon","Completes monochrome icon support."},
-        {"refresh","Prefer 120 Hz refresh rate","Requests a supported high refresh rate."},
-        {"settings","In-app patch settings","Local controls, adaptive icon gallery and patch details."},
-        {"system_appearance","Default to system appearance","Fresh installations follow the system unless a theme is explicitly selected."},
-        {"order_history","Order history inside Order Again","Uses the original authenticated history fragment inside the native tab."}
-    };
     @Override public void onCreate(Bundle b){
         renderedDark=SettingsStyle.dark(this);
         setTheme(renderedDark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -38,22 +25,16 @@ public final class PatchSettingsActivity extends Activity {
         CommunityTransitions.configure(this);
         try { applied=getPackageManager().getApplicationInfo(getPackageName(),PackageManager.GET_META_DATA).metaData; }
         catch(PackageManager.NameNotFoundException ignored){}
-        render(b!=null && b.getBoolean("detailsOpen",false));
+        render();
     }
     @Override protected void onResume(){
         super.onResume();
         if(renderedDark!=SettingsStyle.dark(this))recreate();
     }
-    @Override protected void onSaveInstanceState(Bundle b){
-        b.putBoolean("detailsOpen",detailsOpen);super.onSaveInstanceState(b);
-    }
     private boolean installed(String k){return applied!=null && applied.getBoolean(PREFIX+k,false);}
     private int dp(int n){return SettingsStyle.dp(this,n);}
     @Override public void finish(){super.finish();CommunityTransitions.onFinish(this);}
-    @Override public void onBackPressed(){ if(detailsOpen)render(false);else super.onBackPressed(); }
-    private void render(boolean showDetails){
-        boolean animate=root!=null && detailsOpen!=showDetails && android.animation.ValueAnimator.areAnimatorsEnabled();
-        detailsOpen=showDetails;
+    private void render(){
         getWindow().setStatusBarColor(SettingsStyle.surface(this));getWindow().setNavigationBarColor(SettingsStyle.surface(this));
         getWindow().getDecorView().setSystemUiVisibility(renderedDark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         if(Build.VERSION.SDK_INT>=30 && getWindow().getInsetsController()!=null){
@@ -69,31 +50,20 @@ public final class PatchSettingsActivity extends Activity {
         TextView back=SettingsStyle.text(this,"‹",32,SettingsStyle.ink(this),false);
         back.setGravity(Gravity.CENTER);back.setContentDescription("Back");
         toolbar.addView(back,new LinearLayout.LayoutParams(dp(52),dp(56)));
-        back.setOnClickListener(v->{if(showDetails)render(false);else finish();});
-        toolbar.addView(SettingsStyle.text(this,showDetails?"Patch details":"Settings",19,SettingsStyle.ink(this),true));
+        back.setOnClickListener(v->finish());
+        toolbar.addView(SettingsStyle.text(this,"Patches Settings",19,SettingsStyle.ink(this),true));
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(56)));
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(16),dp(16),dp(24));
         scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();
-        if(animate){content.setAlpha(0f);content.setTranslationX(dp(showDetails?12:-12));content.animate().alpha(1f).translationX(0f).setDuration(180).start();}
-        if(showDetails){
-            section("Installed patches");
-            for(String[] d:details) addRow(d[1],(installed(d[0])?"Applied":"Not applied")+" · "+d[2],null);
-            if(installed("order_history"))addRow("Order Again diagnostics",OrderHistoryNavigation.status(),null);
-            return;
-        }
         section("Appearance");
-        addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render(false)));
+        addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render()));
         section("Performance");
         toggle("Prefer 120 Hz","Uses the highest supported rate up to 120 Hz","refresh");
         section("Feedback");
         toggle("Reduce haptic feedback","App vibration helper only","haptics");
         section("Patch information");
-        int count=0;for(String[] d:details)if(installed(d[0]))count++;
-        addRow("Patch details",count+" of "+details.length+" patches applied",()->render(true));
-        addRow("Community patches","Alpha 13.1 · Unofficial Blinkit modification",null);
-        TextView foot=SettingsStyle.text(this,"Other patch-time options, including custom icon colors, remain in Morphe Manager.",12,SettingsStyle.secondary(this),false);
-        foot.setPadding(dp(4),dp(12),dp(4),0);content.addView(foot);
+        addRow("Community patches","Alpha 13.2 · Unofficial Blinkit modification",null);
     }
     private void section(String title){
         TextView t=SettingsStyle.text(this,title,16,SettingsStyle.ink(this),true);

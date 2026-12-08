@@ -115,7 +115,7 @@ val prefer120Hz = patch(
 @Suppress("unused")
 val inAppIconPicker = patch(
     name = "In-app patch settings",
-    description = "Native Profile Settings with light/dark appearance, existing refresh/haptic controls, and four adaptive custom launcher icons.",
+    description = "Native Profile Patches Settings with light/dark appearance, existing refresh/haptic controls, and four adaptive custom launcher icons.",
     default = false
 ) {
     compatibleWith(target)
@@ -186,7 +186,7 @@ val inAppIconPicker = patch(
             val settings = manifest.createElement("activity")
             settings.setAttributeNS(NS, "android:name", "dev.vtsal.blinkit.extension.PatchSettingsActivity")
             settings.setAttributeNS(NS, "android:exported", "false")
-            settings.setAttributeNS(NS, "android:label", "Settings")
+            settings.setAttributeNS(NS, "android:label", "Patches Settings")
             settings.setAttributeNS(NS, "android:theme", "@android:style/Theme.Material.NoActionBar")
             app.appendChild(settings)
             // New disabled aliases are deliberately distinct from the stock aliases recolored by Custom app icon.

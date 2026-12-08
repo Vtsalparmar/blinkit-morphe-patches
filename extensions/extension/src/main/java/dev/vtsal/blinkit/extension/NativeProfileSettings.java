@@ -48,7 +48,7 @@ public final class NativeProfileSettings {
             Object title = field(field(template,"data"),"title");
             // The three strings are text, color and typography. Build fresh text: no inherited click/tracking data.
             Object localText = text.getConstructor(String.class,String.class,String.class,int.class)
-                .newInstance("Settings",(String)field(title,"color"),(String)field(title,"typography"),0);
+                .newInstance("Patches Settings",(String)field(title,"color"),(String)field(title,"typography"),0);
             Object header = type(HEADER).getConstructor(text,text,text,text,text,icon,media,icon,media,tag)
                 .newInstance(localText,null,null,null,null,null,null,null,null,null);
             Class<?> deep = type(DEEP);

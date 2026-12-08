@@ -16,11 +16,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Test exact extension shopping calculator
+      - name: Test scoped order history hint policy
         run: |
-          mkdir -p /tmp/blinkit-calculator-test
-          javac -d /tmp/blinkit-calculator-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ShoppingCalculator.java tests/ShoppingCalculatorTest.java
-          java -cp /tmp/blinkit-calculator-test ShoppingCalculatorTest
+          mkdir -p /tmp/blinkit-hint-test
+          javac -d /tmp/blinkit-hint-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HistoryHintPolicy.java tests/HistoryHintPolicyTest.java
+          java -cp /tmp/blinkit-hint-test HistoryHintPolicyTest
       - name: Build experimental bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

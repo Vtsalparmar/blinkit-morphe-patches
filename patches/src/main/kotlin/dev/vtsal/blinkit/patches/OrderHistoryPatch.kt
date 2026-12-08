@@ -12,6 +12,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -25,6 +26,16 @@ private object LegacyHistoryView : Fingerprint(
 private object ComposeHistoryView : Fingerprint(
     definingClass = "Lcom/blinkit/commons/compose/screens/fragments/ComposeFragment;",
     name = "m3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V"
+)
+private const val HINT = "Lcom/blinkit/commons/compose/data/elements/SearchBarHintData;"
+private const val LEGACY_SEARCH_DATA = "Lcom/blinkit/commons/ui/ui/snippets/searchBar/QdSearchBarData;"
+private object ComposeHintConverter : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/compose/converters/h;",
+    name = "a", parameters = listOf(HINT), returnType = "Lkotlinx/collections/immutable/d;"
+)
+private object LegacySearchBind : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/ui/ui/snippets/searchBar/QdSearchBar;",
+    name = "setData", parameters = listOf(LEGACY_SEARCH_DATA), returnType = "V"
 )
 private object NativeTabFragment : Fingerprint(
     definingClass = CONTROLLER, name = "u",
@@ -97,6 +108,54 @@ val orderAgainHistory = patch(
                 ref?.definingClass == "Ljava/lang/Object;" && ref.name == "getClass")
             method.addInstructions(0, """
                 invoke-static {p0, p1}, Ldev/vtsal/blinkit/extension/EmbeddedHistoryInsets;->attach(Ljava/lang/Object;Landroid/view/View;)V
+            """.trimIndent())
+        }
+        // Normalize the exact grocery/e-gift placeholder pair at presentation binding.
+        // Compose uses a fixed TextData plus a list of rotating TextData values.
+        val hints = ComposeHintConverter.method
+        check(hints.accessFlags == 25 && hints.implementation?.registerCount == 9)
+        val hintCode = checkNotNull(hints.implementation).instructions.toList()
+        check(hintCode.first().opcode == Opcode.INVOKE_STATIC &&
+            hintCode.count {
+                val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
+                ref?.definingClass == HINT && ref.name == "b" && ref.returnType == "Ljava/util/List;"
+            } == 2)
+        hints.addInstructions(0, """
+            invoke-static {p0}, Ldev/vtsal/blinkit/extension/HistorySearchHints;->compose(Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object p0
+            check-cast p0, $HINT
+        """.trimIndent())
+        // Legacy binder holds the original model in v1. Wrap only the native
+        // fixed-hint result and both rotating-list results, without changing
+        // the model, search actions, or any other animation.
+        val binder = LegacySearchBind.method
+        check(binder.accessFlags == 1 && binder.implementation?.registerCount == 40)
+        val bindCode = checkNotNull(binder.implementation).instructions.toList()
+        check(bindCode[0].opcode == Opcode.MOVE_OBJECT_FROM16 &&
+            (bindCode[0] as TwoRegisterInstruction).registerA == 0 &&
+            (bindCode[0] as TwoRegisterInstruction).registerB == 38 &&
+            bindCode[1].opcode == Opcode.MOVE_OBJECT_FROM16 &&
+            (bindCode[1] as TwoRegisterInstruction).registerA == 1 &&
+            (bindCode[1] as TwoRegisterInstruction).registerB == 39)
+        val bindSites = bindCode.indices.mapNotNull { i ->
+            val ref = (bindCode[i] as? ReferenceInstruction)?.reference as? MethodReference
+            if (bindCode[i].opcode != Opcode.INVOKE_VIRTUAL ||
+                ref?.definingClass != LEGACY_SEARCH_DATA ||
+                ref.name !in setOf("i3","j3") || ref.parameterTypes.isNotEmpty()) return@mapNotNull null
+            val ret = if (ref.name == "i3") "Ljava/lang/String;" else "Ljava/util/List;"
+            check(ref.returnType == ret)
+            val call = bindCode[i] as FiveRegisterInstruction
+            check(call.registerCount == 1 && call.registerC == 2)
+            val move = bindCode[i+1]
+            check(move.opcode == Opcode.MOVE_RESULT_OBJECT && (move as OneRegisterInstruction).registerA == 2)
+            Triple(i+2, if (ref.name == "i3") "legacyFixed" else "legacyList", ret)
+        }
+        check(bindSites.count { it.second == "legacyFixed" } == 1 &&
+            bindSites.count { it.second == "legacyList" } == 2)
+        bindSites.sortedByDescending { it.first }.forEach { (index, helper, type) ->
+            binder.addInstructions(index, """
+                invoke-static {v1, v2}, Ldev/vtsal/blinkit/extension/HistorySearchHints;->$helper(Ljava/lang/Object;$type)$type
+                move-result-object v2
             """.trimIndent())
         }
         document("AndroidManifest.xml").use { markInstalled(it, "order_history") }

@@ -16,7 +16,7 @@ patches {
     // TODO: Update this section with your project details.
     about {
         name = "Blinkit Community Patches"
-        description = "Experimental privacy and smart shopping patches for Blinkit"
+        description = "Experimental privacy, appearance and navigation patches for Blinkit"
         source = "https://github.com/Vtsalparmar/blinkit-morphe-patches"
         author = "Vtsalparmar"
         contact = "na"

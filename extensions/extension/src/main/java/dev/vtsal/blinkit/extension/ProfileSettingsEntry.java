@@ -34,7 +34,7 @@ public final class ProfileSettingsEntry {
         int index=root.indexOfChild(list);
         if(index<0)return;
         try {
-            LinearLayout row=SettingsStyle.row(root.getContext(),"Settings",null,true);
+            LinearLayout row=SettingsStyle.row(root.getContext(),"Patches Settings",null,true);
             row.setTag(TAG);
             row.setOnClickListener(w -> {
                 if(w.getContext() instanceof Activity){CommunityTransitions.openSettings((Activity)w.getContext());return;}

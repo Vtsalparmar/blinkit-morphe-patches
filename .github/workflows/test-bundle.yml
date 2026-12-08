@@ -16,6 +16,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Test exact extension shopping calculator
+        run: |
+          mkdir -p /tmp/blinkit-calculator-test
+          javac -d /tmp/blinkit-calculator-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ShoppingCalculator.java tests/ShoppingCalculatorTest.java
+          java -cp /tmp/blinkit-calculator-test ShoppingCalculatorTest
       - name: Build experimental bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

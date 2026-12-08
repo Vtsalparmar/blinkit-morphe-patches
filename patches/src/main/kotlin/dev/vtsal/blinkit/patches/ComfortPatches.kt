@@ -28,11 +28,6 @@ private object Haptic : Fingerprint(
     name = "a", parameters = listOf("Landroid/content/Context;"), returnType = "V"
 )
 
-private object LottieRepeat : Fingerprint(
-    definingClass = "Lcom/airbnb/lottie/LottieAnimationView;",
-    name = "setRepeatCount", parameters = listOf("I"), returnType = "V"
-)
-
 private const val RATING_CLASS = "Lcom/blinkit/commons/ui/ui/popup/BlinkitAppRatingDialogFragment;"
 private object DialogDispatcher : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/base/action/i;",
@@ -55,22 +50,6 @@ val reduceHapticFeedback = patch(
         check(m.parameterTypes.map { it.toString() } == listOf("Landroid/content/Context;"))
         check(m.accessFlags == 9 && m.implementation?.registerCount == 5)
         m.addInstructions(0, "return-void")
-    }
-}
-
-@Suppress("unused")
-val reduceLottieLoops = patch(
-    name = "Reduce repeating Lottie animations",
-    description = "Allow animations to play once when a Lottie view requests repeat playback through its setter. Does not affect all animation paths; experimental.",
-    default = false
-) {
-    compatibleWith(target)
-    execute {
-        val m = LottieRepeat.method
-        check(m.parameterTypes.map { it.toString() } == listOf("I"))
-        check(m.accessFlags == 1 && m.implementation?.registerCount == 4)
-        // Zero repeats means one initial play. Do not stop animation completion callbacks.
-        m.addInstructions(0, "const/4 p1, 0x0")
     }
 }
 

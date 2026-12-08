@@ -10,3 +10,9 @@ Tester reported 9/9 smoke checks passed: relaunch, home/category navigation, sea
 - Rename app to Blinkit Patched: original binary manifest contains application and three launcher aliases with shared label resource; set literal label on these four elements. Fixed label for this alpha, custom option not yet implemented.
 
 All new patches opt-in, exact build bound, runtime untested. Test individually before testing combined. Verify icon/launcher name, interaction vibration, animation completion, and other dialog behavior. Do not treat absent rating prompt as proof unless the same prompt is reproduced on stock. Keep authentication/payment/integrity behavior unchanged. No real purchase needed. Shopping UI, autoplay, theme, custom icon/splash and remaining roadmap not implemented.
+
+## Alpha 2 results
+Tester reports PASS on all six patches applied, installation, launcher rename, login/homepage, reduced haptics, normal animations, search/cart/checkout and no crash/freeze. Rating suppression and privacy effectiveness still need targeted verification. Tester explicitly requests preserving original animations. Remove Lottie repeat cap in Alpha 3 and use original APKM as input.
+
+## Alpha 3 test plan
+Enable Smart shopping tools and other desired opt-in patches. Check original Blinkit launcher and separate Smart Shopping launcher entry. Launch tools; compare ₹30/500 ml with ₹56/1 L (₹60/L vs ₹56/L), discount ₹200 to ₹150 (25%), budget ₹1000/₹850 (₹150 remaining), price ₹100 to ₹80 (20% drop). Test mixed units and zero quantity rejection. Check stock animations, original login, search, cart and checkout without purchase. Manual calculator only, no data auto-import, no payment change. New feature requires device validation.

@@ -10,15 +10,15 @@ plugins {
     alias(libs.plugins.animalsniffer)
 }
 
-group = "app.template"
+group = "dev.vtsal.blinkit"
 
 patches {
     // TODO: Update this section with your project details.
     about {
-        name = "UserXYZ Patches"
-        description = "Patches for apps I like"
-        source = "git@github.com:UserXYZ/morphe-patches.git"
-        author = "Awesome dev"
+        name = "Blinkit Community Patches"
+        description = "Experimental privacy and smart shopping patches for Blinkit"
+        source = "https://github.com/Vtsalparmar/blinkit-morphe-patches"
+        author = "Vtsalparmar"
         contact = "na"
         website = "na"
         license = "GPLv3"

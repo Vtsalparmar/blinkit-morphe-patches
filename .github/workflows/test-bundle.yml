@@ -1,0 +1,29 @@
+name: Test bundle
+on:
+  push:
+    branches: [blinkit-development]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build experimental bundle
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew :patches:buildAndroid --no-daemon
+      - name: Upload test bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: blinkit-experimental-mpp
+          path: patches/build/libs/*.mpp
+          if-no-files-found: error
+          retention-days: 14

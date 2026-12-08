@@ -18,3 +18,7 @@ Automatic pricing and separate calculator launcher removed per tester request. A
 ## Alpha 6 candidate
 
 Alpha 5 tester reported 35/36 pass; scrolling not verified. Retains all eight Alpha 5 patches and adds two independent opt-in video comfort patches: Mute shopping videos by default and Show shopping video controls. Exact getter fields and Compose conversion call sites inspected in the supplied APK. Configured videos only; null configurations and other renderers not covered. No autoplay, looping, speed, animation or transactional changes. Device testing pending.
+
+## Alpha 6.1 candidate
+
+Two additional opt-in patches: Prefer 120 Hz refresh rate (same resolution, best supported rate up to 120 Hz, OS may override); In-app icon picker (profile button, Android 13+, switch patch-selected icon or bundled HFS/Diwali, restore automatic behavior). Custom HEX and PNG are not runtime options. Existing animations and transaction logic untouched. Device testing pending.

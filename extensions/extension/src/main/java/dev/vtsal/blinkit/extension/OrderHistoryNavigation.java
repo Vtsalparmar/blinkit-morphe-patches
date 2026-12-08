@@ -77,6 +77,7 @@ public final class OrderHistoryNavigation {
             String name=fragment.getClass().getName();
             if(!CW_FRAGMENT.equals(name)&&!COMPOSE_FRAGMENT.equals(name))return fallback(stock,"fragment type not supported");
             if(!Class.forName("androidx.fragment.app.Fragment").isInstance(fragment))return fallback(stock,"not a native Fragment");
+            EmbeddedHistoryInsets.mark(fragment);
             report("Native history fragment created: "+(ROUTE.equals(url)?"widgetized route":"layout route"));
             return fragment;
         }catch(ReflectiveOperationException | RuntimeException | LinkageError ignored){return fallback(stock,stage+" failed");}

@@ -18,6 +18,14 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 private const val CONTROLLER = "Lcom/blinkit/consumerapp/ui/bottomnavbar/i;"
 private const val TAB = "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigData\$BottomNavBarData\$TabData;"
 private const val STATE = "Lcom/blinkit/quickdelivery/config/constants/FetchConfigState;"
+private object LegacyHistoryView : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/ui/base/ui/fragment/ViewBindingFragment;",
+    name = "m3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V"
+)
+private object ComposeHistoryView : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/compose/screens/fragments/ComposeFragment;",
+    name = "m3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V"
+)
 private object NativeTabFragment : Fingerprint(
     definingClass = CONTROLLER, name = "u",
     parameters = listOf(TAB, STATE), returnType = "V"
@@ -74,6 +82,23 @@ val orderAgainHistory = patch(
             :stock_fragment
             nop
         """.trimIndent())
+        // Both exact APK lifecycle methods receive the root View in p1.
+        // Scope the helper at runtime to fragments marked by embedded(), never
+        // to ordinary pages or the standalone Profile Order History.
+        val legacy = LegacyHistoryView.method
+        val compose = ComposeHistoryView.method
+        check(legacy.accessFlags == 1 && legacy.implementation?.registerCount == 4)
+        check(compose.accessFlags == 17 && compose.implementation?.registerCount == 3)
+        listOf(legacy, compose).forEach { method ->
+            val instructions = checkNotNull(method.implementation).instructions.toList()
+            val first = instructions.first()
+            val ref = (first as? ReferenceInstruction)?.reference as? MethodReference
+            check(first.opcode == Opcode.INVOKE_VIRTUAL &&
+                ref?.definingClass == "Ljava/lang/Object;" && ref.name == "getClass")
+            method.addInstructions(0, """
+                invoke-static {p0, p1}, Ldev/vtsal/blinkit/extension/EmbeddedHistoryInsets;->attach(Ljava/lang/Object;Landroid/view/View;)V
+            """.trimIndent())
+        }
         document("AndroidManifest.xml").use { markInstalled(it, "order_history") }
     }
 }

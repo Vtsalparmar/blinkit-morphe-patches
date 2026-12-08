@@ -52,3 +52,6 @@ Replaces the Alpha 11 Order Again activity shortcut with an in-tab native fragme
 
 ## Alpha 13 candidate
 Fix the Alpha 12 history URL validation to accept the exact original login-required widgetized order_history deeplink in addition to previously accepted native layout paths. Original APK's widgetized resolver passes the complete route into ApiParams, whose getUrl returns the field directly. Retain native fragment factory and existing account/model checks, no new network client or login bypass. Add local session-only stage diagnostics to Patch details (fixed status text only, never account or order data). Keep the proven opening transitions and remove the custom closing override, allowing the original theme/Android to handle close and predictive back. Device verification required.
+
+## Alpha 13.1 hotfix
+Alpha 13 device feedback confirms native history in Order Again with bottom navigation retained. Apply a dynamic top inset only to the marked embedded history root view (legacy or Compose); preserve native margins, bottom navigation and standalone Profile history. Restore a 220 ms full-width outgoing slide for Profile close on Android 34+, leaving proven opening and Settings close unchanged. Actual device rendering and frame smoothness still require verification. Search placeholder and order-history data/rendering logic unchanged.

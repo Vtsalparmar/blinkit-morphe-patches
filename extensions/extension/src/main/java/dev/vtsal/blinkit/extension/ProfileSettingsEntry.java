@@ -1,6 +1,7 @@
 package dev.vtsal.blinkit.extension;
 import android.app.Activity;
 import android.app.Application;
+import android.os.Bundle;
 import android.content.Intent;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -14,6 +15,7 @@ public final class ProfileSettingsEntry {
     public static void install(Application app) {
         if(installed)return; installed=true;
         app.registerActivityLifecycleCallbacks(new ResumeCallback(){
+            @Override public void onActivityCreated(Activity a,Bundle state){if(state==null && CommunityTransitions.isProfile(a))CommunityTransitions.configure(a); }
             @Override public void onActivityResumed(Activity a){ if(PROFILE.equals(a.getClass().getName()))schedule(a); }
         });
     }
@@ -35,6 +37,7 @@ public final class ProfileSettingsEntry {
             LinearLayout row=SettingsStyle.row(root.getContext(),"Settings",null,true);
             row.setTag(TAG);
             row.setOnClickListener(w -> {
+                if(w.getContext() instanceof Activity){CommunityTransitions.openSettings((Activity)w.getContext());return;}
                 Intent intent=new Intent(w.getContext(),PatchSettingsActivity.class);
                 if(!(w.getContext() instanceof Activity))intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 w.getContext().startActivity(intent);

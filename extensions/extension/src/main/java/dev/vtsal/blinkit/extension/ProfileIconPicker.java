@@ -1,7 +1,11 @@
 package dev.vtsal.blinkit.extension;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Window;
+import android.view.WindowManager;
+import android.animation.ValueAnimator;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -64,7 +68,22 @@ public final class ProfileIconPicker {
         final int[] selected={choice(a)};
         final LinearLayout[] cards=new LinearLayout[CHOICES.length];
         final TextView[] ticks=new TextView[CHOICES.length];
-        ScrollView scroll=new ScrollView(a);
+        final Dialog dialog=new Dialog(a);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel=new LinearLayout(a);panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(SettingsStyle.rounded(a,SettingsStyle.surface(a),20));panel.setClipToOutline(true);
+        LinearLayout heading=new LinearLayout(a);heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setPadding(dp(a,20),dp(a,14),dp(a,12),dp(a,12));
+        TextView title=SettingsStyle.text(a,"Custom icon",20,SettingsStyle.ink(a),true);
+        heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=SettingsStyle.text(a,"×",26,SettingsStyle.secondary(a),false);
+        close.setGravity(Gravity.CENTER);close.setContentDescription("Close icon gallery");
+        close.setOnClickListener(v->dialog.dismiss());heading.addView(close,new LinearLayout.LayoutParams(dp(a,44),dp(a,44)));
+        panel.addView(heading);
+        View topLine=new View(a);topLine.setBackgroundColor(SettingsStyle.line(a));
+        panel.addView(topLine,new LinearLayout.LayoutParams(-1,dp(a,1)));
+        ScrollView scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(false);
+        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout content=new LinearLayout(a);content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(a,14),dp(a,8),dp(a,14),dp(a,12));content.setBackgroundColor(SettingsStyle.surface(a));scroll.addView(content);
         TextView intro=SettingsStyle.text(a,"Choose a design",16,SettingsStyle.ink(a),true);
@@ -101,17 +120,55 @@ public final class ProfileIconPicker {
                 tick.setMinHeight(dp(a,18));cell.addView(tick);
                 cards[index]=cell;ticks[index]=tick;
                 cell.setContentDescription(LABELS[index]);cell.setClickable(true);cell.setFocusable(true);
-                cell.setOnClickListener(v->{selected[0]=index;repaint.run();});
+                cell.setOnClickListener(v->{
+                    if(selected[0]==index)return;
+                    selected[0]=index;repaint.run();
+                    if(ValueAnimator.areAnimatorsEnabled()){
+                        cell.animate().cancel();cell.setScaleX(.96f);cell.setScaleY(.96f);
+                        cell.animate().scaleX(1f).scaleY(1f).setDuration(160).start();
+                    }
+                });
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
                 lp.setMargins(dp(a,4),dp(a,4),dp(a,4),dp(a,4));row.addView(cell,lp);
             }
             content.addView(row);
         }
         repaint.run();
-        new AlertDialog.Builder(a,SettingsStyle.dark(a)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle("Custom icon").setView(scroll)
-            .setNegativeButton("Cancel",null)
-            .setPositiveButton("Apply",(dialog,which)->{if(apply(a,selected[0])&&onApplied!=null)onApplied.run();})
-            .show();
+        View bottomLine=new View(a);bottomLine.setBackgroundColor(SettingsStyle.line(a));
+        panel.addView(bottomLine,new LinearLayout.LayoutParams(-1,dp(a,1)));
+        LinearLayout footer=new LinearLayout(a);footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(dp(a,18),dp(a,12),dp(a,18),dp(a,16));
+        TextView cancel=button(a,"Cancel",false), confirm=button(a,"Apply icon",true);
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(a,48),1);
+        left.rightMargin=dp(a,10);footer.addView(cancel,left);footer.addView(confirm,new LinearLayout.LayoutParams(0,dp(a,48),1));
+        panel.addView(footer);
+        cancel.setOnClickListener(v->dialog.dismiss());
+        confirm.setOnClickListener(v->{if(apply(a,selected[0])){dialog.dismiss();if(onApplied!=null)onApplied.run();}});
+        dialog.setContentView(panel);
+        dialog.setCanceledOnTouchOutside(true);
+        Window window=dialog.getWindow();
+        if(window!=null){
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.60f);
+            window.setWindowAnimations(android.R.style.Animation_Dialog);
+        }
+        dialog.show();
+        if(window!=null){
+            android.graphics.Rect frame=new android.graphics.Rect();
+            a.getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
+            int width=frame.width()>0?frame.width():a.getResources().getDisplayMetrics().widthPixels;
+            int height=frame.height()>0?frame.height():a.getResources().getDisplayMetrics().heightPixels;
+            window.setLayout(Math.min(width-dp(a,32),dp(a,460)),Math.min(height-dp(a,48),dp(a,720)));
+            window.setGravity(Gravity.CENTER);
+        }
+    }
+    private static TextView button(Activity a,String label,boolean primary){
+        TextView v=SettingsStyle.text(a,label,15,primary?Color.WHITE:SettingsStyle.ink(a),true);
+        v.setGravity(Gravity.CENTER);v.setClickable(true);v.setFocusable(true);
+        GradientDrawable bg=SettingsStyle.rounded(a,primary?0xff218746:SettingsStyle.surface(a),12);
+        if(!primary)bg.setStroke(dp(a,1),SettingsStyle.line(a));
+        v.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x24ffffff),bg,null));
+        return v;
     }
     private static boolean apply(Activity a,int choice) {
         if(Build.VERSION.SDK_INT<33||choice<0||choice>=CHOICES.length)return false;

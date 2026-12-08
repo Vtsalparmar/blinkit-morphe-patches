@@ -26,16 +26,16 @@ public final class PatchSettingsActivity extends Activity {
         {"haptics","Reduce app haptic feedback","Skips one vibration helper."},
         {"icon","Custom app icon","Patch-time custom colors or seasonal style."},
         {"themed_icon","Themed app icon","Completes monochrome icon support."},
-        {"video_mute","Mute shopping videos by default","Supported videos start muted."},
-        {"video_controls","Show shopping video controls","Requests mute and pause controls."},
         {"refresh","Prefer 120 Hz refresh rate","Requests a supported high refresh rate."},
         {"settings","In-app patch settings","Local controls, adaptive icon gallery and patch details."},
-        {"system_appearance","Default to system appearance","Fresh installations follow the system unless a theme is explicitly selected."}
+        {"system_appearance","Default to system appearance","Fresh installations follow the system unless a theme is explicitly selected."},
+        {"order_history","Order Again opens order history","Uses the original authenticated order history page."}
     };
     @Override public void onCreate(Bundle b){
         renderedDark=SettingsStyle.dark(this);
         setTheme(renderedDark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(b);
+        CommunityTransitions.configure(this);
         try { applied=getPackageManager().getApplicationInfo(getPackageName(),PackageManager.GET_META_DATA).metaData; }
         catch(PackageManager.NameNotFoundException ignored){}
         render(b!=null && b.getBoolean("detailsOpen",false));
@@ -49,8 +49,10 @@ public final class PatchSettingsActivity extends Activity {
     }
     private boolean installed(String k){return applied!=null && applied.getBoolean(PREFIX+k,false);}
     private int dp(int n){return SettingsStyle.dp(this,n);}
+    @Override public void finish(){super.finish();CommunityTransitions.onFinish(this);}
     @Override public void onBackPressed(){ if(detailsOpen)render(false);else super.onBackPressed(); }
     private void render(boolean showDetails){
+        boolean animate=root!=null && detailsOpen!=showDetails && android.animation.ValueAnimator.areAnimatorsEnabled();
         detailsOpen=showDetails;
         getWindow().setStatusBarColor(SettingsStyle.surface(this));getWindow().setNavigationBarColor(SettingsStyle.surface(this));
         getWindow().getDecorView().setSystemUiVisibility(renderedDark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
@@ -73,6 +75,7 @@ public final class PatchSettingsActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(16),dp(16),dp(24));
         scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();
+        if(animate){content.setAlpha(0f);content.setTranslationX(dp(showDetails?12:-12));content.animate().alpha(1f).translationX(0f).setDuration(180).start();}
         if(showDetails){
             section("Installed patches");
             for(String[] d:details) addRow(d[1],(installed(d[0])?"Applied":"Not applied")+" · "+d[2],null);
@@ -82,15 +85,12 @@ public final class PatchSettingsActivity extends Activity {
         addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render(false)));
         section("Performance");
         toggle("Prefer 120 Hz","Uses the highest supported rate up to 120 Hz","refresh");
-        section("Video");
-        toggle("Mute shopping videos","Applies to newly bound supported videos","video_mute");
-        toggle("Show video controls","Pause and mute controls where supported","video_controls");
         section("Feedback");
         toggle("Reduce haptic feedback","App vibration helper only","haptics");
         section("Patch information");
         int count=0;for(String[] d:details)if(installed(d[0]))count++;
         addRow("Patch details",count+" of "+details.length+" patches applied",()->render(true));
-        addRow("Community patches","Alpha 10 · Unofficial Blinkit modification",null);
+        addRow("Community patches","Alpha 11 · Unofficial Blinkit modification",null);
         TextView foot=SettingsStyle.text(this,"Other patch-time options, including custom icon colors, remain in Morphe Manager.",12,SettingsStyle.secondary(this),false);
         foot.setPadding(dp(4),dp(12),dp(4),0);content.addView(foot);
     }

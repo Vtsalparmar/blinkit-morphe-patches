@@ -41,3 +41,7 @@ Fixes the reported nested white circle and small custom icon by using four 216×
 
 ## Alpha 10.1 hotfix
 Replace new color-table values with four file-based solid-color drawable backgrounds to address ARSCLib's undefined color entry during full APK resource rebuild. Adaptive foregrounds and all other Alpha 10 functionality unchanged. Actual patching must be retested.
+
+## Alpha 11 candidate
+
+Custom icon gallery now uses a rounded, fully themed custom dialog with native-style fixed header/footer, dedicated Cancel/Apply icon buttons, and selection/window animations. Profile and patch Settings activity transitions are scoped to those screens; OS reduced-motion setting respected. Both video patches and their in-app controls removed; original video playback untouched. New optional `Order Again opens order history` patch intercepts only the explicit Home bottom-tab click matching exact visible Order Again title and calls the existing login-required Your orders route; normal tab behavior remains fallback. Native history opens as a separate screen, not a fabricated or embedded duplicate list. 11 selectable patches. Device testing required.

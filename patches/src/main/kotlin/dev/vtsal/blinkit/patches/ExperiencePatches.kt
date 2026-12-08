@@ -115,7 +115,7 @@ val prefer120Hz = patch(
 @Suppress("unused")
 val inAppIconPicker = patch(
     name = "In-app patch settings",
-    description = "Native Profile Settings with light/dark appearance, existing runtime controls, and four adaptive custom launcher icons.",
+    description = "Native Profile Settings with light/dark appearance, existing refresh/haptic controls, and four adaptive custom launcher icons.",
     default = false
 ) {
     compatibleWith(target)
@@ -123,6 +123,21 @@ val inAppIconPicker = patch(
     execute {
         document("AndroidManifest.xml").use { markInstalled(it, "settings") }
         GalleryAssets.install()
+        listOf("enter" to """
+            <set xmlns:android="http://schemas.android.com/apk/res/android" android:duration="240" android:interpolator="@android:anim/decelerate_interpolator">
+                <translate android:fromXDelta="12%p" android:toXDelta="0%p"/>
+                <alpha android:fromAlpha="0.65" android:toAlpha="1.0"/>
+            </set>
+        """, "exit" to """
+            <set xmlns:android="http://schemas.android.com/apk/res/android" android:duration="200" android:interpolator="@android:anim/accelerate_interpolator">
+                <translate android:fromXDelta="0%p" android:toXDelta="12%p"/>
+                <alpha android:fromAlpha="1.0" android:toAlpha="0.65"/>
+            </set>
+        """).forEach { (name, xml) ->
+            val dest = resourceFile("res/anim/community_screen_$name.xml", copy = false)
+            dest.parentFile?.mkdirs()
+            dest.writeText(xml.trimIndent(), Charsets.UTF_8)
+        }
         val legacy = LegacyProfile.method
         val fragment = ProfileFragment.method
         check(legacy.accessFlags == 17 && legacy.implementation?.registerCount == 9)

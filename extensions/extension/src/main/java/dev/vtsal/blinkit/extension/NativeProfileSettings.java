@@ -80,7 +80,7 @@ public final class NativeProfileSettings {
                 Activity a=(Activity)current;
                 String n=a.getClass().getName();
                 if(!a.isFinishing() && (n.equals(PROFILE+"ProfileActivity") || n.equals(PROFILE+"ProfileCwActivity"))) {
-                    try { a.startActivity(new Intent(a,PatchSettingsActivity.class)); } catch(RuntimeException ignored) {}
+                    try { CommunityTransitions.openSettings(a); } catch(RuntimeException ignored) {}
                 }
                 break;
             }

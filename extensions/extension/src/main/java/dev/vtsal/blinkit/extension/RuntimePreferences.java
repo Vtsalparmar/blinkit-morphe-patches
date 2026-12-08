@@ -17,6 +17,4 @@ public final class RuntimePreferences {
         p.edit().putBoolean(key, value).apply(); prefs = p;
     }
     public static boolean haptics() { return enabled("haptics"); }
-    public static Boolean mute(Boolean original) { return enabled("video_mute") ? Boolean.TRUE : original; }
-    public static Boolean controls(Boolean original) { return enabled("video_controls") ? Boolean.TRUE : original; }
 }

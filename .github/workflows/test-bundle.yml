@@ -27,16 +27,23 @@ jobs:
         run: ./gradlew :patches:buildAndroid --no-daemon
       - name: Verify four approved icon assets in MPP
         run: python3 tests/verify_icon_assets.py
+      - name: Preserve Android-ready bundle before metadata generation
+        run: |
+          mkdir -p release-staging
+          cp patches/build/libs/patches-0.0.2.mpp release-staging/patches-0.0.2.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.2.mpp 0.0.2
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
       - name: Verify supported target in generated metadata
         run: python3 tests/verify_compatibility.py
+      - name: Verify staged Android bundle after metadata generation
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.2.mpp 0.0.2
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
           name: blinkit-0.0.2-mpp
-          path: patches/build/libs/*.mpp
+          path: release-staging/patches-0.0.2.mpp
           if-no-files-found: error
           retention-days: 14

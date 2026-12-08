@@ -1,6 +1,6 @@
 # Blinkit Community Patches
 
-Unofficial personal-use Morphe patch development. Not affiliated with Blinkit or Morphe. Experimental; Alpha 1 device smoke checks reported passing. Alpha 2: all eight user-reported checks passed. Alpha 3 adds offline shopping tools and restores stock animations.
+Unofficial personal-use Morphe patch development. Not affiliated with Blinkit or Morphe. Experimental; Alpha 1 device smoke checks reported passing. Alpha 2: all eight user-reported checks passed. Alpha 3.1 launcher hotfix passed 18 reported checks; five calculator functions unverified. Alpha 4 removes the manual launcher and adds experimental automatic product-card labels.
 
 Target: Blinkit 18.44.0, version code 280180440, arm64-v8a APKM. Patcher 2.8.2. Exact base SHA-256: 8c070708f910947b3ee8a08cf9d8ee623206ad672257aeba1fb6e259a924730d. Bundle SHA-256: d433a0655859ad21a3cdd37d34ccfc6a52541c5b4a01733a3453b41897d83c04. Splits: base, arm64-v8a, xxhdpi.
 
@@ -15,11 +15,11 @@ Target: Blinkit 18.44.0, version code 280180440, arm64-v8a APKM. Patcher 2.8.2. 
 
 | Feature | State |
 |---|---|
-| Unit price calculator | Alpha 3 manual calculator candidate |
-| Real discount calculator | Alpha 3 manual calculator candidate |
-| Best value sort | Alpha 3 two-pack manual comparison; automatic sort pending |
-| Price drop indicator | Alpha 3 manual comparison; automatic history pending |
-| Budget limit | Alpha 3 manual budget check |
+| Unit price calculator | Alpha 4 automatic quantity-label candidate |
+| Real discount calculator | Alpha 4 automatic quantity-label candidate |
+| Best value sort | Planned; manual launcher removed |
+| Price drop indicator | Planned |
+| Budget limit | Planned |
 | Smart cart analysis | Planned |
 | Local price history | Planned |
 | AppsFlyer tracking reduction | Partial candidate |
@@ -48,3 +48,5 @@ Build bundle, test each patch individually using original split APKs; smoke test
 See [device test record](docs/device-tests.md) for scope and limitations.
 
 Alpha 3 adds a separate Smart Shopping launcher entry; all calculations use manually entered values. No product card or cart data is modified. Automatic in-app integration, price history, and other requested features are pending. The new entry and extension are untested on device.
+
+Alpha 4: automatic UI-only labels on four verified Compose card mappers, strict plain quantity/price formats only. Not all cards covered; may clip in original layouts. The original label and price model remain untouched; no manual launcher. Automatic pack ranking, budget, price history, and other requested patches are still pending.

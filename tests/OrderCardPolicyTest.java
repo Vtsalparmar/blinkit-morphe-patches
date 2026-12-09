@@ -34,6 +34,18 @@ public final class OrderCardPolicyTest{
         ok(!a.shape().contains("341")&&!a.shape().contains("123")&&!a.shape().contains("2025"));
         SpendingLedger ledger=new SpendingLedger();ledger.merge(Arrays.asList(a.row(),b.row()));ok(ledger.delivered().size()==1);
         ledger.merge(Arrays.asList(cancelled.row()));ok(ledger.delivered().isEmpty());
-        System.out.println("20 scoped order-card identity, amount, status, date and ambiguity cases passed");
+        ok(card("**Delivered** in 9 mins","10th Nov 2025, 12:10pm · ₹341").row()!=null);
+        ok(card("Delivered in 1 hr 10 mins","10 Nov 2025","₹341").row()!=null);
+        ok(card("Delivered in 8 mins - 10 Nov 2025","₹341").row()!=null);
+        ok(card("Order was delivered.","10 Nov 2025","₹341").row()!=null);
+        ok(card("Delivered","Yesterday","₹341").row()!=null);
+        ok(card("Delivered","10 Nov, 12:10 PM","₹341").row()==null);
+        ok(card("Delivered","10 Nov 2025","₹341","Refund pending").row()==null);
+        ok(card("Expected delivery in 8 mins","10 Nov 2025","₹341").row()==null);
+        var metadata=card("₹341");metadata.explicitDate("2025-11-10");metadata.explicitStatus("ORDER_DELIVERED");ok(metadata.row()!=null);
+        String template=OrderCardPolicy.template("Delivered in 8 mins · 10 Nov 2025 · ₹341 PrivateName 998877");
+        ok(template.contains("delivered in # mins")&&template.contains("<month>")&&template.contains("<word>"));
+        ok(!template.contains("341")&&!template.contains("2025")&&!template.contains("PrivateName")&&!template.contains("998877"));
+        System.out.println("Scoped card policy, native text format and redaction cases passed");
     }
 }

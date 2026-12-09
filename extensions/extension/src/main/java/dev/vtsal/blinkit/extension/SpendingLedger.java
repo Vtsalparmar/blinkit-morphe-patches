@@ -45,10 +45,10 @@ public final class SpendingLedger {
     }
     public static LocalDate date(Object raw){
         if(!(raw instanceof String))return null;
-        String s=((String)raw).trim();LocalDate d=null;
+        String s=((String)raw).trim().replace('\u00a0',' ').replace('\u202f',' ').replaceAll("\\s+"," ");LocalDate d=null;
         try{d=Instant.parse(s).atZone(ZONE).toLocalDate();}catch(DateTimeException ignored){}
         if(d==null)try{d=OffsetDateTime.parse(s).atZoneSameInstant(ZONE).toLocalDate();}catch(DateTimeException ignored){}
-        if(d==null)for(String pattern:new String[]{"uuuu-MM-dd","d MMM uuuu","d MMMM uuuu","d MMM, uuuu","d MMMM, uuuu","d MMM uuuu, h:mm a","d MMMM uuuu, h:mm a","d MMM, uuuu, h:mm a","d MMM uuuu 'at' h:mm a","d MMMM uuuu 'at' h:mm a","uuuu-MM-dd HH:mm:ss","d MMMM, uuuu, h:mm a","d MMM, uuuu 'at' h:mm a","d MMMM, uuuu 'at' h:mm a","MMM d, uuuu","MMMM d, uuuu","MMM d, uuuu, h:mm a","MMMM d, uuuu, h:mm a","d MMM uuuu h:mm a","d MMMM uuuu h:mm a"}){
+        if(d==null)for(String pattern:new String[]{"uuuu-MM-dd","d MMM uuuu","d MMMM uuuu","d MMM, uuuu","d MMMM, uuuu","d MMM uuuu, h:mm a","d MMMM uuuu, h:mm a","d MMM, uuuu, h:mm a","d MMM uuuu 'at' h:mm a","d MMMM uuuu 'at' h:mm a","uuuu-MM-dd HH:mm:ss","d MMMM, uuuu, h:mm a","d MMM, uuuu 'at' h:mm a","d MMMM, uuuu 'at' h:mm a","MMM d, uuuu","MMMM d, uuuu","MMM d, uuuu, h:mm a","MMMM d, uuuu, h:mm a","d MMM uuuu h:mm a","d MMMM uuuu h:mm a","d MMM uuuu, HH:mm","d MMMM uuuu, HH:mm","d MMM uuuu HH:mm","d MMMM uuuu HH:mm","d MMM uuuu, h:mma","d MMMM uuuu, h:mma","d MMM uuuu h:mma","d MMMM uuuu h:mma","d MMM, uuuu h:mm a","d MMMM, uuuu h:mm a","d-MMM-uuuu","d-MMMM-uuuu","EEE, d MMM uuuu","EEE, d MMM uuuu, h:mm a","MMM d uuuu","MMMM d uuuu","MMM d uuuu h:mm a","MMMM d uuuu h:mm a"}){
             try{d=LocalDate.parse(s,new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(EN).withResolverStyle(ResolverStyle.STRICT));break;}catch(DateTimeException ignored){}
         }
         return d!=null&&d.getYear()>=2013&&!d.isAfter(LocalDate.now(ZONE))?d:null;

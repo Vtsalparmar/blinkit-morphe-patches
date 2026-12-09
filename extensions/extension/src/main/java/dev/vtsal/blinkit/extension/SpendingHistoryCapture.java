@@ -60,7 +60,7 @@ public final class SpendingHistoryCapture {
         if(!active())return "Order history unavailable";
         return diagnostic+"\nPages observed: "+pages+"\nRecognized rows: "+recognized+"\nUnparsed candidate rows: "+unsupported+
             "\nLast page marker observed: "+(lastPage?"yes":"no")+
-            "\nFull coverage and net refunds not verified.\nObserved model types (no values):\n"+String.join("\n",shapes);
+            "\nFull coverage and net refunds not verified.\nObserved model types / redacted field formats:\n"+String.join("\n",shapes);
     }
     public static synchronized void receive(Object vm,Object page,Object request){
         if(vm==null||page==null||!(request instanceof Enum)||!RuntimePreferences.showDashboard())return;
@@ -89,7 +89,7 @@ public final class SpendingHistoryCapture {
             LEDGER.merge(parsed.rows);pages++;recognized+=parsed.rows.size();unsupported+=parsed.unknown;
             Object pagination=parsed.pagination;
             lastPage=pagination==null||(field(pagination,"nextApiParams")==null&&field(pagination,"nextUrl")==null);
-            shapes.addAll(parsed.shapes);while(shapes.size()>24)shapes.pollLast();
+            shapes.addAll(parsed.shapes);while(shapes.size()>48)shapes.pollLast();
             int count=LEDGER.delivered().size();
             diagnostic=count>0?count+" delivered orders read · partial history":
                 "History received; no supported delivered order rows";
@@ -167,6 +167,7 @@ public final class SpendingHistoryCapture {
             if(OrderCardReader.orderContainer(o)||OrderCardReader.potential(o)){
                 OrderCardReader.Result card=OrderCardReader.read(o);
                 shapes.add(card.shape);
+                shapes.addAll(card.fields);
                 if(card.claimed){
                     if(card.row!=null)cards.add(card.row);else unknown++;
                     // Do not visit nested prices/other records after claiming

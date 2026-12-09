@@ -138,7 +138,7 @@ public final class SpendingDashboardActivity extends Activity {
         for(int i=0;i<filters.length;i++){boolean selected=opts[i].equals(period);filters[i].setBackground(SettingsStyle.rounded(this,selected?GOLD:surface,18));filters[i].setTextColor(selected?0xff31290e:muted);filters[i].setSelected(selected);}
         chartBody.removeAllViews();
         if(records.isEmpty()){
-            chartMessage=txt("Waiting for automatic history sync",12,muted,false);chartMessage.setGravity(Gravity.CENTER);chartMessage.setMinHeight(dp(70));chartBody.addView(chartMessage);return;
+            chartMessage=txt(NativeHistorySync.status(),12,muted,false);chartMessage.setGravity(Gravity.CENTER);chartMessage.setMinHeight(dp(70));chartBody.addView(chartMessage);return;
         }
         boolean all="All".equals(period);int n="3M".equals(period)?3:6;
         LocalDate last=today.withDayOfMonth(1);

@@ -128,9 +128,9 @@ public final class NativeHistorySync{
     }
     static String details(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
-        return "Alpha 11 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+        return "Alpha 12 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
             "\nCached orders: "+rows().size()+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
-            "\nFull order coverage and net refunds are not certified.\nModel types (no values):\n"+String.join("\n",shapes);
+            "\nFull order coverage and net refunds are not certified.\nModel types / redacted field formats:\n"+String.join("\n",shapes);
     }
     private static void start(boolean explicit){
         if(app==null||!foreground||!RuntimePreferences.showDashboard()||running)return;
@@ -305,7 +305,7 @@ public final class NativeHistorySync{
             for(SpendingLedger.Row row:page.rows)run.ids.add(row.id);
             if(run.ids.size()>HistorySyncPolicy.MAX_ROWS){stop("History row safety limit reached");return;}
             run.ledger.merge(page.rows);run.pages++;run.unknown+=page.unknown;
-            pages=run.pages;unknown=run.unknown;shapes.addAll(page.shapes);while(shapes.size()>24)shapes.pollLast();
+            pages=run.pages;unknown=run.unknown;shapes.addAll(page.shapes);while(shapes.size()>48)shapes.pollLast();
             List<SpendingLedger.Row> loaded=run.ledger.delivered();
             // Keep the last completed scan visible during refresh. For the first
             // session publish progressive data, never persist incomplete traversal.

@@ -12,6 +12,15 @@ public final class HistorySyncPolicyTest{
         ok(!HistorySyncPolicy.route("/v1/layout/order_history#other"));
         ok(HistorySyncPolicy.method("GET")&&HistorySyncPolicy.method("POST"));
         ok(!HistorySyncPolicy.method("PUT")&&!HistorySyncPolicy.method("PATCH"));
+        // Regression: original native ApiParams and nextUrl-only pagination
+        // both have null requestMethod. Null is not an invalid endpoint.
+        ok(HistorySyncPolicy.method(null));
+        ok(HistorySyncPolicy.rejection("/v2/layout/order_history",null)==null);
+        ok(HistorySyncPolicy.rejection("/v1/layout/order_history?cursor=abc",null)==null);
+        ok("History path unsupported".equals(HistorySyncPolicy.rejection("/v1/layout/checkout",null)));
+        ok("History request method unsupported".equals(HistorySyncPolicy.rejection("/v2/layout/order_history","PATCH")));
+        ok("History path unsupported".equals(HistorySyncPolicy.rejection("https://example.com/v2/layout/order_history",null)));
+        ok("History request method unsupported".equals(HistorySyncPolicy.rejection("/v1/layout/order_history","")));
         HistorySyncPolicy p=new HistorySyncPolicy();
         ok(p.accept("page1"));ok(!p.accept("page1"));ok(!p.accept(null));
         for(int i=2;i<=HistorySyncPolicy.MAX_PAGES;i++)ok(p.accept("page"+i));

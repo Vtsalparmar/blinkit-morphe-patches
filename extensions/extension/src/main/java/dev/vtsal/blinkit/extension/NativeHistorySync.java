@@ -33,6 +33,7 @@ public final class NativeHistorySync{
     private static HistoryCache.Saved snapshot;
     private static String message="Automatic history sync pending";
     private static int pages,unknown;
+    private static String requestStage="Not started", methodKind="Not inspected", responseKind="None";
     private static final TreeSet<String> shapes=new TreeSet<>();
     private static Run current;
     private static final Runnable START=()->start(false);
@@ -118,7 +119,7 @@ public final class NativeHistorySync{
     }
     static String details(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
-        return status()+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+        return "Alpha 8 · "+status()+"\nRequest stage: "+requestStage+"\nRequest method: "+methodKind+"\nResponse type: "+responseKind+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
             "\nCached orders: "+rows().size()+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
             "\nFull order coverage and net refunds are not certified.\nModel types (no values):\n"+String.join("\n",shapes);
     }
@@ -130,7 +131,7 @@ public final class NativeHistorySync{
         long now=SystemClock.elapsedRealtime();
         // One fresh pass per foreground opening, coalesce rapid re-entry; explicit retry bypasses cooldown.
         if(!explicit&&lastStart!=0&&now-lastStart<30000)return;
-        lastStart=now;running=true;pages=unknown=0;shapes.clear();message="Syncing order history…";
+        lastStart=now;running=true;pages=unknown=0;shapes.clear();requestStage="Resolve native history";methodKind="Not inspected";responseKind="None";message="Syncing order history…";
         Run run=new Run(++generation,id);current=run;notifyUI();
         IO.execute(()->{
             HistoryCache.Saved cached=HistoryCache.read(app,id);
@@ -175,9 +176,15 @@ public final class NativeHistorySync{
         try{
             if(params==null||!PARAM.equals(params.getClass().getName())){stop("Unsupported history page");return;}
             Object url=call(params,"getUrl"),verb=call(params,"v");
-            if(!(url instanceof String)||!(verb instanceof Enum)||!HistorySyncPolicy.route((String)url)||!HistorySyncPolicy.method(((Enum<?>)verb).name())){
-                stop("History pagination route unsupported");return;
-            }
+            requestStage=run.pages==0?"Validate first page":"Validate next page";
+            // Native resolver's 0xf6 mask and Pagination.f's 0xfe mask both
+            // default requestMethod to null. It is a valid stock default.
+            if(verb!=null&&!(verb instanceof Enum)){methodKind="Unexpected type";stop("History request method type unsupported");return;}
+            String method=verb==null?null:((Enum<?>)verb).name();
+            methodKind=method==null?"Native default (null)":HistorySyncPolicy.method(method)?method:"Unsupported";
+            String rejection=HistorySyncPolicy.rejection(url instanceof String?(String)url:null,method);
+            if(rejection!=null){stop(rejection);return;}
+            requestStage="Prepare native repository request";
             // No raw URL, cursor, parameters or server content retained in diagnostics.
             byte[] digest=MessageDigest.getInstance("SHA-256").digest(params.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if(!run.guard.accept(android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP))){
@@ -210,6 +217,7 @@ public final class NativeHistorySync{
             });
             Object bridge=type("kotlin.coroutines.intrinsics.d").getConstructor(continuation,context,function,continuation)
                 .newInstance(completion,ctx,operation,completion);
+            requestStage="Await native response";
             MAIN.postDelayed(timeout,30000);
             IO.execute(()->{
                 try{continuation.getMethod("g",Object.class).invoke(bridge,unit);}
@@ -222,8 +230,15 @@ public final class NativeHistorySync{
     private static void received(Run run,Object result){
         if(!valid(run))return;
         try{
+            requestStage="Parse native response";
+            // Only fixed native type labels; never print result.toString(),
+            // raw URLs, exception messages, order payloads or credentials.
+            String cls=result==null?"":result.getClass().getName();
+            responseKind=cls.equals("com.blinkit.commonwidgetized.compose.models.page.response.CwPageResponseV2")?"Compose page":
+                cls.equals("com.blinkit.commonwidgetized.ui.models.page.response.CwPageResponse")?"Legacy page":
+                cls.startsWith("kotlin.Result")?"Kotlin failure":result==null?"Null":"Unsupported type";
             SpendingHistoryCapture.ParsedPage page=SpendingHistoryCapture.parsePage(result);
-            if(page==null){stop("History response unsupported · open history for diagnostics");return;}
+            if(page==null){stop("History response unsupported or unsuccessful · "+responseKind);return;}
             if(page.kind!=0&&run.kind!=0&&page.kind!=run.kind){stop("History data format changed during sync");return;}
             if(run.kind==0)run.kind=page.kind;
             for(SpendingLedger.Row row:page.rows)run.ids.add(row.id);
@@ -255,6 +270,7 @@ public final class NativeHistorySync{
                 // Recheck account and feature before writing; encrypted AAD prevents
                 // cross-account reads even if the account changes during the write.
                 IO.execute(()->{if(RuntimePreferences.showDashboard()&&same(id,account(false)))HistoryCache.write(app,id,saved);});
+                requestStage="Native pagination reached end";
                 stop("History scanned · "+loaded.size()+" delivered orders");return;
             }
             message="Syncing · "+pages+" pages, "+loaded.size()+" orders";notifyUI();

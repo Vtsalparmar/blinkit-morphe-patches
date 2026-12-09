@@ -23,6 +23,15 @@ public final class HistorySyncPolicy {
                    "v2/layout/order_history".equals(path)||"/v2/layout/order_history".equals(path);
         }catch(Exception e){return false;}
     }
-    public static boolean method(String method){return "GET".equals(method)||"POST".equals(method);}
+    // Native ApiParams synthetic constructor (mask 0xf6/0xfe) defaults
+    // requestMethod to null. Repository o.y handles it in its stock default
+    // branch; Pagination.f also constructs null-method ApiParams from nextUrl.
+    // Preserve this native default, not an invented GET or POST override.
+    public static boolean method(String method){return method==null||"GET".equals(method)||"POST".equals(method);}
+    public static String rejection(String url,String method){
+        if(!route(url))return "History path unsupported";
+        if(!method(method))return "History request method unsupported";
+        return null;
+    }
     public boolean accept(String fingerprint){return fingerprint!=null&&seen.size()<MAX_PAGES&&seen.add(fingerprint);}
 }

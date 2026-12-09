@@ -47,10 +47,7 @@ public final class SpendingHistoryCapture {
         if(params==null)return false;
         Object u=call(params,"getUrl");
         if(!(u instanceof String))return false;
-        String s=(String)u;
-        return s.equals("grofers://widgetized/order_history?requires_login=true")||s.equals("grofers://widgetized/order_history")||
-            s.equals("/v1/layout/order_history")||s.equals("/v2/layout/order_history")||
-            s.equals("v1/layout/order_history")||s.equals("v2/layout/order_history");
+        return HistorySyncPolicy.route((String)u);
     }
     private static boolean active(){return RuntimePreferences.showDashboard()&&accountCurrent();}
     public static synchronized List<SpendingLedger.Row> rows(){return active()?LEDGER.delivered():Collections.emptyList();}

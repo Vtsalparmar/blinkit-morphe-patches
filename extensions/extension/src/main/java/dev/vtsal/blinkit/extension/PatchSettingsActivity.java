@@ -76,9 +76,13 @@ public final class PatchSettingsActivity extends Activity {
             section("Shopping");
             toggle("Show live cart value","cart_value");
         }
-        if(installed("hide_district")){
+        if(installed("hide_district")||installed("spending_dashboard")){
             section("Navigation");
-            toggle("Hide District shortcut","hide_district","Hide the bottom promotional shortcut. Reopen Blinkit to apply.");
+            if(installed("hide_district"))toggle("Hide District shortcut","hide_district","Hide the bottom promotional shortcut. Reopen Blinkit to apply.");
+            if(installed("spending_dashboard")){
+                toggle("Show spending dashboard","spending_dashboard","Replace District with Insights. Reopen Blinkit to apply.");
+                if(RuntimePreferences.showDashboard())addRow("Open Insights","Alpha 5 UI preview · order data not connected",()->InsightsNavigation.open(this));
+            }
         }
         createCard(24);
         addLinkRow("vts:) patches","morphe blinkit 0.0.4",SettingsGlyph.REPOSITORY,
@@ -141,7 +145,7 @@ public final class PatchSettingsActivity extends Activity {
             if(!applied)return;
             if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);
             else RuntimePreferences.set(this,key,checked);
-            if("hide_district".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
+            if("hide_district".equals(key)||"spending_dashboard".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
         });
         r.addView(s);if(applied)r.setOnClickListener(v->s.setChecked(!s.isChecked()));card.addView(r);
     }

@@ -10,7 +10,7 @@ public final class RuntimePreferences {
     }
     public static boolean enabled(String key) {
         SharedPreferences p = prefs;
-        boolean defaultValue = !"cart_value".equals(key) && !"hide_district".equals(key);
+        boolean defaultValue = !"cart_value".equals(key) && !"hide_district".equals(key) && !"spending_dashboard".equals(key);
         return p == null ? defaultValue : p.getBoolean(key, defaultValue);
     }
     public static void set(Context c, String key, boolean value) {
@@ -19,5 +19,6 @@ public final class RuntimePreferences {
         if ("cart_value".equals(key)) LiveCartValue.changed();
     }
     public static boolean haptics() { return enabled("haptics"); }
-    public static boolean hideDistrict() { return enabled("hide_district"); }
+    public static boolean hideDistrict() { return enabled("hide_district") || showDashboard(); }
+    public static boolean showDashboard() { return enabled("spending_dashboard"); }
 }

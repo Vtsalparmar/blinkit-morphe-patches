@@ -9,7 +9,7 @@ expected = {
     "Custom app icon", "Default to system appearance", "Disable optional update reminders",
     "Hide app-rating dialog", "In-app patch settings", "Fixed Order Again tab",
     "Force highest refresh rate", "Reduce app haptic feedback", "Reduce nonessential analytics",
-    "Show live cart value", "Hide District shortcut",
+    "Show live cart value", "Hide District shortcut", "Show spending dashboard",
 }
 assert set(patches) == expected, set(patches)
 for p in patches.values():
@@ -34,8 +34,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert b"Ldev/vtsal/blinkit/patches/LiveCartValuePatchKt;" in dex
     assert b"Ldev/vtsal/blinkit/patches/DistrictShortcutPatchKt;" in dex
     assert b"hideDistrict" in ext and b"hide_district" in ext
+    assert b"Ldev/vtsal/blinkit/patches/SpendingDashboardPatchKt;" in dex
+    assert b"Ldev/vtsal/blinkit/extension/SpendingDashboardActivity;" in ext
+    assert b"Ldev/vtsal/blinkit/extension/InsightsNavigation;" in ext
+    assert b"spending_dashboard" in ext and b"Order data not connected" in ext
     assert b"Ldev/vtsal/blinkit/extension/LiveCartValue;" in ext
     assert b"Ldev/vtsal/blinkit/extension/CartValuePolicy;" in ext
     for name in expected:
         assert name.encode() in dex, name
-print("13 candidate patches, exact compatibility, original icon default, cart extension and optional District shortcut verified.")
+print("14 candidate patches, exact compatibility, original icon default, cart, District and Insights UI preview verified.")

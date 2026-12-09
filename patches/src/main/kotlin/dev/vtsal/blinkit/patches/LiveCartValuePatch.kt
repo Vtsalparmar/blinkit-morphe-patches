@@ -35,13 +35,12 @@ private object ThreeDTitle : Fingerprint(definingClass = LEGACY + "cartStrip3D/C
     name = "w", parameters = emptyList(), returnType = "V")
 private object ComposeTitle : Fingerprint(definingClass = COMPOSE + "composable/a;",
     name = "G", parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), returnType = "Ljava/lang/Object;")
-private object ComposeModel : Fingerprint(definingClass = PROP, name = "<init>", returnType = "V",
-    parameters = listOf("Lcom/blinkit/blink/elements/compose/background/models/a;",
-        TEXT, TEXT, TEXT, TEXT, "Lcom/blinkit/blink/elements/compose/elements/icon/models/a;",
-        "Lkotlinx/collections/immutable/b;", "Lcom/blinkit/blink/elements/compose/background/models/a;",
-        "Lcom/blinkit/blink/elements/compose/elements/lottie/models/a;", COMPOSE + "models/ui/e;",
-        COMPOSE + "models/ui/h;", "Lcom/blinkit/blink/components/compose/common/composables/mediawithbackground/prop/a;",
-        "Lkotlinx/collections/immutable/b;", COMPOSE + "models/ui/j;", COMPOSE + "models/ui/g;", "Ljava/lang/Integer;"))
+private object ThreeDCount : Fingerprint(definingClass = LEGACY + "cartStrip3D/CartStrip3D;",
+    name = "u", parameters = emptyList(), returnType = "V")
+private object V3Count : Fingerprint(definingClass = LEGACY + "cartStripV3/CartStripV3;",
+    name = "u", parameters = emptyList(), returnType = "V")
+private object V3Update : Fingerprint(definingClass = LEGACY + "cartStripV3/CartStripV3;",
+    name = "y", parameters = listOf(LEGACY + "cartStripV3/CartStripUpdateData;"), returnType = "V")
 private object CartChange : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/service/store/cart/modifiers/CartStateModifier;",
     name = "c", parameters = listOf("Ljava/util/LinkedHashMap;", "Lcom/blinkit/droidflux/interfaces/a;"),
@@ -60,61 +59,64 @@ val liveCartValue = patch(
     dependsOn(inAppIconPicker)
     extendWith("extensions/extension.mpe")
     execute {
-        // Exact verified title binds, not a global text or layout hook.
-        listOf(Triple(V2Title.method, 39, 10), Triple(ThreeDTitle.method, 12, 6),
-            Triple(V3Title.method, 42, 14), Triple(V3Restore.method, 33, 5)).forEach { (m, regs, viewReg) ->
+        // Instrument every exact text bind in each verified strip variant, including
+        // count and animation updates omitted by Alpha 1. The helper modifies only
+        // native item-count labels; title, animation and cart actions stay stock.
+        val binds = listOf(
+            Triple(V2Title.method, 39, listOf(10, 1)),
+            Triple(ThreeDTitle.method, 12, listOf(6)),
+            Triple(ThreeDCount.method, 4, listOf(0)),
+            Triple(V3Title.method, 42, listOf(14, 11)),
+            Triple(V3Restore.method, 33, listOf(5)),
+            Triple(V3Count.method, 39, listOf(2)),
+            Triple(V3Update.method, 37, listOf(7, 4))
+        )
+        binds.forEach { (m, regs, viewRegs) ->
             check(m.implementation?.registerCount == regs)
             val code = checkNotNull(m.implementation).instructions.toList()
-            val legacy = regs == 39 || regs == 12
             val sites = code.withIndex().filter { (_, ins) ->
                 val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
-                ref != null && ref.returnType == "V" &&
-                    ref.definingClass == (if (legacy) "Lcom/zomato/ui/atomiclib/utils/v0;" else
-                        "Lcom/blinkit/blink/elements/ui/atoms/text/b;")
-            }.filter { (_, ins) ->
-                val ref = (ins as ReferenceInstruction).reference as MethodReference
-                ref.name == (if (legacy) "C2" else "j") &&
-                    ref.parameterTypes.firstOrNull()?.toString() == (if (legacy) ZVIEW else BVIEW) &&
+                ref?.returnType == "V" &&
+                    ((ref.definingClass == "Lcom/zomato/ui/atomiclib/utils/v0;" && ref.name == "C2" &&
+                        ref.parameterTypes.firstOrNull()?.toString() == ZVIEW) ||
+                     (ref.definingClass == "Lcom/blinkit/blink/elements/ui/atoms/text/b;" && ref.name == "j" &&
+                        ref.parameterTypes.firstOrNull()?.toString() == BVIEW)) &&
                     ref.parameterTypes.getOrNull(1)?.toString() == ZTEXT
             }
-            check(sites.size == (if (regs == 39 || regs == 42) 2 else 1))
-            val (i, ins) = sites.first()
-            if (legacy) {
-                val call = ins as FiveRegisterInstruction
-                check(ins.opcode == Opcode.INVOKE_STATIC && call.registerCount == 2 && call.registerC == viewReg)
-            } else {
-                val call = ins as RegisterRangeInstruction
-                check(ins.opcode == Opcode.INVOKE_STATIC_RANGE && call.registerCount == 9 && call.startRegister == viewReg)
+            check(sites.size == viewRegs.size)
+            sites.zip(viewRegs).asReversed().forEach { (site, viewReg) ->
+                val ins = site.value
+                when (ins.opcode) {
+                    Opcode.INVOKE_STATIC -> {
+                        val call = ins as FiveRegisterInstruction
+                        check(call.registerCount == 2 && call.registerC == viewReg)
+                    }
+                    Opcode.INVOKE_STATIC_RANGE -> {
+                        val call = ins as RegisterRangeInstruction
+                        check(call.registerCount == 9 && call.startRegister == viewReg)
+                    }
+                    else -> error("Unexpected cart text bind")
+                }
+                m.addInstructions(site.index + 1, "invoke-static/range {v$viewReg .. v$viewReg}, $HELPER->bind(Landroid/view/View;)V")
             }
-            m.addInstructions(i + 1, "invoke-static/range {v$viewReg .. v$viewReg}, $HELPER->bind(Landroid/view/View;)V")
         }
-        val model = ComposeModel.method
-        check(model.accessFlags == 0x10001 && model.implementation?.registerCount == 17)
-        val fields = checkNotNull(model.implementation).instructions.toList()
-        val write = fields.withIndex().filter { (_, ins) ->
-            val ref = (ins as? ReferenceInstruction)?.reference as? FieldReference
-            ins.opcode == Opcode.IPUT_OBJECT && ref?.definingClass == PROP && ref.name == "b" && ref.type == TEXT
-        }.single()
-        val target = write.value as TwoRegisterInstruction
-        check(target.registerA == 2 && target.registerB == 0)
-        // Fresh native model copies force the title to participate in normal Compose equality checks.
-        model.addInstructions(write.index, """
-            invoke-static {p2}, $HELPER->composeTitle(Ljava/lang/Object;)Ljava/lang/Object;
-            move-result-object p2
-            check-cast p2, $TEXT
-        """.trimIndent())
+        // At the common point after the animation/expand/stock branches converge,
+        // v22 contains the final selected subtitle. Reading an observable state here
+        // makes Compose invalidate this exact scope when the cart changes.
         val render = ComposeTitle.method
         check(render.accessFlags == 17 && render.implementation?.registerCount == 39)
-        val read = checkNotNull(render.implementation).instructions.toList().withIndex().filter { (_, ins) ->
+        val code = checkNotNull(render.implementation).instructions.toList()
+        val read = code.withIndex().filter { (_, ins) ->
             val ref = (ins as? ReferenceInstruction)?.reference as? FieldReference
-            ins.opcode == Opcode.IGET_OBJECT && ref?.definingClass == PROP && ref.name == "b" && ref.type == TEXT
+            ins.opcode == Opcode.IGET_BOOLEAN &&
+                ref?.definingClass == COMPOSE + "composable/a;" && ref.name == "g" && ref.type == "Z"
         }.single()
         val reg = read.value as TwoRegisterInstruction
-        check(reg.registerA == 4 && reg.registerB == 13)
+        check(reg.registerA == 3 && reg.registerB == 1)
         render.addInstructions(read.index + 1, """
-            invoke-static {v4}, $HELPER->composeTitle(Ljava/lang/Object;)Ljava/lang/Object;
-            move-result-object v4
-            check-cast v4, $TEXT
+            invoke-static/range {v22 .. v22}, $HELPER->composeSubtitle(Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object v22
+            check-cast v22, $TEXT
         """.trimIndent())
         val change = CartChange.method
         check(change.accessFlags == 17 && change.implementation?.registerCount == 9)

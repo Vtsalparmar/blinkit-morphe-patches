@@ -22,8 +22,12 @@ for p in patches.values():
     assert targets[0]["version"] == "18.44.0"
     assert targets[0]["versionCodes"] == {"ARM64_V8A": 280180440}
     assert targets[0]["isExperimental"] is False
-opts = {o["key"]: o for o in patches["Custom app icon"]["options"]}
-assert opts["iconStyle"]["default"] == "original"
+assert not patches["Custom app icon"].get("options"), "Icon choices must be in-app only"
+branding = Path("patches/src/main/kotlin/dev/vtsal/blinkit/patches/BrandingPatches.kt").read_text()
+assert 'dependsOn(inAppIconPicker)' in branding
+assert 'ic_launcher_$part' not in branding
+gallery = Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ProfileIconPicker.java").read_text()
+assert 'Patch-selected icon' not in gallery and 'queryIntentActivities' in gallery
 with zipfile.ZipFile(sys.argv[1]) as z:
     dex = z.read("classes.dex")
     ext = z.read("extensions/extension.mpe")

@@ -14,7 +14,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** User-enabled foreground startup sync. Uses Blinkit's own route resolver, repository,
- * network/authentication and native Kotlin continuation bridge. No independent HTTP client,
+ * network/authentication and native Kotlin coroutine runner. No independent HTTP client,
  * credentials export, navigation automation, or actions on order/payment state. */
 public final class NativeHistorySync{
     private static final String ROUTE="grofers://widgetized/order_history?requires_login=true";
@@ -33,7 +33,7 @@ public final class NativeHistorySync{
     private static HistoryCache.Saved snapshot;
     private static String message="Automatic history sync pending";
     private static int pages,unknown;
-    private static String requestStage="Not started", methodKind="Not inspected", responseKind="None";
+    private static String requestStage="Not started", methodKind="Not inspected", responseKind="None", failure="None";
     private static final TreeSet<String> shapes=new TreeSet<>();
     private static Run current;
     private static final Runnable START=()->start(false);
@@ -98,13 +98,20 @@ public final class NativeHistorySync{
     private static boolean same(byte[] a,byte[] b){return a!=null&&b!=null&&MessageDigest.isEqual(a,b);}
     private static boolean valid(Run r){return r!=null&&r==current&&r.generation==generation&&running&&foreground&&RuntimePreferences.showDashboard()&&same(r.account,account(false));}
     private static void invalidate(boolean erase){
-        generation++;current=null;running=false;snapshot=null;visibleAccount=null;pages=unknown=0;shapes.clear();lastStart=0;
+        cancelCurrent();generation++;current=null;running=false;snapshot=null;visibleAccount=null;pages=unknown=0;shapes.clear();lastStart=0;
         MAIN.removeCallbacks(START);
         if(erase&&app!=null)IO.execute(()->HistoryCache.clear(app));
         message="Automatic history sync pending";
     }
+    private static void cancelCurrent(){
+        Run r=current;
+        if(r!=null){
+            if(r.timeout!=null)MAIN.removeCallbacks(r.timeout);
+            if(r.task!=null&&!r.task.isDone())r.task.cancel(true);
+        }
+    }
     private static void stop(String why){
-        generation++;running=false;current=null;message=why;notifyUI();
+        cancelCurrent();generation++;running=false;current=null;message=why;notifyUI();
     }
     static List<SpendingLedger.Row> rows(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false))||snapshot==null)return Collections.emptyList();
@@ -119,7 +126,7 @@ public final class NativeHistorySync{
     }
     static String details(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
-        return "Alpha 8 · "+status()+"\nRequest stage: "+requestStage+"\nRequest method: "+methodKind+"\nResponse type: "+responseKind+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+        return "Alpha 9 · "+status()+"\nRequest stage: "+requestStage+"\nRequest method: "+methodKind+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
             "\nCached orders: "+rows().size()+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
             "\nFull order coverage and net refunds are not certified.\nModel types (no values):\n"+String.join("\n",shapes);
     }
@@ -131,7 +138,7 @@ public final class NativeHistorySync{
         long now=SystemClock.elapsedRealtime();
         // One fresh pass per foreground opening, coalesce rapid re-entry; explicit retry bypasses cooldown.
         if(!explicit&&lastStart!=0&&now-lastStart<30000)return;
-        lastStart=now;running=true;pages=unknown=0;shapes.clear();requestStage="Resolve native history";methodKind="Not inspected";responseKind="None";message="Syncing order history…";
+        lastStart=now;running=true;pages=unknown=0;shapes.clear();requestStage="Resolve native history";methodKind="Not inspected";responseKind="None";failure="None";message="Syncing order history…";
         Run run=new Run(++generation,id);current=run;notifyUI();
         IO.execute(()->{
             HistoryCache.Saved cached=HistoryCache.read(app,id);
@@ -151,7 +158,7 @@ public final class NativeHistorySync{
                             .newInstance(type("com.blinkit.commonwidgetized.ui.repository.api.a"),t);
                     }else{stop("Native history model unsupported · open history");return;}
                     fetch(run,params);
-                }catch(Exception|LinkageError e){stop("Native history unavailable · retry sync");}
+                }catch(Exception|LinkageError e){recordFailure(e);stop("Native history unavailable · retry sync");}
             });
         });
     }
@@ -159,6 +166,8 @@ public final class NativeHistorySync{
         final long generation;final byte[] account;final HistorySyncPolicy guard=new HistorySyncPolicy();
         final SpendingLedger ledger=new SpendingLedger();final Set<String> ids=new HashSet<>();
         Object repo;int kind,unknown,pages;boolean scanComplete;
+        Future<?> task;Runnable timeout;
+        volatile String workerStage="Not started";
         Run(long g,byte[] a){generation=g;account=a.clone();}
     }
     private static Object identityProxy(Class<?> iface,InvocationHandler h){
@@ -190,43 +199,62 @@ public final class NativeHistorySync{
             if(!run.guard.accept(android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP))){
                 stop("History sync stopped at page safety limit or repeated cursor");return;
             }
-            // Native repository y(ApiParams, CacheParams, ContinuationImpl) is the verified
-            // network path. It performs stock authentication, parsing and transformations.
-            // Native intrinsics/d wraps a Function2 in a real ContinuationImpl; no fake
-            // Kotlin runtime classes or raw HTTP are injected.
-            Class<?> continuation=type("kotlin.coroutines.d"),context=type("kotlin.coroutines.CoroutineContext"),
-                function=type("kotlin.jvm.functions.Function2"),impl=type("kotlin.coroutines.jvm.internal.ContinuationImpl");
-            Object ctx=type("kotlin.coroutines.EmptyCoroutineContext").getField("a").get(null);
-            Object unit=type("kotlin.Unit").getField("a").get(null);
-            java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
-            Runnable timeout=()->{if(done.compareAndSet(false,true)&&valid(run))stop("History request timed out · retry sync");};
-            Object completion=identityProxy(continuation,(p,m,args)->{
-                if("R".equals(m.getName()))return ctx;
-                if("g".equals(m.getName())){
-                    Object result=args==null?null:args[0];
-                    if(done.compareAndSet(false,true))MAIN.post(()->{MAIN.removeCallbacks(timeout);if(valid(run))received(run,result);});
-                    return null;
-                }
-                throw new UnsupportedOperationException();
-            });
+            // APK classes4.dex: b0.D(Function2) delegates to b0.E with
+            // EmptyCoroutineContext. E installs its event loop, creates a
+            // native blocking coroutine/Job, starts the suspend function and
+            // waits for completion. Run this exclusively on the IO executor.
+            // Unlike the Alpha 8 manual resume bridge, the runtime owns the
+            // context, interception and cancellation of this suspend call.
+            Class<?> function=type("kotlin.jvm.functions.Function2");
+            Class<?> impl=type("kotlin.coroutines.jvm.internal.ContinuationImpl");
             Method request=type("com.blinkit.commonwidgetized.core.repository.o").getMethod("y",type(PARAM),type("com.blinkit.commons.core.models.CacheParams"),impl);
+            Method runner=type("kotlinx.coroutines.b0").getMethod("D",function);
             Object operation=identityProxy(function,(p,m,args)->{
+                run.workerStage="Native coroutine invoked";
                 if(!"G".equals(m.getName())||args==null||args.length!=2||!impl.isInstance(args[1]))throw new IllegalStateException();
+                run.workerStage="Native repository y";
                 try{return request.invoke(run.repo,params,null,args[1]);}
                 catch(InvocationTargetException e){throw e.getCause();}
             });
-            Object bridge=type("kotlin.coroutines.intrinsics.d").getConstructor(continuation,context,function,continuation)
-                .newInstance(completion,ctx,operation,completion);
-            requestStage="Await native response";
-            MAIN.postDelayed(timeout,30000);
-            IO.execute(()->{
-                try{continuation.getMethod("g",Object.class).invoke(bridge,unit);}
-                catch(Exception|LinkageError e){
-                    if(done.compareAndSet(false,true))MAIN.post(()->{MAIN.removeCallbacks(timeout);if(valid(run))stop("Native history request failed · retry sync");});
+            requestStage="Await native coroutine";
+            java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
+            Runnable timeout=()->{
+                if(done.compareAndSet(false,true)&&valid(run)){
+                    requestStage=run.workerStage;
+                    failure="Timeout";
+                    stop("History request timed out · retry sync");
+                }
+            };
+            run.timeout=timeout;MAIN.postDelayed(timeout,30000);
+            run.task=IO.submit(()->{
+                try{
+                    run.workerStage="Start native runBlocking";
+                    Object result=runner.invoke(null,operation);
+                    run.workerStage="Native coroutine returned";
+                    if(done.compareAndSet(false,true))MAIN.post(()->{
+                        MAIN.removeCallbacks(timeout);
+                        if(run==current){run.task=null;run.timeout=null;}
+                        if(valid(run))received(run,result);
+                        else if(run==current)stop("Sync paused");
+                    });
+                }catch(Exception|LinkageError e){
+                    if(done.compareAndSet(false,true))MAIN.post(()->{
+                        MAIN.removeCallbacks(timeout);
+                        if(run==current){run.task=null;run.timeout=null;}
+                        if(valid(run)){
+                            requestStage=run.workerStage;
+                            recordFailure(e);
+                            stop("Native history request failed · tap sync details");
+                        }else if(run==current)stop("Sync paused");
+                    });
                 }
             });
-        }catch(Exception|LinkageError e){stop("Native history request unavailable · retry sync");}
+        }catch(Exception|LinkageError e){recordFailure(e);stop("Native history request unavailable · retry sync");}
     }
+    private static void recordFailure(Throwable error){
+        failure=HistoryFailure.describe(error);
+    }
+
     private static void received(Run run,Object result){
         if(!valid(run))return;
         try{
@@ -237,6 +265,11 @@ public final class NativeHistorySync{
             responseKind=cls.equals("com.blinkit.commonwidgetized.compose.models.page.response.CwPageResponseV2")?"Compose page":
                 cls.equals("com.blinkit.commonwidgetized.ui.models.page.response.CwPageResponse")?"Legacy page":
                 cls.startsWith("kotlin.Result")?"Kotlin failure":result==null?"Null":"Unsupported type";
+            if("kotlin.Result$Failure".equals(cls)){
+                Object error=field(result,"exception");
+                if(error instanceof Throwable)recordFailure((Throwable)error);
+                stop("Native history request failed · tap sync details");return;
+            }
             SpendingHistoryCapture.ParsedPage page=SpendingHistoryCapture.parsePage(result);
             if(page==null){stop("History response unsupported or unsuccessful · "+responseKind);return;}
             if(page.kind!=0&&run.kind!=0&&page.kind!=run.kind){stop("History data format changed during sync");return;}
@@ -277,6 +310,6 @@ public final class NativeHistorySync{
             Object nextParams=call(next,"f");
             // Native next-page params only; no generated offsets or parallel flood.
             MAIN.postDelayed(()->{if(valid(run))fetch(run,nextParams);},350);
-        }catch(Exception|LinkageError e){stop("History parsing stopped · retry sync");}
+        }catch(Exception|LinkageError e){recordFailure(e);stop("History parsing stopped · retry sync");}
     }
 }

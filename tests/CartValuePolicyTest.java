@@ -21,6 +21,15 @@ public final class CartValuePolicyTest {
         equal(CartValuePolicy.count(" 3 items "),3);
         equal(CartValuePolicy.count("View cart"),-1);
         equal(CartValuePolicy.label("0 items",total),"0 items");
-        System.out.println("15 live cart value policy cases passed");
+        // Cart close can rebind a stock count after the decorated label.
+        BigDecimal amount=new BigDecimal("341");
+        String before=CartValuePolicy.label("5 items",amount);
+        equal(before,"5 items · ₹341");
+        equal(CartValuePolicy.label("5 items",amount),before);
+        equal(CartValuePolicy.label("5 items",null),"5 items");
+        equal(CartValuePolicy.label("5 items",new BigDecimal("299")),"5 items · ₹299");
+        equal(CartValuePolicy.label("5 items · ₹341",new BigDecimal("299")),"5 items · ₹299");
+        equal(CartValuePolicy.label("5 items · ₹341",null),"5 items");
+        System.out.println("21 live cart value policy cases passed");
     }
 }

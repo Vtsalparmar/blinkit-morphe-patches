@@ -127,7 +127,7 @@ val liveCartValue = patch(
         returns.asReversed().forEach { i ->
             change.addInstructions(i, "invoke-static {}, $HELPER->changed()V")
         }
-        installCallback("RuntimePreferences")
+        installCallback("LiveCartValue")
         document("AndroidManifest.xml").use { markInstalled(it, "cart_value") }
     }
 }

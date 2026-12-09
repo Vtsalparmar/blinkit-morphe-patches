@@ -1,8 +1,13 @@
 package dev.vtsal.blinkit.extension;
 
+import android.app.Activity;
+import android.app.Application;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewTreeObserver;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -17,19 +22,82 @@ public final class LiveCartValue {
     private static final String ITEM = "com.blinkit.commons.core.cart.models.CartItemData";
     private static final String DB = "com.blinkit.quickdelivery.service.database.cart.b0";
     private static final String COMPOSE_TEXT = "com.blinkit.blink.elements.compose.elements.text.models.e";
-    private static final WeakHashMap<View,Boolean> LABELS=new WeakHashMap<>();
+    private static final WeakHashMap<View,LabelWatch> LABELS=new WeakHashMap<>();
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final Runnable REFRESH=LiveCartValue::refresh;
-    private static final View.OnAttachStateChangeListener ATTACH=new View.OnAttachStateChangeListener() {
-        @Override public void onViewAttachedToWindow(View v) { changed(); }
-        @Override public void onViewDetachedFromWindow(View v) {}
-    };
+    private static final Runnable REQUEST=LiveCartValue::schedule;
+    private static long lastBurst, lastComposeRead;
+    private static int lastComposeCount=-1;
+    private static boolean installed;
+    // Only exact cart strip bind sites register views. Track stock resets and
+    // visibility changes, including a same-activity checkout return. No global
+    // text hook, no polling of the whole view hierarchy, no saved money value.
+    private static final class LabelWatch implements View.OnAttachStateChangeListener,ViewTreeObserver.OnPreDrawListener {
+        final WeakReference<View> view;
+        final Method getter,setter;
+        private ViewTreeObserver tree;
+        private String seen;
+        private boolean visible;
+        LabelWatch(View v) throws ReflectiveOperationException {
+            view=new WeakReference<>(v);
+            getter=v.getClass().getMethod("getText");
+            setter=v.getClass().getMethod("setText",CharSequence.class);
+        }
+        String text(View v) throws ReflectiveOperationException {
+            Object o=getter.invoke(v);return o instanceof CharSequence?o.toString():null;
+        }
+        void attach(View v){
+            if(tree!=null&&tree.isAlive())return;
+            tree=v.getViewTreeObserver();tree.addOnPreDrawListener(this);
+            visible=false;seen=null;
+        }
+        void detach(){
+            if(tree!=null&&tree.isAlive())tree.removeOnPreDrawListener(this);
+            tree=null;visible=false;seen=null;
+        }
+        @Override public void onViewAttachedToWindow(View v){attach(v);if(enabled())changed();}
+        @Override public void onViewDetachedFromWindow(View v){detach();}
+        @Override public boolean onPreDraw(){
+            View v=view.get();
+            if(v==null){detach();return true;}
+            if(!enabled()){visible=false;return true;}
+            try{
+                boolean showing=v.isShown()&&v.getWindowVisibility()==View.VISIBLE;
+                if(!showing){visible=false;return true;}
+                String current=text(v);
+                boolean rebound=!visible||!java.util.Objects.equals(current,seen);
+                visible=true;seen=current;
+                if(rebound&&CartValuePolicy.count(current)>0)changed();
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+            return true;
+        }
+        void apply(View v,Snapshot snapshot) throws ReflectiveOperationException {
+            String old=text(v);
+            if(old==null)return;
+            String next=CartValuePolicy.label(old,snapshot.forCount(CartValuePolicy.count(old)));
+            if(!old.equals(next))setter.invoke(v,next);
+            seen=next;
+        }
+    }
     private static volatile String diagnostic="Waiting for cart";
     private static Object liveData, observer, composeState;
     private static Method getState, setState;
     private static Snapshot latest=Snapshot.EMPTY;
     private static Reader reader;
     private LiveCartValue(){}
+    public static void install(Application app){
+        RuntimePreferences.install(app);
+        if(installed)return;
+        installed=true;
+        app.registerActivityLifecycleCallbacks(new ResumeCallback(){
+            @Override public void onActivityResumed(Activity a){
+                if(!enabled())return;
+                lastComposeRead=0;
+                changed();
+            }
+            @Override public void onActivityPaused(Activity a){lastComposeRead=0;}
+        });
+    }
     private static boolean enabled(){return RuntimePreferences.enabled("cart_value");}
     private static void report(String next){
         if(!next.equals(diagnostic)){diagnostic=next;android.util.Log.i("BlinkitCartValue",next);}
@@ -99,12 +167,18 @@ public final class LiveCartValue {
     // The app's own cart repository publishes its cached rows as LiveData. Observe
     // that existing publisher (no database query of our own). Detach when disabled.
     private static void watch(){
-        if(observer!=null||!enabled())return;
+        if(!enabled())return;
         try{
             Object repository=Class.forName("com.blinkit.quickdelivery.init.a").getMethod("f1").invoke(null);
-            if(repository==null)return;
+            if(repository==null){unwatch();return;}
             Field field=repository.getClass().getDeclaredField("c");field.setAccessible(true);
             Object source=field.get(repository);
+            // Checkout can replace the repository/source. Always resolve it again
+            // on a fresh read instead of treating a registered observer as proof
+            // that the source is still current.
+            if(source==liveData&&observer!=null)return;
+            unwatch();
+            if(source==null)return;
             Class<?> obs=Class.forName("androidx.lifecycle.k0");
             Object callback=Proxy.newProxyInstance(obs.getClassLoader(),new Class<?>[]{obs},(proxy,method,args)->{
                 switch(method.getName()){
@@ -115,10 +189,9 @@ public final class LiveCartValue {
                     default:return null;
                 }
             });
-            liveData=source;
+            liveData=source;observer=callback;
             Class.forName("androidx.lifecycle.f0").getMethod("f",obs).invoke(source,callback);
-            observer=callback;
-        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){liveData=null;observer=null;}
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){unwatch();}
     }
     private static void unwatch(){
         if(observer!=null&&liveData!=null)try{
@@ -171,17 +244,20 @@ public final class LiveCartValue {
             if(Looper.myLooper()!=Looper.getMainLooper()){view.post(()->bind(view));return;}
             Object value=view.getClass().getMethod("getText").invoke(view);
             if(!(value instanceof CharSequence)||CartValuePolicy.count(value.toString())<0)return;
-            if(!LABELS.containsKey(view)){LABELS.put(view,Boolean.TRUE);view.addOnAttachStateChangeListener(ATTACH);}
-            update(view,enabled()?read():Snapshot.EMPTY);changed();
+            LabelWatch watch=LABELS.get(view);
+            if(watch==null){
+                watch=new LabelWatch(view);LABELS.put(view,watch);
+                view.addOnAttachStateChangeListener(watch);
+            }
+            if(view.isAttachedToWindow())watch.attach(view);
+            update(view,enabled()?read():Snapshot.EMPTY);
+            if(enabled())changed();
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
     private static void update(View view,Snapshot snapshot){
         try{
-            Object value=view.getClass().getMethod("getText").invoke(view);
-            if(!(value instanceof CharSequence))return;
-            String old=value.toString();
-            String next=CartValuePolicy.label(old,snapshot.forCount(CartValuePolicy.count(old)));
-            if(!old.equals(next))view.getClass().getMethod("setText",CharSequence.class).invoke(view,next);
+            LabelWatch watch=LABELS.get(view);
+            if(watch!=null)watch.apply(view,snapshot);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
     private static void refresh(){
@@ -195,12 +271,32 @@ public final class LiveCartValue {
             if(label!=null&&label.isAttachedToWindow())update(label,snapshot);
     }
     public static void changed(){
+        // The reducer, repository observer, lifecycle and view rebind may all
+        // report the same change. Do not let rapid notifications postpone every
+        // refresh indefinitely; coalesce requests on the main thread.
         try{
-            MAIN.removeCallbacks(REFRESH);
-            MAIN.postDelayed(REFRESH,40);
-            MAIN.postDelayed(REFRESH,180);
-            MAIN.postDelayed(REFRESH,650);
+            MAIN.removeCallbacks(REQUEST);
+            MAIN.post(REQUEST);
         }catch(RuntimeException|LinkageError ignored){}
+    }
+    private static void schedule(){
+        if(!enabled()){
+            MAIN.removeCallbacks(REFRESH);
+            refresh();
+            return;
+        }
+        long now=SystemClock.uptimeMillis();
+        if(now-lastBurst<120){
+            // Keep the already-scheduled refresh and retry sequence alive.
+            return;
+        }
+        lastBurst=now;
+        MAIN.removeCallbacks(REFRESH);
+        MAIN.post(REFRESH);
+        MAIN.postDelayed(REFRESH,120);
+        MAIN.postDelayed(REFRESH,400);
+        MAIN.postDelayed(REFRESH,1000);
+        MAIN.postDelayed(REFRESH,2200);
     }
     public static Object composeSubtitle(Object stock){
         if(stock==null||!COMPOSE_TEXT.equals(stock.getClass().getName()))return stock;
@@ -212,8 +308,21 @@ public final class LiveCartValue {
             String old=(String)value;
             int count=CartValuePolicy.count(old);
             if(count<0)return stock;
-            Snapshot snapshot=observed(); // read in this exact Compose scope
-            if(enabled()&&observer==null)changed();
+            Snapshot snapshot=observed(); // retain native snapshot observation
+            if(enabled()){
+                long now=SystemClock.uptimeMillis();
+                // Returning to browsing can render the same count without a new
+                // cart mutation. A fresh read on re-entry recovers even when the
+                // earlier observer was already installed. Never reuse a previous
+                // nonempty amount as fallback when the fresh source is invalid.
+                boolean newCount=count!=lastComposeCount;
+                boolean reentry=lastComposeRead==0||now-lastComposeRead>=750;
+                if(newCount||reentry){
+                    lastComposeCount=count;lastComposeRead=now;
+                    snapshot=read();
+                    changed(); // publish outside composition; bounded retries
+                }
+            }
             String next=CartValuePolicy.label(old,enabled()?snapshot.forCount(count):null);
             if(old.equals(next))return stock;
             for(Method m:type.getDeclaredMethods()){

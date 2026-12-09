@@ -33,6 +33,11 @@ jobs:
           mkdir -p /tmp/blinkit-spending-test
           javac -d /tmp/blinkit-spending-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java tests/SpendingLedgerTest.java
           java -cp /tmp/blinkit-spending-test SpendingLedgerTest
+      - name: Test automatic history sync policy
+        run: |
+          mkdir -p /tmp/blinkit-sync-test
+          javac -d /tmp/blinkit-sync-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HistorySyncPolicy.java tests/HistorySyncPolicyTest.java
+          java -cp /tmp/blinkit-sync-test HistorySyncPolicyTest
       - name: Build Blinkit 0.0.4 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,7 +60,7 @@ jobs:
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.4-alpha6-mpp
+          name: blinkit-0.0.4-alpha7-mpp
           path: release-staging/patches-0.0.4.mpp
           if-no-files-found: error
           retention-days: 14

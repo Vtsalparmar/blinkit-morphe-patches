@@ -1,0 +1,266 @@
+package dev.vtsal.blinkit.extension;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import java.lang.reflect.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** User-enabled foreground startup sync. Uses Blinkit's own route resolver, repository,
+ * network/authentication and native Kotlin continuation bridge. No independent HTTP client,
+ * credentials export, navigation automation, or actions on order/payment state. */
+public final class NativeHistorySync{
+    private static final String ROUTE="grofers://widgetized/order_history?requires_login=true";
+    private static final String COMPOSE="com.blinkit.commonwidgetized.compose.screens.activity.ComposeCwActivity$ComposeCwActivityModel";
+    private static final String LEGACY="com.blinkit.commonwidgetized.ui.ui.view.activity.CwActivity$CwModel";
+    private static final String PARAM="com.blinkit.commons.core.models.ApiParams";
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
+    private static final ExecutorService IO=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"CommunityHistorySync");t.setDaemon(true);return t;});
+    private static final Set<Runnable> listeners=new HashSet<>();
+    private static Application app;
+    private static SharedPreferences watched;
+    private static int started;
+    private static long generation,lastStart;
+    private static boolean running,installed,foreground;
+    private static byte[] visibleAccount;
+    private static HistoryCache.Saved snapshot;
+    private static String message="Automatic history sync pending";
+    private static int pages,unknown;
+    private static final TreeSet<String> shapes=new TreeSet<>();
+    private static Run current;
+    private static final Runnable START=()->start(false);
+    private static final SharedPreferences.OnSharedPreferenceChangeListener ACCOUNT_LISTENER=(p,k)->{
+        if(k==null||"cell".equals(k))MAIN.post(()->{
+            invalidate(true);
+            if(foreground&&RuntimePreferences.showDashboard())MAIN.postDelayed(START,1000);
+        });
+    };
+    private NativeHistorySync(){}
+    public static void install(Application a){
+        RuntimePreferences.install(a);if(installed)return;installed=true;app=a;
+        a.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
+            @Override public void onActivityCreated(Activity a,Bundle b){}
+            @Override public void onActivityStarted(Activity a){
+                if(++started==1){foreground=true;if(RuntimePreferences.showDashboard())MAIN.postDelayed(START,1000);}
+            }
+            @Override public void onActivityResumed(Activity a){
+                if(RuntimePreferences.showDashboard()&&("com.blinkit.home.HomeActivity".equals(a.getClass().getName())||a instanceof SpendingDashboardActivity)&&!running&&snapshot==null){
+                    MAIN.removeCallbacks(START);MAIN.postDelayed(START,800);
+                }
+            }
+            @Override public void onActivityPaused(Activity a){}
+            @Override public void onActivityStopped(Activity a){
+                started=Math.max(0,started-1);
+                if(started==0){foreground=false;MAIN.removeCallbacks(START);if(running)stop("Sync paused · reopen Blinkit to refresh");}
+            }
+            @Override public void onActivitySaveInstanceState(Activity a,Bundle b){}
+            @Override public void onActivityDestroyed(Activity a){}
+        });
+    }
+    public static void preferenceChanged(boolean on){
+        MAIN.post(()->{
+            if(!on){invalidate(true);message="Disabled";notifyUI();}
+            else if(foreground){lastStart=0;MAIN.removeCallbacks(START);MAIN.postDelayed(START,700);}
+        });
+    }
+    public static void request(){MAIN.post(()->start(true));}
+    static void addListener(Runnable listener){listeners.add(listener);}
+    static void removeListener(Runnable listener){listeners.remove(listener);}
+    private static void notifyUI(){for(Runnable r:new ArrayList<>(listeners))try{r.run();}catch(RuntimeException ignored){}}
+    private static Class<?> type(String n)throws ClassNotFoundException{return Class.forName(n);}
+    private static Object call(Object o,String n)throws ReflectiveOperationException{return o.getClass().getMethod(n).invoke(o);}
+    private static Object field(Object o,String n)throws ReflectiveOperationException{
+        Field f=o.getClass().getDeclaredField(n);f.setAccessible(true);return f.get(o);
+    }
+    private static byte[] account(boolean observe){
+        try{
+            Object pref=type("com.google.android.gms.common.signatureverification.b").getMethod("I").invoke(null);
+            if(observe){
+                Object nativePrefs=field(pref,"a");
+                if(nativePrefs instanceof SharedPreferences&&watched!=nativePrefs){
+                    if(watched!=null)watched.unregisterOnSharedPreferenceChangeListener(ACCOUNT_LISTENER);
+                    watched=(SharedPreferences)nativePrefs;watched.registerOnSharedPreferenceChangeListener(ACCOUNT_LISTENER);
+                }
+            }
+            Object raw=pref.getClass().getMethod("d",String.class,String.class).invoke(pref,"cell","");
+            if(!(raw instanceof String)||((String)raw).trim().isEmpty())return null;
+            return MessageDigest.getInstance("SHA-256").digest(((String)raw).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }catch(Exception|LinkageError e){return null;}
+    }
+    private static boolean same(byte[] a,byte[] b){return a!=null&&b!=null&&MessageDigest.isEqual(a,b);}
+    private static boolean valid(Run r){return r!=null&&r==current&&r.generation==generation&&running&&foreground&&RuntimePreferences.showDashboard()&&same(r.account,account(false));}
+    private static void invalidate(boolean erase){
+        generation++;current=null;running=false;snapshot=null;visibleAccount=null;pages=unknown=0;shapes.clear();lastStart=0;
+        MAIN.removeCallbacks(START);
+        if(erase&&app!=null)IO.execute(()->HistoryCache.clear(app));
+        message="Automatic history sync pending";
+    }
+    private static void stop(String why){
+        generation++;running=false;current=null;message=why;notifyUI();
+    }
+    static List<SpendingLedger.Row> rows(){
+        if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false))||snapshot==null)return Collections.emptyList();
+        return new ArrayList<>(snapshot.rows);
+    }
+    static boolean hasSnapshot(){return !rows().isEmpty();}
+    static String status(){
+        if(!RuntimePreferences.showDashboard())return "Disabled";
+        if(account(false)==null)return "Sign in to sync orders";
+        if(!same(visibleAccount,account(false)))return "Automatic history sync pending";
+        return message;
+    }
+    static String details(){
+        if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
+        return status()+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+            "\nCached orders: "+rows().size()+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
+            "\nFull order coverage and net refunds are not certified.\nModel types (no values):\n"+String.join("\n",shapes);
+    }
+    private static void start(boolean explicit){
+        if(app==null||!foreground||!RuntimePreferences.showDashboard()||running)return;
+        byte[] id=account(true);
+        if(id==null){invalidate(true);message="Sign in to sync orders";notifyUI();return;}
+        if(!same(id,visibleAccount)){invalidate(false);visibleAccount=id;}
+        long now=SystemClock.elapsedRealtime();
+        // One fresh pass per foreground opening, coalesce rapid re-entry; explicit retry bypasses cooldown.
+        if(!explicit&&lastStart!=0&&now-lastStart<30000)return;
+        lastStart=now;running=true;pages=unknown=0;shapes.clear();message="Syncing order history…";
+        Run run=new Run(++generation,id);current=run;notifyUI();
+        IO.execute(()->{
+            HistoryCache.Saved cached=HistoryCache.read(app,id);
+            MAIN.post(()->{
+                if(!valid(run))return;
+                if(snapshot==null&&cached!=null){snapshot=cached;message="Saved orders · refreshing…";notifyUI();}
+                try{
+                    Object model=type("com.blinkit.consumerapp.deeplink.modelfetcher.a").getMethod("b",String.class,Map.class,Map.class).invoke(null,ROUTE,null,null);
+                    if(model==null)throw new IllegalStateException();
+                    String name=model.getClass().getName();
+                    Object params=call(model,"n");
+                    if(COMPOSE.equals(name))run.repo=type("com.blinkit.commonwidgetized.compose.repository.helper.g").getConstructor().newInstance();
+                    else if(LEGACY.equals(name)){
+                        Class<?> transformer=type("com.google.firebase.heartbeatinfo.e");
+                        Object t=transformer.getConstructor(byte.class).newInstance((byte)14);
+                        run.repo=type("com.blinkit.commonwidgetized.ui.ui.repository.helper.c").getConstructor(Class.class,transformer)
+                            .newInstance(type("com.blinkit.commonwidgetized.ui.repository.api.a"),t);
+                    }else{stop("Native history model unsupported · open history");return;}
+                    fetch(run,params);
+                }catch(Exception|LinkageError e){stop("Native history unavailable · retry sync");}
+            });
+        });
+    }
+    private static final class Run{
+        final long generation;final byte[] account;final HistorySyncPolicy guard=new HistorySyncPolicy();
+        final SpendingLedger ledger=new SpendingLedger();final Set<String> ids=new HashSet<>();
+        Object repo;int kind,unknown,pages;boolean scanComplete;
+        Run(long g,byte[] a){generation=g;account=a.clone();}
+    }
+    private static Object identityProxy(Class<?> iface,InvocationHandler h){
+        return Proxy.newProxyInstance(iface.getClassLoader(),new Class<?>[]{iface},(p,m,a)->{
+            switch(m.getName()){
+                case "hashCode":return System.identityHashCode(p);
+                case "equals":return a!=null&&a.length==1&&a[0]==p;
+                case "toString":return "CommunityHistoryContinuation";
+                default:return h.invoke(p,m,a);
+            }
+        });
+    }
+    private static void fetch(Run run,Object params){
+        if(!valid(run)){if(run==current)stop("Sync paused");return;}
+        try{
+            if(params==null||!PARAM.equals(params.getClass().getName())){stop("Unsupported history page");return;}
+            Object url=call(params,"getUrl"),verb=call(params,"v");
+            if(!(url instanceof String)||!(verb instanceof Enum)||!HistorySyncPolicy.route((String)url)||!HistorySyncPolicy.method(((Enum<?>)verb).name())){
+                stop("History pagination route unsupported");return;
+            }
+            // No raw URL, cursor, parameters or server content retained in diagnostics.
+            byte[] digest=MessageDigest.getInstance("SHA-256").digest(params.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if(!run.guard.accept(android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP))){
+                stop("History sync stopped at page safety limit or repeated cursor");return;
+            }
+            // Native repository y(ApiParams, CacheParams, ContinuationImpl) is the verified
+            // network path. It performs stock authentication, parsing and transformations.
+            // Native intrinsics/d wraps a Function2 in a real ContinuationImpl; no fake
+            // Kotlin runtime classes or raw HTTP are injected.
+            Class<?> continuation=type("kotlin.coroutines.d"),context=type("kotlin.coroutines.CoroutineContext"),
+                function=type("kotlin.jvm.functions.Function2"),impl=type("kotlin.coroutines.jvm.internal.ContinuationImpl");
+            Object ctx=type("kotlin.coroutines.EmptyCoroutineContext").getField("a").get(null);
+            Object unit=type("kotlin.Unit").getField("a").get(null);
+            java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
+            Runnable timeout=()->{if(done.compareAndSet(false,true)&&valid(run))stop("History request timed out · retry sync");};
+            Object completion=identityProxy(continuation,(p,m,args)->{
+                if("R".equals(m.getName()))return ctx;
+                if("g".equals(m.getName())){
+                    Object result=args==null?null:args[0];
+                    if(done.compareAndSet(false,true))MAIN.post(()->{MAIN.removeCallbacks(timeout);if(valid(run))received(run,result);});
+                    return null;
+                }
+                throw new UnsupportedOperationException();
+            });
+            Method request=type("com.blinkit.commonwidgetized.core.repository.o").getMethod("y",type(PARAM),type("com.blinkit.commons.core.models.CacheParams"),impl);
+            Object operation=identityProxy(function,(p,m,args)->{
+                if(!"G".equals(m.getName())||args==null||args.length!=2||!impl.isInstance(args[1]))throw new IllegalStateException();
+                try{return request.invoke(run.repo,params,null,args[1]);}
+                catch(InvocationTargetException e){throw e.getCause();}
+            });
+            Object bridge=type("kotlin.coroutines.intrinsics.d").getConstructor(continuation,context,function,continuation)
+                .newInstance(completion,ctx,operation,completion);
+            MAIN.postDelayed(timeout,30000);
+            IO.execute(()->{
+                try{continuation.getMethod("g",Object.class).invoke(bridge,unit);}
+                catch(Exception|LinkageError e){
+                    if(done.compareAndSet(false,true))MAIN.post(()->{MAIN.removeCallbacks(timeout);if(valid(run))stop("Native history request failed · retry sync");});
+                }
+            });
+        }catch(Exception|LinkageError e){stop("Native history request unavailable · retry sync");}
+    }
+    private static void received(Run run,Object result){
+        if(!valid(run))return;
+        try{
+            SpendingHistoryCapture.ParsedPage page=SpendingHistoryCapture.parsePage(result);
+            if(page==null){stop("History response unsupported · open history for diagnostics");return;}
+            if(page.kind!=0&&run.kind!=0&&page.kind!=run.kind){stop("History data format changed during sync");return;}
+            if(run.kind==0)run.kind=page.kind;
+            for(SpendingLedger.Row row:page.rows)run.ids.add(row.id);
+            if(run.ids.size()>HistorySyncPolicy.MAX_ROWS){stop("History row safety limit reached");return;}
+            run.ledger.merge(page.rows);run.pages++;run.unknown+=page.unknown;
+            pages=run.pages;unknown=run.unknown;shapes.addAll(page.shapes);while(shapes.size()>24)shapes.pollLast();
+            List<SpendingLedger.Row> loaded=run.ledger.delivered();
+            // Keep the last completed scan visible during refresh. For the first
+            // session publish progressive data, never persist incomplete traversal.
+            if(snapshot==null||run.scanComplete==false&&snapshot.timestamp==0){
+                if(!loaded.isEmpty())snapshot=new HistoryCache.Saved(loaded,0,pages,unknown);
+            }
+            Object next=page.pagination;
+            boolean end=next==null;
+            if(!end){
+                Object nextParams=field(next,"nextApiParams"),nextUrl=field(next,"nextUrl");
+                end=nextParams==null&&(nextUrl==null||"".equals(nextUrl));
+            }
+            if(end){
+                run.scanComplete=true;
+                if(loaded.isEmpty()){
+                    // An unrecognized/empty payload must not overwrite valid previous data
+                    // or masquerade as a certified zero lifetime spend.
+                    if(snapshot!=null&&snapshot.timestamp==0)snapshot=null;
+                    stop("History scanned · no supported delivered orders");return;
+                }
+                HistoryCache.Saved saved=new HistoryCache.Saved(loaded,System.currentTimeMillis(),pages,unknown);
+                snapshot=saved;byte[] id=run.account.clone();
+                // Recheck account and feature before writing; encrypted AAD prevents
+                // cross-account reads even if the account changes during the write.
+                IO.execute(()->{if(RuntimePreferences.showDashboard()&&same(id,account(false)))HistoryCache.write(app,id,saved);});
+                stop("History scanned · "+loaded.size()+" delivered orders");return;
+            }
+            message="Syncing · "+pages+" pages, "+loaded.size()+" orders";notifyUI();
+            Object nextParams=call(next,"f");
+            // Native next-page params only; no generated offsets or parallel flood.
+            MAIN.postDelayed(()->{if(valid(run))fetch(run,nextParams);},350);
+        }catch(Exception|LinkageError e){stop("History parsing stopped · retry sync");}
+    }
+}

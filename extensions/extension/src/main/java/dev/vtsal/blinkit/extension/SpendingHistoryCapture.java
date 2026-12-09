@@ -42,7 +42,7 @@ public final class SpendingHistoryCapture {
         }catch(Exception|LinkageError e){clear();account=null;return false;}
     }
     public static synchronized void reset(){clear();account=null;}
-    private static void clear(){LEDGER.clear();owner=new WeakReference<>(null);pages=recognized=unsupported=0;lastPage=false;shapes.clear();diagnostic="Open native order history to load data";}
+    private static void clear(){sourceKind=0;LEDGER.clear();owner=new WeakReference<>(null);pages=recognized=unsupported=0;lastPage=false;shapes.clear();diagnostic="Open native order history to load data";}
     private static boolean route(Object params)throws ReflectiveOperationException{
         if(params==null)return false;
         Object u=call(params,"getUrl");
@@ -112,6 +112,37 @@ public final class SpendingHistoryCapture {
         }
     }
     private static int sourceKind;
+    /** The automatic path shares exactly the same conservative parser.
+     * Return no raw content to diagnostics or cache. */
+    static final class ParsedPage {
+        final List<SpendingLedger.Row> rows;
+        final int kind,unknown;
+        final Set<String> shapes;
+        final Object pagination;
+        ParsedPage(List<SpendingLedger.Row> r,int k,int u,Set<String> s,Object p){rows=r;kind=k;unknown=u;shapes=s;pagination=p;}
+    }
+    static ParsedPage parsePage(Object page)throws ReflectiveOperationException{
+        if(page==null)return null;
+        String p=page.getClass().getName();
+        boolean compose=PAGE_V2.equals(p);
+        if(!compose&&!PAGE_V1.equals(p))return null;
+        if(Boolean.FALSE.equals(call(page,"jx")))return null;
+        Object response=call(page,compose?"b":"d");
+        Object items=response==null?null:call(response,compose?"d":"q");
+        if(!(items instanceof List))return null;
+        Scan scan=new Scan();scan.visit(items,0);
+        int source=!scan.typed.isEmpty()?1:!scan.maps.isEmpty()?2:0;
+        List<SpendingLedger.Row> input=source==1?scan.typed:scan.maps;
+        if(!scan.typed.isEmpty()&&!scan.maps.isEmpty())scan.unknown++;
+        Map<String,SpendingLedger.Row> unique=new LinkedHashMap<>();
+        Set<String> conflicts=new HashSet<>();
+        for(SpendingLedger.Row row:input){
+            SpendingLedger.Row old=unique.put(row.id,row);
+            if(old!=null&&(!Objects.equals(old.date,row.date)||!Objects.equals(old.amount,row.amount)))conflicts.add(row.id);
+        }
+        for(String id:conflicts)unique.remove(id);
+        return new ParsedPage(new ArrayList<>(unique.values()),source,scan.unknown+conflicts.size(),scan.shapes,call(page,"S4"));
+    }
     private static final class Scan{
         final List<SpendingLedger.Row> typed=new ArrayList<>(),maps=new ArrayList<>();
         final Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<>());

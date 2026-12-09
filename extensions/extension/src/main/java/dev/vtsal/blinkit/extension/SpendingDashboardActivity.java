@@ -34,6 +34,7 @@ public final class SpendingDashboardActivity extends Activity {
     private SpendingLedger.Totals month,previous,year,loaded;
     private LocalDate today;
     private boolean initialResume=true;
+    private final Runnable syncListener=()->{if(!isFinishing()&&!isDestroyed())render();};
     private TextView[] filters;
     @Override public void onCreate(Bundle saved){
         dark=SettingsStyle.dark(this);
@@ -44,7 +45,13 @@ public final class SpendingDashboardActivity extends Activity {
         render();
     }
     @Override protected void onSaveInstanceState(Bundle b){b.putString("period",period);super.onSaveInstanceState(b);}
-    @Override protected void onResume(){super.onResume();if(!RuntimePreferences.showDashboard()){finish();return;}if(dark!=SettingsStyle.dark(this)){recreate();return;}if(initialResume)initialResume=false;else render();}
+    @Override protected void onResume(){
+        super.onResume();if(!RuntimePreferences.showDashboard()){finish();return;}
+        if(dark!=SettingsStyle.dark(this)){recreate();return;}
+        NativeHistorySync.addListener(syncListener);
+        if(initialResume)initialResume=false;else render();
+    }
+    @Override protected void onPause(){NativeHistorySync.removeListener(syncListener);super.onPause();}
     private int dp(int n){return SettingsStyle.dp(this,n);}
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
@@ -57,7 +64,8 @@ public final class SpendingDashboardActivity extends Activity {
     private void line(LinearLayout p,int c){View v=new View(this);v.setBackgroundColor(c);add(p,v,8);v.getLayoutParams().height=dp(1);}
     private void click(View v,Runnable action){v.setClickable(true);v.setFocusable(true);v.setOnClickListener(x->action.run());}
     private void render(){
-        records=SpendingHistoryCapture.rows();
+        records=NativeHistorySync.rows();
+        if(records.isEmpty())records=SpendingHistoryCapture.rows();
         today=LocalDate.now(SpendingLedger.ZONE);
         LocalDate first=today.withDayOfMonth(1);
         month=SpendingLedger.totals(records,first,first.plusMonths(1));
@@ -90,7 +98,7 @@ public final class SpendingDashboardActivity extends Activity {
         LinearLayout hero=card(GOLD,12),top=horizontal(),numbers=vertical();weight(top,numbers);
         text(numbers,"This month · loaded",12,heroMuted,false);
         text(numbers,month.value(),36,heroInk,true);
-        TextView unknown=txt(loaded.count==0?"Load order history":"Partial · before refunds",11,0xfff0f8dc,true);unknown.setBackground(SettingsStyle.rounded(this,0xff315631,20));unknown.setPadding(dp(8),dp(5),dp(8),dp(5));numbers.addView(unknown,new LinearLayout.LayoutParams(-2,-2));
+        TextView unknown=txt(loaded.count==0?"Automatic sync":"Partial · before refunds",11,0xfff0f8dc,true);unknown.setBackground(SettingsStyle.rounded(this,0xff315631,20));unknown.setPadding(dp(8),dp(5),dp(8),dp(5));numbers.addView(unknown,new LinearLayout.LayoutParams(-2,-2));
         top.addView(new DashboardGlyph(this,8,heroInk),new LinearLayout.LayoutParams(dp(65),dp(65)));
         hero.addView(top);line(hero,0xffc4a34f);
         LinearLayout sub=horizontal();sub.setPadding(0,dp(8),0,0);
@@ -109,8 +117,8 @@ public final class SpendingDashboardActivity extends Activity {
         LinearLayout life=card(GREEN,12),lifeRow=horizontal(),lifeText=vertical();
         text(lifeText,"Loaded order value",12,0xffb3d6bd,false);text(lifeText,loaded.value(),28,0xfff1f8e9,true);text(lifeText,loaded.count==0?"Lifetime total not verified":loaded.count+" delivered orders · not lifetime",12,0xffbfdfc6,false);
         weight(lifeRow,lifeText);lifeRow.addView(new DashboardGlyph(this,9,0xffbfdfc6),new LinearLayout.LayoutParams(dp(57),dp(57)));life.addView(lifeRow);add(main,life,8);
-        LinearLayout actions=horizontal();weight(actions,action("Calendar",7,this::calendar));gap(actions,8);weight(actions,action("Load orders",6,this::loadOrders));add(main,actions,8);
-        TextView note=txt(SpendingHistoryCapture.status()+"\nTap for sync details",11,muted,false);note.setGravity(Gravity.CENTER);click(note,this::diagnostics);add(main,note,8);
+        LinearLayout actions=horizontal();weight(actions,action("Calendar",7,this::calendar));gap(actions,8);weight(actions,action("Sync now",6,NativeHistorySync::request));add(main,actions,8);
+        TextView note=txt(NativeHistorySync.status()+"\nTap for sync details",11,muted,false);note.setGravity(Gravity.CENTER);click(note,this::diagnostics);add(main,note,8);
         LinearLayout nav=horizontal();nav.setBackgroundColor(surface);
         String[] titles={"Home","Order Again","Categories","Print","Insights"};
         for(int i=0;i<5;i++){
@@ -130,7 +138,7 @@ public final class SpendingDashboardActivity extends Activity {
         for(int i=0;i<filters.length;i++){boolean selected=opts[i].equals(period);filters[i].setBackground(SettingsStyle.rounded(this,selected?GOLD:surface,18));filters[i].setTextColor(selected?0xff31290e:muted);filters[i].setSelected(selected);}
         chartBody.removeAllViews();
         if(records.isEmpty()){
-            chartMessage=txt("Open order history and load your orders",12,muted,false);chartMessage.setGravity(Gravity.CENTER);chartMessage.setMinHeight(dp(70));chartBody.addView(chartMessage);return;
+            chartMessage=txt("Waiting for automatic history sync",12,muted,false);chartMessage.setGravity(Gravity.CENTER);chartMessage.setMinHeight(dp(70));chartBody.addView(chartMessage);return;
         }
         boolean all="All".equals(period);int n="3M".equals(period)?3:6;
         LocalDate last=today.withDayOfMonth(1);
@@ -152,15 +160,16 @@ public final class SpendingDashboardActivity extends Activity {
         r.addView(new DashboardGlyph(this,icon,muted),new LinearLayout.LayoutParams(dp(20),dp(20)));gap(r,5);weight(r,txt(title,12,ink,true));text(r,"›",17,muted,false);click(r,run);return r;
     }
     private void loadOrders(){
-        new AlertDialog.Builder(this).setTitle("Load your orders")
-            .setMessage("Open the native Order History (Order Again when patched), scroll through its pages, then return to Insights. Only supported delivered-order amounts are counted. This session does not certify lifetime coverage or net refunds.")
-            .setPositiveButton("Open history",(d,w)->navigate(1)).setNegativeButton("Cancel",null).show();
+        new AlertDialog.Builder(this).setTitle("Sync order history")
+            .setMessage("Insights automatically syncs on app opening. You can retry now or open native history as a fallback. Loaded amounts may be partial and do not account for unverified refunds.")
+            .setPositiveButton("Sync now",(d,w)->NativeHistorySync.request())
+            .setNeutralButton("Open history",(d,w)->navigate(1)).setNegativeButton("Cancel",null).show();
     }
     private void diagnostics(){
-        new AlertDialog.Builder(this).setTitle("History sync").setMessage(SpendingHistoryCapture.details())
+        new AlertDialog.Builder(this).setTitle("History sync").setMessage(NativeHistorySync.details()+"\n\nManual history: "+SpendingHistoryCapture.details())
             .setPositiveButton("OK",null).setNeutralButton("Copy details",(d,w)->{
                 android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                cb.setPrimaryClip(android.content.ClipData.newPlainText("History sync",SpendingHistoryCapture.details()));
+                cb.setPrimaryClip(android.content.ClipData.newPlainText("History sync",NativeHistorySync.details()+"\n\n"+SpendingHistoryCapture.details()));
             }).show();
     }
     private void calendar(){

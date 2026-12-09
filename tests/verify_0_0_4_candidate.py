@@ -37,7 +37,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert b"Ldev/vtsal/blinkit/patches/SpendingDashboardPatchKt;" in dex
     assert b"Ldev/vtsal/blinkit/extension/SpendingDashboardActivity;" in ext
     assert b"Ldev/vtsal/blinkit/extension/InsightsNavigation;" in ext
-    assert b"spending_dashboard" in ext and b"Order data not connected" in ext
+    assert b"spending_dashboard" in ext and b"Ldev/vtsal/blinkit/extension/SpendingHistoryCapture;" in ext
+    assert b"Ldev/vtsal/blinkit/extension/SpendingLedger;" in ext
     assert b"Ldev/vtsal/blinkit/extension/LiveCartValue;" in ext
     assert b"Ldev/vtsal/blinkit/extension/CartValuePolicy;" in ext
     for name in expected:

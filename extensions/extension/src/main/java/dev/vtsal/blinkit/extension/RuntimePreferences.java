@@ -17,6 +17,7 @@ public final class RuntimePreferences {
         SharedPreferences p = c.getSharedPreferences("blinkit_community_runtime", Context.MODE_PRIVATE);
         p.edit().putBoolean(key, value).apply(); prefs = p;
         if ("cart_value".equals(key)) LiveCartValue.changed();
+        if ("spending_dashboard".equals(key)&&!value) SpendingHistoryCapture.reset();
     }
     public static boolean haptics() { return enabled("haptics"); }
     public static boolean hideDistrict() { return enabled("hide_district") || showDashboard(); }

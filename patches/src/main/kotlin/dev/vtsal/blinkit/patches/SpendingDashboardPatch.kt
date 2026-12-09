@@ -25,10 +25,18 @@ private object InsightsCollapse : Fingerprint(definingClass = INSIGHTS_BAR, name
 private object InsightsIntercept : Fingerprint(definingClass = INSIGHTS_BAR, name = "onInterceptTouchEvent",
     parameters = listOf("Landroid/view/MotionEvent;"), returnType = "Z")
 
+private const val REQUEST_TYPE = "Lcom/blinkit/commons/core/loadingoverlays/ApiRequestType;"
+private const val HISTORY_VM = "Lcom/blinkit/commonwidgetized/compose/screens/viewmodel/ComposeCwViewModel;"
+private const val LEGACY_VM = "Lcom/blinkit/commonwidgetized/ui/ui/viewmodel/CwViewModel;"
+private object ComposeHistoryResponse : Fingerprint(definingClass = HISTORY_VM, name = "Fz",
+    parameters = listOf("Ljava/lang/Object;", REQUEST_TYPE, "Lkotlin/coroutines/d;"), returnType = "Ljava/lang/Object;")
+private object LegacyHistoryResponse : Fingerprint(definingClass = LEGACY_VM, name = "Fz",
+    parameters = listOf("Ljava/lang/Object;", REQUEST_TYPE, "Lkotlin/coroutines/d;"), returnType = "Ljava/lang/Object;")
+
 @Suppress("unused")
 val spendingDashboard = patch(
     name = "Show spending dashboard",
-    description = "Alpha preview: adds the optional Insights entry and Compact Fusion dashboard. Order-history data connection is not yet verified; unavailable metrics remain blank.",
+    description = "Adds Insights and reads supported native order-history records. Loaded order values are partial and refunds are not verified.",
     default = false
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
@@ -69,6 +77,17 @@ val spendingDashboard = patch(
             :stock_intercept
             nop
         """.trimIndent())
+        // Exact four-register bridges accept the native response in p1 and
+        // request mode in p2 before casting and delegating to the stock VM.
+        listOf(ComposeHistoryResponse.method to 0x11, LegacyHistoryResponse.method to 0x1041).forEach { (m, flags) ->
+            check(m.accessFlags == flags && m.implementation?.registerCount == 4)
+            val body = checkNotNull(m.implementation).instructions.toList()
+            check(body.size == 5 && body[0].opcode == Opcode.CHECK_CAST &&
+                body[1].opcode == Opcode.CHECK_CAST && body.last().opcode == Opcode.RETURN_OBJECT)
+            m.addInstructions(0, """
+                invoke-static {p0, p1, p2}, Ldev/vtsal/blinkit/extension/SpendingHistoryCapture;->receive(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V
+            """.trimIndent())
+        }
         document("AndroidManifest.xml").use { manifest ->
             val ns = "http://schemas.android.com/apk/res/android"
             val apps = manifest.getElementsByTagName("application")

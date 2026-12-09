@@ -28,6 +28,11 @@ jobs:
           mkdir -p /tmp/blinkit-cart-test
           javac -d /tmp/blinkit-cart-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/CartValuePolicy.java tests/CartValuePolicyTest.java
           java -cp /tmp/blinkit-cart-test CartValuePolicyTest
+      - name: Test spending ledger
+        run: |
+          mkdir -p /tmp/blinkit-spending-test
+          javac -d /tmp/blinkit-spending-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java tests/SpendingLedgerTest.java
+          java -cp /tmp/blinkit-spending-test SpendingLedgerTest
       - name: Build Blinkit 0.0.4 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -50,7 +55,7 @@ jobs:
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.4-alpha5-mpp
+          name: blinkit-0.0.4-alpha6-mpp
           path: release-staging/patches-0.0.4.mpp
           if-no-files-found: error
           retention-days: 14

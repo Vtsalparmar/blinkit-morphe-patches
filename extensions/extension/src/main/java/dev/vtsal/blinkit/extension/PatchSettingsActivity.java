@@ -81,7 +81,7 @@ public final class PatchSettingsActivity extends Activity {
             if(installed("hide_district"))toggle("Hide District shortcut","hide_district","Hide the bottom promotional shortcut. Reopen Blinkit to apply.");
             if(installed("spending_dashboard")){
                 toggle("Show spending dashboard","spending_dashboard","Replace District with Insights. Reopen Blinkit to apply.");
-                if(RuntimePreferences.showDashboard())addRow("Open Insights","Alpha 5 UI preview · order data not connected",()->InsightsNavigation.open(this));
+                if(RuntimePreferences.showDashboard())addRow("Open Insights","Loaded order history · Insights",()->InsightsNavigation.open(this));
             }
         }
         createCard(24);

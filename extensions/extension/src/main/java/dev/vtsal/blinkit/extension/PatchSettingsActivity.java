@@ -72,8 +72,12 @@ public final class PatchSettingsActivity extends Activity {
         toggle("Force highest refresh rate","refresh");
         section("Feedback");
         toggle("Reduce haptic feedback","haptics");
+        if(installed("cart_value")){
+            section("Shopping");
+            toggle("Show live cart value","cart_value");
+        }
         createCard(24);
-        addLinkRow("vts:) patches","morphe blinkit 0.0.3",SettingsGlyph.REPOSITORY,
+        addLinkRow("vts:) patches","morphe blinkit 0.0.4",SettingsGlyph.REPOSITORY,
             SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
         addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
             renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");

@@ -30,7 +30,7 @@ public final class ProfileIconPicker {
     // Preserve Alpha 7/8 choice indices 0..3 for in-place upgrades.
     private static final String[] CHOICES = {"DEFAULT", "DEFAULT", "PATCH_HFS", "PATCH_DIWALI",
         "PATCH_MIDNIGHT", "PATCH_GROCERY", "PATCH_ROSE", "PATCH_FESTIVE"};
-    private static final String[] LABELS = {"Automatic (Blinkit)", "Patch-selected icon", "HFS", "Diwali",
+    private static final String[] LABELS = {"Original Blinkit", "Patch-selected icon", "HFS", "Diwali",
         "Midnight Gold", "Grocery Classic", "Rose Minimal", "Festive Glow"};
     private static final String[] ALIASES = {"DEFAULT", "HFS", "DIWALI", "PATCH_HFS", "PATCH_DIWALI",
         "PATCH_MIDNIGHT", "PATCH_GROCERY", "PATCH_ROSE", "PATCH_FESTIVE"};
@@ -43,7 +43,7 @@ public final class ProfileIconPicker {
         return n >= 0 && n < CHOICES.length ? n : 0;
     }
     public static boolean hasManualChoice(Context c) {
-        try { return Build.VERSION.SDK_INT >= 33 && c != null && choice(c) > 0; }
+        try { return Build.VERSION.SDK_INT >= 33 && c != null; }
         catch (RuntimeException ignored) { return false; }
     }
     public static String currentLabel(Context c) { return LABELS[choice(c)]; }
@@ -181,7 +181,6 @@ public final class ProfileIconPicker {
                 ComponentName c=component(a,alias);
                 pm.getActivityInfo(c,PackageManager.MATCH_DISABLED_COMPONENTS);
                 int state=alias.equals(enabled)?PackageManager.COMPONENT_ENABLED_STATE_ENABLED:PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-                if(choice==0&&!alias.startsWith("PATCH_"))state=PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
                 changes.add(new PackageManager.ComponentEnabledSetting(c,state,PackageManager.DONT_KILL_APP));
             }
             if(!p.edit().putInt("choice",choice).commit())throw new IllegalStateException("Preference write failed");

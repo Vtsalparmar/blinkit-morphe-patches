@@ -10,11 +10,13 @@ public final class RuntimePreferences {
     }
     public static boolean enabled(String key) {
         SharedPreferences p = prefs;
-        return p == null || p.getBoolean(key, true);
+        boolean defaultValue = !"cart_value".equals(key);
+        return p == null ? defaultValue : p.getBoolean(key, defaultValue);
     }
     public static void set(Context c, String key, boolean value) {
         SharedPreferences p = c.getSharedPreferences("blinkit_community_runtime", Context.MODE_PRIVATE);
         p.edit().putBoolean(key, value).apply(); prefs = p;
+        if ("cart_value".equals(key)) LiveCartValue.changed();
     }
     public static boolean haptics() { return enabled("haptics"); }
 }

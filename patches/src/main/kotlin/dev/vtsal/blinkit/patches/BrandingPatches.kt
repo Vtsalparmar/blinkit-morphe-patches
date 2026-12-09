@@ -25,7 +25,7 @@ val customAppIcon = patch(
     default = false
 ) {
     compatibleWith(target)
-    val iconStyle by stringOption(key = "iconStyle", default = "custom", title = "Icon style", required = true,
+    val iconStyle by stringOption(key = "iconStyle", default = "original", title = "Icon style", required = true,
         values = mapOf("Custom colors" to "custom", "Original" to "original", "HFS" to "hfs", "Diwali" to "diwali"))
     val background by stringOption(key = "background", default = "#151515", title = "Custom background (hex)", required = true,
         validator = { it != null && hex.matches(it) })
@@ -35,6 +35,8 @@ val customAppIcon = patch(
         document("AndroidManifest.xml").use { markInstalled(it, "icon") }
         val style = checkNotNull(iconStyle)
         check(style in setOf("custom", "original", "hfs", "diwali"))
+        // Preserve every original resource and manifest alias for the default choice.
+        if (style == "original") return@execute
         if (style == "custom") {
             listOf("background" to checkNotNull(background), "foreground" to checkNotNull(foreground)).forEach { (part, color) ->
                 check(hex.matches(color))

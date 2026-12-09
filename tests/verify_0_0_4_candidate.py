@@ -1,0 +1,35 @@
+import json, sys, zipfile
+from pathlib import Path
+
+metadata = json.loads(Path("patches-list.json").read_text())
+assert metadata["version"] == "0.0.4", metadata["version"]
+patches = {p["name"]: p for p in metadata["patches"]}
+expected = {
+    "AppsFlyer advertising identifier opt-out", "Complete themed app icon support",
+    "Custom app icon", "Default to system appearance", "Disable optional update reminders",
+    "Hide app-rating dialog", "In-app patch settings", "Fixed Order Again tab",
+    "Force highest refresh rate", "Reduce app haptic feedback", "Reduce nonessential analytics",
+    "Show live cart value",
+}
+assert set(patches) == expected, set(patches)
+for p in patches.values():
+    assert p["default"] is False, p["name"]
+    pkgs = p["compatiblePackages"]
+    assert len(pkgs) == 1 and pkgs[0]["packageName"] == "com.grofers.customerapp"
+    assert pkgs[0]["apkFileType"] == "APKM"
+    targets = pkgs[0]["targets"]
+    assert len(targets) == 1
+    assert targets[0]["version"] == "18.44.0"
+    assert targets[0]["versionCodes"] == {"ARM64_V8A": 280180440}
+    assert targets[0]["isExperimental"] is False
+opts = {o["key"]: o for o in patches["Custom app icon"]["options"]}
+assert opts["iconStyle"]["default"] == "original"
+with zipfile.ZipFile(sys.argv[1]) as z:
+    dex = z.read("classes.dex")
+    ext = z.read("extensions/extension.mpe")
+    assert b"Ldev/vtsal/blinkit/patches/LiveCartValuePatchKt;" in dex
+    assert b"Ldev/vtsal/blinkit/extension/LiveCartValue;" in ext
+    assert b"Ldev/vtsal/blinkit/extension/CartValuePolicy;" in ext
+    for name in expected:
+        assert name.encode() in dex, name
+print("12 candidate patches, exact compatibility, original icon default and cart extension verified.")

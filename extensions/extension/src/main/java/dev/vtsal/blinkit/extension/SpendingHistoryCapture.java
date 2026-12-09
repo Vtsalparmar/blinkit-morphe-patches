@@ -81,26 +81,15 @@ public final class SpendingHistoryCapture {
             if(!(items instanceof List))return;
             if(next&&owner.get()!=vm)return; // never append unanchored pages
             if(!next){clear();owner=new WeakReference<>(vm);}
-            Scan scan=new Scan();scan.visit(items,0);
-            // Prefer the exact typed model over generic structured order maps.
-            // Do not combine different identity namespaces.
-            if(!scan.typed.isEmpty()&&!scan.maps.isEmpty())scan.unknown++;
-            int source=!scan.typed.isEmpty()?1:!scan.maps.isEmpty()?2:0;
+            ParsedPage parsed=parsePage(page);if(parsed==null)return;
+            int source=parsed.kind;
             if(next&&source!=0&&sourceKind!=0&&source!=sourceKind){diagnostic="Order data format changed; reload history";LEDGER.clear();owner=new WeakReference<>(null);sourceKind=0;return;}
             if(!next)sourceKind=source;
             else if(sourceKind==0)sourceKind=source;
-            List<SpendingLedger.Row> accepted=source==1?scan.typed:scan.maps;
-            // Conflicting rows for a single ID in one page are ambiguous.
-            Map<String,SpendingLedger.Row> unique=new LinkedHashMap<>();Set<String> conflicts=new HashSet<>();
-            for(SpendingLedger.Row row:accepted){
-                SpendingLedger.Row old=unique.put(row.id,row);
-                if(old!=null&&(!Objects.equals(old.date,row.date)||!Objects.equals(old.amount,row.amount)))conflicts.add(row.id);
-            }
-            for(String id:conflicts)unique.remove(id);
-            LEDGER.merge(unique.values());pages++;recognized+=unique.size();unsupported+=scan.unknown+conflicts.size();
-            Object pagination=call(page,"S4");
+            LEDGER.merge(parsed.rows);pages++;recognized+=parsed.rows.size();unsupported+=parsed.unknown;
+            Object pagination=parsed.pagination;
             lastPage=pagination==null||(field(pagination,"nextApiParams")==null&&field(pagination,"nextUrl")==null);
-            shapes.addAll(scan.shapes);while(shapes.size()>24)shapes.pollLast();
+            shapes.addAll(parsed.shapes);while(shapes.size()>24)shapes.pollLast();
             int count=LEDGER.delivered().size();
             diagnostic=count>0?count+" delivered orders read · partial history":
                 "History received; no supported delivered order rows";
@@ -128,20 +117,25 @@ public final class SpendingHistoryCapture {
         Object items=response==null?null:call(response,compose?"d":"q");
         if(!(items instanceof List))return null;
         Scan scan=new Scan();scan.visit(items,0);
-        int source=!scan.typed.isEmpty()?1:!scan.maps.isEmpty()?2:0;
-        List<SpendingLedger.Row> input=source==1?scan.typed:scan.maps;
-        if(!scan.typed.isEmpty()&&!scan.maps.isEmpty())scan.unknown++;
+        int source=!scan.typed.isEmpty()?1:!scan.cards.isEmpty()?3:!scan.maps.isEmpty()?2:0;
+        List<SpendingLedger.Row> input=source==1?scan.typed:source==3?scan.cards:scan.maps;
+        // Do not combine possibly distinct order identity namespaces.
+        int formats=(scan.typed.isEmpty()?0:1)+(scan.cards.isEmpty()?0:1)+(scan.maps.isEmpty()?0:1);
+        if(formats>1)scan.unknown++;
         Map<String,SpendingLedger.Row> unique=new LinkedHashMap<>();
         Set<String> conflicts=new HashSet<>();
         for(SpendingLedger.Row row:input){
             SpendingLedger.Row old=unique.put(row.id,row);
-            if(old!=null&&(!Objects.equals(old.date,row.date)||!Objects.equals(old.amount,row.amount)))conflicts.add(row.id);
+            if(old!=null&&(!Objects.equals(old.date,row.date)||!sameAmount(old.amount,row.amount)))conflicts.add(row.id);
         }
         for(String id:conflicts)unique.remove(id);
         return new ParsedPage(new ArrayList<>(unique.values()),source,scan.unknown+conflicts.size(),scan.shapes,call(page,"S4"));
     }
+    private static boolean sameAmount(java.math.BigDecimal a,java.math.BigDecimal b){
+        return a==null?b==null:b!=null&&a.compareTo(b)==0;
+    }
     private static final class Scan{
-        final List<SpendingLedger.Row> typed=new ArrayList<>(),maps=new ArrayList<>();
+        final List<SpendingLedger.Row> typed=new ArrayList<>(),maps=new ArrayList<>(),cards=new ArrayList<>();
         final Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<>());
         final TreeSet<String> shapes=new TreeSet<>();
         int unknown,nodes;
@@ -170,6 +164,16 @@ public final class SpendingHistoryCapture {
                 return;
             }
             String cls=o.getClass().getName();
+            if(OrderCardReader.orderContainer(o)||OrderCardReader.potential(o)){
+                OrderCardReader.Result card=OrderCardReader.read(o);
+                shapes.add(card.shape);
+                if(card.claimed){
+                    if(card.row!=null)cards.add(card.row);else unknown++;
+                    // Do not visit nested prices/other records after claiming
+                    // this order-card boundary, even if it was ambiguous.
+                    return;
+                }
+            }
             if(TYPED.equals(cls)){
                 Object status=field(o,"status");
                 SpendingLedger.Row r=SpendingLedger.parse(field(o,"id"),field(o,"checkoutTime"),field(o,"orderAmount"),field(status,"b"));

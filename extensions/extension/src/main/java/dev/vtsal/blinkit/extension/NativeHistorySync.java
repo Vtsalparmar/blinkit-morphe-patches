@@ -128,7 +128,7 @@ public final class NativeHistorySync{
     }
     static String details(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
-        return "Alpha 10 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+        return "Alpha 11 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
             "\nCached orders: "+rows().size()+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
             "\nFull order coverage and net refunds are not certified.\nModel types (no values):\n"+String.join("\n",shapes);
     }
@@ -324,6 +324,7 @@ public final class NativeHistorySync{
                     // An unrecognized/empty payload must not overwrite valid previous data
                     // or masquerade as a certified zero lifetime spend.
                     if(snapshot!=null&&snapshot.timestamp==0)snapshot=null;
+                    requestStage="Native pagination reached end";
                     stop("History scanned · no supported delivered orders");return;
                 }
                 HistoryCache.Saved saved=new HistoryCache.Saved(loaded,System.currentTimeMillis(),pages,unknown);

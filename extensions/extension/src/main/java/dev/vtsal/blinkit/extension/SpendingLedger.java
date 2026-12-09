@@ -48,7 +48,7 @@ public final class SpendingLedger {
         String s=((String)raw).trim();LocalDate d=null;
         try{d=Instant.parse(s).atZone(ZONE).toLocalDate();}catch(DateTimeException ignored){}
         if(d==null)try{d=OffsetDateTime.parse(s).atZoneSameInstant(ZONE).toLocalDate();}catch(DateTimeException ignored){}
-        if(d==null)for(String pattern:new String[]{"uuuu-MM-dd","d MMM uuuu","d MMMM uuuu","d MMM, uuuu","d MMMM, uuuu","d MMM uuuu, h:mm a","d MMMM uuuu, h:mm a","d MMM, uuuu, h:mm a","d MMM uuuu 'at' h:mm a","d MMMM uuuu 'at' h:mm a","uuuu-MM-dd HH:mm:ss"}){
+        if(d==null)for(String pattern:new String[]{"uuuu-MM-dd","d MMM uuuu","d MMMM uuuu","d MMM, uuuu","d MMMM, uuuu","d MMM uuuu, h:mm a","d MMMM uuuu, h:mm a","d MMM, uuuu, h:mm a","d MMM uuuu 'at' h:mm a","d MMMM uuuu 'at' h:mm a","uuuu-MM-dd HH:mm:ss","d MMMM, uuuu, h:mm a","d MMM, uuuu 'at' h:mm a","d MMMM, uuuu 'at' h:mm a","MMM d, uuuu","MMMM d, uuuu","MMM d, uuuu, h:mm a","MMMM d, uuuu, h:mm a","d MMM uuuu h:mm a","d MMMM uuuu h:mm a"}){
             try{d=LocalDate.parse(s,new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(EN).withResolverStyle(ResolverStyle.STRICT));break;}catch(DateTimeException ignored){}
         }
         return d!=null&&d.getYear()>=2013&&!d.isAfter(LocalDate.now(ZONE))?d:null;

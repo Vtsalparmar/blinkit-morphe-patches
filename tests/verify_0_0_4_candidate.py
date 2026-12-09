@@ -39,6 +39,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert b"Ldev/vtsal/blinkit/extension/InsightsNavigation;" in ext
     assert b"spending_dashboard" in ext and b"Ldev/vtsal/blinkit/extension/SpendingHistoryCapture;" in ext
     assert b"Ldev/vtsal/blinkit/extension/SpendingLedger;" in ext
+    assert b"Ldev/vtsal/blinkit/extension/OrderCardPolicy;" in ext
+    assert b"Ldev/vtsal/blinkit/extension/OrderCardReader;" in ext
     assert b"Ldev/vtsal/blinkit/extension/NativeHistorySync;" in ext
     assert b"Ldev/vtsal/blinkit/extension/HistoryCache;" in ext
     assert b"Ldev/vtsal/blinkit/extension/HistorySyncPolicy;" in ext

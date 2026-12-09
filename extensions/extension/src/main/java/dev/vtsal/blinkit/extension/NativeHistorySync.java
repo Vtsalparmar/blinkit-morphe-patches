@@ -34,6 +34,8 @@ public final class NativeHistorySync{
     private static String message="Automatic history sync pending";
     private static int pages,unknown;
     private static String requestStage="Not started", methodKind="Not inspected", responseKind="None", failure="None";
+    private static String modelKind="None", pathKind="Not inspected";
+    private static int httpStatus;
     private static final TreeSet<String> shapes=new TreeSet<>();
     private static Run current;
     private static final Runnable START=()->start(false);
@@ -126,7 +128,7 @@ public final class NativeHistorySync{
     }
     static String details(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
-        return "Alpha 9 · "+status()+"\nRequest stage: "+requestStage+"\nRequest method: "+methodKind+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+        return "Alpha 10 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
             "\nCached orders: "+rows().size()+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
             "\nFull order coverage and net refunds are not certified.\nModel types (no values):\n"+String.join("\n",shapes);
     }
@@ -138,7 +140,7 @@ public final class NativeHistorySync{
         long now=SystemClock.elapsedRealtime();
         // One fresh pass per foreground opening, coalesce rapid re-entry; explicit retry bypasses cooldown.
         if(!explicit&&lastStart!=0&&now-lastStart<30000)return;
-        lastStart=now;running=true;pages=unknown=0;shapes.clear();requestStage="Resolve native history";methodKind="Not inspected";responseKind="None";failure="None";message="Syncing order history…";
+        lastStart=now;running=true;pages=unknown=0;shapes.clear();requestStage="Resolve native history";methodKind="Not inspected";responseKind="None";failure="None";httpStatus=0;modelKind="None";pathKind="Not inspected";message="Syncing order history…";
         Run run=new Run(++generation,id);current=run;notifyUI();
         IO.execute(()->{
             HistoryCache.Saved cached=HistoryCache.read(app,id);
@@ -150,8 +152,10 @@ public final class NativeHistorySync{
                     if(model==null)throw new IllegalStateException();
                     String name=model.getClass().getName();
                     Object params=call(model,"n");
-                    if(COMPOSE.equals(name))run.repo=type("com.blinkit.commonwidgetized.compose.repository.helper.g").getConstructor().newInstance();
-                    else if(LEGACY.equals(name)){
+                    if(COMPOSE.equals(name)){
+                        modelKind="Compose";run.repo=type("com.blinkit.commonwidgetized.compose.repository.helper.g").getConstructor().newInstance();
+                    }else if(LEGACY.equals(name)){
+                        modelKind="Legacy";run.legacy=true;
                         Class<?> transformer=type("com.google.firebase.heartbeatinfo.e");
                         Object t=transformer.getConstructor(byte.class).newInstance((byte)14);
                         run.repo=type("com.blinkit.commonwidgetized.ui.ui.repository.helper.c").getConstructor(Class.class,transformer)
@@ -165,7 +169,7 @@ public final class NativeHistorySync{
     private static final class Run{
         final long generation;final byte[] account;final HistorySyncPolicy guard=new HistorySyncPolicy();
         final SpendingLedger ledger=new SpendingLedger();final Set<String> ids=new HashSet<>();
-        Object repo;int kind,unknown,pages;boolean scanComplete;
+        Object repo;int kind,unknown,pages;boolean scanComplete,legacy;
         Future<?> task;Runnable timeout;
         volatile String workerStage="Not started";
         Run(long g,byte[] a){generation=g;account=a.clone();}
@@ -184,8 +188,21 @@ public final class NativeHistorySync{
         if(!valid(run)){if(run==current)stop("Sync paused");return;}
         try{
             if(params==null||!PARAM.equals(params.getClass().getName())){stop("Unsupported history page");return;}
-            Object url=call(params,"getUrl"),verb=call(params,"v");
             requestStage=run.pages==0?"Validate first page":"Validate next page";
+            Object initialUrl=call(params,"getUrl");
+            if(!(initialUrl instanceof String)||!HistorySyncPolicy.route((String)initialUrl)){stop("History path unsupported");return;}
+            // Exact stock VM rg() preparation. Both VMs call static helpers/e.h;
+            // legacy CwViewModel additionally calls ui/utils/e.e, converting the
+            // widgetized deeplink into the stock layout route. No fabricated
+            // parameters, headers, credentials or alternate endpoint.
+            requestStage="Prepare stock history parameters";
+            Object prepared=type("com.blinkit.quickdelivery.common.helpers.e").getMethod("h",type(PARAM)).invoke(null,params);
+            if(run.legacy&&prepared!=null)
+                prepared=type("com.blinkit.commonwidgetized.ui.utils.e").getMethod("e",type(PARAM)).invoke(null,prepared);
+            if(prepared==null||!PARAM.equals(prepared.getClass().getName())){stop("Native history parameters unavailable");return;}
+            final Object nativeParams=prepared;
+            Object url=call(nativeParams,"getUrl"),verb=call(nativeParams,"v");
+            pathKind=HistorySyncPolicy.routeKind(url instanceof String?(String)url:null);
             // Native resolver's 0xf6 mask and Pagination.f's 0xfe mask both
             // default requestMethod to null. It is a valid stock default.
             if(verb!=null&&!(verb instanceof Enum)){methodKind="Unexpected type";stop("History request method type unsupported");return;}
@@ -195,7 +212,7 @@ public final class NativeHistorySync{
             if(rejection!=null){stop(rejection);return;}
             requestStage="Prepare native repository request";
             // No raw URL, cursor, parameters or server content retained in diagnostics.
-            byte[] digest=MessageDigest.getInstance("SHA-256").digest(params.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            byte[] digest=MessageDigest.getInstance("SHA-256").digest(nativeParams.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if(!run.guard.accept(android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP))){
                 stop("History sync stopped at page safety limit or repeated cursor");return;
             }
@@ -207,13 +224,17 @@ public final class NativeHistorySync{
             // context, interception and cancellation of this suspend call.
             Class<?> function=type("kotlin.jvm.functions.Function2");
             Class<?> impl=type("kotlin.coroutines.jvm.internal.ContinuationImpl");
-            Method request=type("com.blinkit.commonwidgetized.core.repository.o").getMethod("y",type(PARAM),type("com.blinkit.commons.core.models.CacheParams"),impl);
+            // Stock BaseApiVMImpl suspend operation calls repository interface i().
+            // Its o.x implementation runs F()/z() to prepare native request body
+            // before reaching y(). Alpha 9 skipped this entire preparation.
+            Method request=type("com.blinkit.commonwidgetized.core.repository.o").getMethod("i",type(PARAM),type("com.blinkit.commons.core.models.CacheParams"),boolean.class,type("kotlin.coroutines.d"));
             Method runner=type("kotlinx.coroutines.b0").getMethod("D",function);
             Object operation=identityProxy(function,(p,m,args)->{
                 run.workerStage="Native coroutine invoked";
                 if(!"G".equals(m.getName())||args==null||args.length!=2||!impl.isInstance(args[1]))throw new IllegalStateException();
-                run.workerStage="Native repository y";
-                try{return request.invoke(run.repo,params,null,args[1]);}
+                run.workerStage="Stock repository i";
+                // No cache parameters: perform the ordinary fresh history read.
+                try{return request.invoke(run.repo,nativeParams,null,false,args[1]);}
                 catch(InvocationTargetException e){throw e.getCause();}
             });
             requestStage="Await native coroutine";
@@ -244,7 +265,7 @@ public final class NativeHistorySync{
                         if(valid(run)){
                             requestStage=run.workerStage;
                             recordFailure(e);
-                            stop("Native history request failed · tap sync details");
+                            stop(failureMessage());
                         }else if(run==current)stop("Sync paused");
                     });
                 }
@@ -253,6 +274,13 @@ public final class NativeHistorySync{
     }
     private static void recordFailure(Throwable error){
         failure=HistoryFailure.describe(error);
+        httpStatus=HistoryFailure.httpStatus(error);
+    }
+    private static String failureMessage(){
+        if(httpStatus==401||httpStatus==403)return "History request declined (HTTP "+httpStatus+") · open native history";
+        if(httpStatus==429)return "History rate limited (HTTP 429) · try later";
+        if(httpStatus!=0)return "History request failed (HTTP "+httpStatus+") · tap sync details";
+        return "Native history request failed · tap sync details";
     }
 
     private static void received(Run run,Object result){
@@ -268,7 +296,7 @@ public final class NativeHistorySync{
             if("kotlin.Result$Failure".equals(cls)){
                 Object error=field(result,"exception");
                 if(error instanceof Throwable)recordFailure((Throwable)error);
-                stop("Native history request failed · tap sync details");return;
+                stop(failureMessage());return;
             }
             SpendingHistoryCapture.ParsedPage page=SpendingHistoryCapture.parsePage(result);
             if(page==null){stop("History response unsupported or unsuccessful · "+responseKind);return;}

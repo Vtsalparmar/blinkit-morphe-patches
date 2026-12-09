@@ -32,6 +32,22 @@ public final class HistoryFailure {
         }
         return result.toString();
     }
+    /** APK classes3.dex HttpException.a():I is the native numeric HTTP code.
+     * Only inspect the exception class and the integer, never response/body. */
+    public static int httpStatus(Throwable error){
+        Set<Throwable> seen=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(int depth=0;error!=null&&depth<8&&seen.add(error);depth++){
+            if("retrofit2.HttpException".equals(error.getClass().getName())){
+                try{
+                    Object code=error.getClass().getMethod("a").invoke(error);
+                    if(code instanceof Integer&&(Integer)code>=100&&(Integer)code<=599)return (Integer)code;
+                }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+                return 0;
+            }
+            error=error instanceof InvocationTargetException?((InvocationTargetException)error).getTargetException():error.getCause();
+        }
+        return 0;
+    }
     private static String safe(String name){
         if(name==null||name.length()>180||!name.matches("[A-Za-z0-9_.$<>-]+"))return "Unknown";
         return name;

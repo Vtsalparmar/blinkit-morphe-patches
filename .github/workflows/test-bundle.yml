@@ -41,7 +41,7 @@ jobs:
       - name: Test history failure privacy
         run: |
           mkdir -p /tmp/blinkit-failure-test
-          javac -d /tmp/blinkit-failure-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HistoryFailure.java tests/HistoryFailureTest.java
+          javac -d /tmp/blinkit-failure-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HistoryFailure.java tests/retrofit2/HttpException.java tests/HistoryFailureTest.java
           java -cp /tmp/blinkit-failure-test HistoryFailureTest
       - name: Build Blinkit 0.0.4 test bundle
         env:
@@ -65,7 +65,7 @@ jobs:
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.4-alpha9-mpp
+          name: blinkit-0.0.4-alpha10-mpp
           path: release-staging/patches-0.0.4.mpp
           if-no-files-found: error
           retention-days: 14

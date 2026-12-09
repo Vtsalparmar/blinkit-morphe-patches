@@ -15,6 +15,10 @@ public final class HistorySyncPolicyTest{
         // Regression: original native ApiParams and nextUrl-only pagination
         // both have null requestMethod. Null is not an invalid endpoint.
         ok(HistorySyncPolicy.method(null));
+        ok("Widgetized deeplink".equals(HistorySyncPolicy.routeKind("grofers://widgetized/order_history?requires_login=true")));
+        ok("V1 history layout".equals(HistorySyncPolicy.routeKind("/v1/layout/order_history?cursor=abc")));
+        ok("V2 history layout".equals(HistorySyncPolicy.routeKind("v2/layout/order_history")));
+        ok("Unsupported".equals(HistorySyncPolicy.routeKind("/v1/layout/checkout")));
         ok(HistorySyncPolicy.rejection("/v2/layout/order_history",null)==null);
         ok(HistorySyncPolicy.rejection("/v1/layout/order_history?cursor=abc",null)==null);
         ok("History path unsupported".equals(HistorySyncPolicy.rejection("/v1/layout/checkout",null)));

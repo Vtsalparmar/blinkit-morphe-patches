@@ -76,6 +76,10 @@ public final class PatchSettingsActivity extends Activity {
             section("Shopping");
             toggle("Show live cart value","cart_value");
         }
+        if(installed("hide_district")){
+            section("Navigation");
+            toggle("Hide District shortcut","hide_district","Hide the bottom promotional shortcut. Reopen Blinkit to apply.");
+        }
         createCard(24);
         addLinkRow("vts:) patches","morphe blinkit 0.0.4",SettingsGlyph.REPOSITORY,
             SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
@@ -123,16 +127,22 @@ public final class PatchSettingsActivity extends Activity {
         divider();LinearLayout r=SettingsStyle.row(this,title,sub,action!=null);
         if(action!=null)r.setOnClickListener(v->action.run());card.addView(r);
     }
-    private void toggle(String title,String key){
+    private void toggle(String title,String key){toggle(title,key,null);}
+    private void toggle(String title,String key,String subtitle){
         divider();
         boolean applied=installed(key);
-        LinearLayout r=SettingsStyle.row(this,title,null,false);
+        LinearLayout r=SettingsStyle.row(this,title,subtitle,false);
         if(!applied)r.setAlpha(.55f);
         Switch s=new Switch(this);s.setEnabled(applied);
         s.setContentDescription(applied?title:title+" (not applied in Morphe Manager)");s.setChecked(applied&&("refresh".equals(key)?RefreshPreference.isEnabled(this):RuntimePreferences.enabled(key)));
         s.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.green(this),SettingsStyle.inactive(this)}));
         s.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.selected(this),SettingsStyle.line(this)}));
-        s.setOnCheckedChangeListener((button,checked)->{if(applied){if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);else RuntimePreferences.set(this,key,checked);}});
+        s.setOnCheckedChangeListener((button,checked)->{
+            if(!applied)return;
+            if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);
+            else RuntimePreferences.set(this,key,checked);
+            if("hide_district".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
+        });
         r.addView(s);if(applied)r.setOnClickListener(v->s.setChecked(!s.isChecked()));card.addView(r);
     }
 }

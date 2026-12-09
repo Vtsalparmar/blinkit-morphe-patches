@@ -9,7 +9,7 @@ expected = {
     "Custom app icon", "Default to system appearance", "Disable optional update reminders",
     "Hide app-rating dialog", "In-app patch settings", "Fixed Order Again tab",
     "Force highest refresh rate", "Reduce app haptic feedback", "Reduce nonessential analytics",
-    "Show live cart value",
+    "Show live cart value", "Hide District shortcut",
 }
 assert set(patches) == expected, set(patches)
 for p in patches.values():
@@ -32,8 +32,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     dex = z.read("classes.dex")
     ext = z.read("extensions/extension.mpe")
     assert b"Ldev/vtsal/blinkit/patches/LiveCartValuePatchKt;" in dex
+    assert b"Ldev/vtsal/blinkit/patches/DistrictShortcutPatchKt;" in dex
+    assert b"hideDistrict" in ext and b"hide_district" in ext
     assert b"Ldev/vtsal/blinkit/extension/LiveCartValue;" in ext
     assert b"Ldev/vtsal/blinkit/extension/CartValuePolicy;" in ext
     for name in expected:
         assert name.encode() in dex, name
-print("12 candidate patches, exact compatibility, original icon default and cart extension verified.")
+print("13 candidate patches, exact compatibility, original icon default, cart extension and optional District shortcut verified.")

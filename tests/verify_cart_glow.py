@@ -13,7 +13,7 @@ assert "check(clipCandidates.size == 1)" in patch
 assert "val pillClip = clipCandidates.single()" in patch
 assert "val pillClip = code.withIndex().single" not in patch
 assert "pillClip.index < pillBackground.index" in patch
-assert glow.count("drawContent.invoke(draw)")==1
+assert glow.count("drawContent.invoke(draw)")==2
 assert 'getField("a").get(null)' in glow
 assert "Paint.Style.STROKE" in glow and "Paint.Style.FILL" not in glow
 assert "canvas.clipRect(0,0,w,h)" in glow
@@ -25,10 +25,14 @@ assert "snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot)" in ca
 assert "NATIVE_PILL_ID=0x7f0b05aa" in glow and "owner.findViewById(NATIVE_PILL_ID)" in glow
 assert 'pill="r"' not in glow and 'pill="d"' not in glow
 assert "Border and outer halo drawn" in glow and "Modifier failed:" in glow
-assert "HALO_DP=12f" in glow and "c.clipOutPath(interior)" in glow
-assert "dark?DARK_HALO:LIGHT_HALO" in glow and "for(int i=24;i>=1;i--)" in glow
+assert "HALO_DP=18f" in glow and "c.clipOutPath(interior)" in glow
+assert "dark?DARK_HALO:LIGHT_HALO" in glow and "Math.exp(-.5*dist*dist/49.0)" in glow
+assert "c.drawBitmap(bitmap" in glow and "if(dist<=0||dist>=pad)continue" in glow
 assert "CartPillGlow.install(app)" in cart and "SettingsStyle.dark(v.getContext())" in glow
-assert "outer(canvas,w,h,d,strength,1f,dark())" in glow
+assert "outer(c,w,h,d,pulse(now),1f,dark())" in glow
+assert "parentCandidates.singleOrNull()" in patch and "composeOuterModifier" in patch
+assert "call.registerC == 4 && call.registerD == 3" in patch
+assert "return full!=null?full:best" in glow
 assert "h.getOverlay().add(bloom)" in glow and "h.getOverlay().remove(bloom)" in glow
 assert "tree=null;removeBloom()" in glow and "if(!show){removeBloom()" in glow
 assert "a!=v.getRootView()&&a.getId()!=android.R.id.content" in glow
@@ -45,17 +49,11 @@ def clip_match(entry):
 assert [offset for offset,words in fixture if clip_match((offset,words))]==[499]
 print("Original APK duplicate clip operand fixture passed")
 
-# Compare cumulative stroke opacity at the same distances for both modes.
-def halo_alpha(distance,reach,layers,base,weight):
-    remaining=1.0
-    for i in range(layers,0,-1):
-        r=i/layers
-        if reach*r>=distance:
-            a=round(base+weight*(1-r)**2)
-            remaining*=1-a/255
-    return 1-remaining
-for distance in (2,4,6):
-    old=halo_alpha(distance,8,16,1.5,4)
-    assert halo_alpha(distance,12,24,1.5,12)>2*old
-    assert halo_alpha(distance,12,24,2,15)>2*old
-print("Stronger theme-aware halo opacity fixture passed")
+# Exterior alpha profile independent of Android hardware mask filters.
+import math
+for peak in (192,163):
+    alpha=lambda d: round(peak*math.exp(-.5*d*d/49)*min(1,(18-d)/4)*220/255) if 0<d<18 else 0
+    assert alpha(4)>110 and alpha(8)>60 and alpha(12)>25
+    assert alpha(4)>alpha(8)>alpha(12)>alpha(17)>alpha(18)==0
+    assert alpha(-1)==0
+print("External continuous Gaussian alpha profile passed")

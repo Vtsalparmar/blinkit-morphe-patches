@@ -164,7 +164,32 @@ val liveCartValue = patch(
             move-result-object v22
             check-cast v22, $TEXT
         """.trimIndent()
-        listOf(pillClip.index to glowHook, read.index + 1 to subtitleHook)
+        // Original offset 350: native padding modifier (v4,v3 -> v17).
+        // Attach the outer draw AFTER padding, BEFORE stock shadow and
+        // graphics layer; retain the inner border hook at the verified clip.
+        val parentCandidates = code.withIndex().filter { (index, ins) ->
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            val call = ins as? FiveRegisterInstruction
+            val next = code.getOrNull(index + 1)
+            index < pillClip.index && ins.opcode == Opcode.INVOKE_STATIC &&
+                ref?.definingClass == "Lcom/blinkit/blink/elements/compose/extensions/d;" &&
+                ref.name == "j" && ref.parameterTypes.map { it.toString() } ==
+                    listOf("Landroidx/compose/ui/n;", "Landroidx/compose/foundation/layout/z1;") &&
+                ref.returnType == "Landroidx/compose/ui/n;" &&
+                call != null && call.registerCount == 2 && call.registerC == 4 && call.registerD == 3 &&
+                next?.opcode == Opcode.MOVE_RESULT_OBJECT && (next as? OneRegisterInstruction)?.registerA == 17
+        }
+        // Optional exterior enhancement: a missing/ambiguous parent must
+        // not break the already device-tested live subtotal and border.
+        val hooks = mutableListOf(pillClip.index to glowHook, read.index + 1 to subtitleHook)
+        parentCandidates.singleOrNull()?.let { parent ->
+            hooks.add(parent.index + 2 to """
+                invoke-static/range {v17 .. v17}, Ldev/vtsal/blinkit/extension/CartPillGlow;->composeOuterModifier(Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v17
+                check-cast v17, Landroidx/compose/ui/n;
+            """.trimIndent())
+        }
+        hooks
             .sortedByDescending { it.first }.forEach { (index, hook) -> render.addInstructions(index, hook) }
         val change = CartChange.method
         check(change.accessFlags == 17 && change.implementation?.registerCount == 9)

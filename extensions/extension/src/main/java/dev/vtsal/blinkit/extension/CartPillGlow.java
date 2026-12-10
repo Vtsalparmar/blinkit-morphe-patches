@@ -15,7 +15,11 @@ public final class CartPillGlow {
     private static final String PREFIX="com.blinkit.commons.ui.ui.snippets.cartStrip.";
     private static final WeakHashMap<View,Legacy> legacy=new WeakHashMap<>();
     private static final long PULSE_MS=520;
-    private static final float HALO_DP=12f;
+    private static final float HALO_DP=18f;
+    private static final android.util.LruCache<String,Bitmap> BLOOMS=new android.util.LruCache<String,Bitmap>(2*1024*1024){
+        @Override protected int sizeOf(String key,Bitmap value){return value.getAllocationByteCount();}
+    };
+    private static final Paint BLOOM_PAINT=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private static WeakReference<android.content.Context> appContext=new WeakReference<>(null);
     private static final int[] LIGHT_HALO={0xff00c68c,0xff39c959,0xffc7cf24};
     private static final int[] DARK_HALO={0xff62ffcf,0xffa0fa8b,0xffffe563};
@@ -28,7 +32,7 @@ public final class CartPillGlow {
     private static void composeReport(String stage){if(!stage.equals(composeStage)){composeStage=stage;android.util.Log.i("BlinkitCartGlow","Compose: "+stage);}}
     private static void legacyReport(String stage){if(!stage.equals(legacyStage)){legacyStage=stage;android.util.Log.i("BlinkitCartGlow","Views: "+stage);}}
     private static long changedAt,lastComposeDraw;
-    private static Object frameState,drawCallback,unit;
+    private static Object frameState,drawCallback,outerCallback,unit;
     private static Method modifierFactory,drawContent,scopeSize,density,drawContext,canvasGetter,nativeCanvas,stateGet,stateSet;
     private static boolean framePending;
     private CartPillGlow(){}
@@ -64,39 +68,53 @@ public final class CartPillGlow {
             canvas.drawRoundRect(r,r.height()/2,r.height()/2,p);
         }finally{canvas.restoreToCount(save);}
     }
-    /** Soft external bloom. Hardware-friendly nested antialiased strokes
-     * approximate a Gaussian falloff; no software layer or global overlay.
-     * The stock pill interior is excluded from this pass entirely. */
+    /** Actual continuous exterior light, not stacked outlines. Generate a
+     * transparent bitmap at density-independent resolution, with Gaussian
+     * alpha based on signed distance from the exact capsule. Cache it and
+     * use ordinary GPU bitmap drawing, independent of mask-filter support. */
+    private static Bitmap bloomBitmap(int w,int h,boolean dark){
+        String key=w+"x"+h+":"+dark;
+        Bitmap cached=BLOOMS.get(key);if(cached!=null)return cached;
+        int pad=(int)HALO_DP,bw=w+2*pad,bh=h+2*pad;
+        if(w<1||h<1||bw>1024||bh>256)return null;
+        int[] pixels=new int[bw*bh],colors=dark?DARK_HALO:LIGHT_HALO;
+        float radius=h/2f,left=radius,right=w-radius;
+        for(int y=0;y<bh;y++)for(int x=0;x<bw;x++){
+            float px=x+.5f-pad,py=y+.5f-pad;
+            double dx=px-Math.max(left,Math.min(right,px)),dy=py-radius;
+            double dist=Math.hypot(dx,dy)-radius;
+            if(dist<=0||dist>=pad)continue; // no light inside the native pill
+            double falloff=Math.exp(-.5*dist*dist/49.0);
+            double taper=Math.min(1.0,(pad-dist)/4.0);
+            int alpha=(int)Math.round((dark?192:163)*falloff*taper);
+            float u=Math.max(0f,Math.min(1f,(px/w*.78f+py/h*.22f)));
+            int i=u<.5f?0:1;float q=u*2-i;
+            int a=colors[i],b=colors[i+1];
+            int red=Math.round(Color.red(a)+(Color.red(b)-Color.red(a))*q);
+            int green=Math.round(Color.green(a)+(Color.green(b)-Color.green(a))*q);
+            int blue=Math.round(Color.blue(a)+(Color.blue(b)-Color.blue(a))*q);
+            pixels[y*bw+x]=Color.argb(alpha,red,green,blue);
+        }
+        Bitmap bitmap=Bitmap.createBitmap(pixels,bw,bh,Bitmap.Config.ARGB_8888);
+        BLOOMS.put(key,bitmap);return bitmap;
+    }
     private static void outer(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
         if(!dimensions(w,h,d)||opacity<=0f)return;
+        Bitmap bitmap=bloomBitmap(Math.round(w/d),Math.round(h/d),dark);
+        if(bitmap==null)return;
+        float reach=HALO_DP*d;
         int save=c.save();
         try{
-            float reach=HALO_DP*d;
             c.clipRect(-reach,-reach,w+reach,h+reach);
             Path interior=new Path();
             interior.addRoundRect(new RectF(0,0,w,h),h/2,h/2,Path.Direction.CW);
             c.clipOutPath(interior);
-            Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-            p.setStyle(Paint.Style.STROKE);
-            p.setShader(new LinearGradient(0,0,w,h,dark?DARK_HALO:LIGHT_HALO,null,Shader.TileMode.CLAMP));
-            RectF edge=new RectF(0,0,w,h);
-            // 24 closely spaced layers (0.5dp radial steps) produce a
-            // stronger soft bloom, tapering to near zero at 12dp.
-            // Saturated light-mode colours remain visible against white.
-            for(int i=24;i>=1;i--){
-                float r=i/24f;
-                p.setStrokeWidth(reach*2*r);
-                float falloff=1f-r;
-                float a=(dark?1.5f:2f)+(dark?12f:15f)*falloff*falloff;
-                p.setAlpha(Math.round(opacity*a*(1f+.30f*pulse)));
-                c.drawRoundRect(edge,h/2,h/2,p);
-            }
-            p.setStrokeWidth(2.0f*d);p.setAlpha(Math.round(opacity*((dark?30:36)+10*pulse)));
-            c.drawRoundRect(edge,h/2,h/2,p);
+            BLOOM_PAINT.setAlpha(Math.min(255,Math.round(220*opacity*(1f+.15f*pulse))));
+            c.drawBitmap(bitmap,null,new RectF(-reach,-reach,w+reach,h+reach),BLOOM_PAINT);
         }finally{c.restoreToCount(save);}
     }
     private static void prepareCompose()throws ReflectiveOperationException{
-        if(drawCallback!=null)return;
+        if(drawCallback!=null&&outerCallback!=null)return;
         Class<?> modifier=Class.forName("androidx.compose.ui.n"),fn=Class.forName("kotlin.jvm.functions.Function1");
         Class<?> scope=Class.forName("androidx.compose.ui.node.d0");
         modifierFactory=Class.forName("androidx.compose.ui.draw.h").getMethod("f",modifier,fn);
@@ -124,9 +142,8 @@ public final class CartPillGlow {
                         Canvas canvas=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(draw)));
                         long now=SystemClock.uptimeMillis();lastComposeDraw=now;
                         float strength=pulse(now);
-                        outer(canvas,w,h,d,strength,1f,dark());
                         paint(canvas,w,h,d,strength);
-                        composeReport("Border and outer halo drawn");
+                        if(!"External halo drawn".equals(composeStage))composeReport("Inner border drawn");
                         if(animating(now))requestFrame();
                     }catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Draw failed: "+e.getClass().getSimpleName());}
                     return unit;
@@ -136,10 +153,42 @@ public final class CartPillGlow {
                 default:return null;
             }
         });
+        // Separate parent draw pass outside the native shadow and graphics
+        // layers. No new layout node, padding, click target or global overlay.
+        outerCallback=Proxy.newProxyInstance(fn.getClassLoader(),new Class<?>[]{fn},(proxy,method,args)->{
+            switch(method.getName()){
+                case "invoke":
+                    Object draw=args[0];
+                    drawContent.invoke(draw);
+                    try{
+                        if(!LiveCartValue.glowEnabled())return unit;
+                        stateGet.invoke(frameState);
+                        long packed=((Number)scopeSize.invoke(draw)).longValue();
+                        float w=Float.intBitsToFloat((int)(packed>>>32)),h=Float.intBitsToFloat((int)packed);
+                        float d=((Number)density.invoke(draw)).floatValue();
+                        if(!dimensions(w,h,d))return unit;
+                        Canvas c=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(draw)));
+                        long now=SystemClock.uptimeMillis();lastComposeDraw=now;
+                        outer(c,w,h,d,pulse(now),1f,dark());
+                        composeReport("External halo drawn");
+                        if(animating(now))requestFrame();
+                    }catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Outer draw failed: "+e.getClass().getSimpleName());}
+                    return unit;
+                case "hashCode":return System.identityHashCode(proxy);
+                case "equals":return args!=null&&args.length==1&&proxy==args[0];
+                case "toString":return "CartPillOuterGlow";
+                default:return null;
+            }
+        });
+    }
+    public static Object composeOuterModifier(Object stock){
+        if(stock==null)return stock;
+        try{prepareCompose();return modifierFactory.invoke(null,stock,outerCallback);}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Outer modifier failed: "+e.getClass().getSimpleName());return stock;}
     }
     public static Object composeModifier(Object stock){
         if(stock==null)return stock;
-        try{prepareCompose();Object modified=modifierFactory.invoke(null,stock,drawCallback);if(!"Border and outer halo drawn".equals(composeStage))composeReport("Modifier attached");return modified;}
+        try{prepareCompose();Object modified=modifierFactory.invoke(null,stock,drawCallback);if(!"External halo drawn".equals(composeStage)&&!"Inner border drawn".equals(composeStage))composeReport("Modifier attached");return modified;}
         catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Modifier failed: "+e.getClass().getSimpleName());return stock;}
     }
     private static void requestFrame(){
@@ -209,6 +258,8 @@ public final class CartPillGlow {
             int pad=(int)Math.ceil(HALO_DP*v.getResources().getDisplayMetrics().density);
             v.getLocationInWindow(pillPos);
             View best=null;
+            View full=null;
+            Rect visible=new Rect();
             for(View a=v.getParent() instanceof View?(View)v.getParent():null;
                 a!=null&&a!=v.getRootView()&&a.getId()!=android.R.id.content;
                 a=a.getParent() instanceof View?(View)a.getParent():null){
@@ -217,12 +268,17 @@ public final class CartPillGlow {
                 int x=pillPos[0]-hostPos[0],y=pillPos[1]-hostPos[1];
                 if(x>=0&&y>=0&&x+v.getWidth()<=a.getWidth()&&y+v.getHeight()<=a.getHeight()){
                     best=a;
-                    if(x>=pad&&y>=pad&&x+v.getWidth()+pad<=a.getWidth()&&y+v.getHeight()+pad<=a.getHeight())return a;
+                    if(a.getGlobalVisibleRect(visible)&&x>=pad&&y>=pad&&x+v.getWidth()+pad<=a.getWidth()&&y+v.getHeight()+pad<=a.getHeight()){
+                        // Verify available on-screen area too; an ancestor may
+                        // have a large measured box but be clipped by its parent.
+                        int[] screen=new int[2];v.getLocationOnScreen(screen);
+                        if(visible.left<=screen[0]-pad&&visible.top<=screen[1]-pad&&visible.right>=screen[0]+v.getWidth()+pad&&visible.bottom>=screen[1]+v.getHeight()+pad)full=a;
+                    }
                 }
                 // Do not traverse into unrelated windows or global overlays.
                 if(a.getParent()==v.getRootView())break;
             }
-            return best;
+            return full!=null?full:best;
         }
         void removeBloom(){
             View h=haloHost.get();if(h!=null)h.getOverlay().remove(bloom);

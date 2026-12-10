@@ -120,6 +120,9 @@ public final class NativeHistorySync{
         return new ArrayList<>(snapshot.rows);
     }
     static boolean hasSnapshot(){return !rows().isEmpty();}
+    static boolean scannedWithoutUnparsed(){
+        return RuntimePreferences.showDashboard()&&snapshot!=null&&snapshot.timestamp>0&&snapshot.pages>0&&snapshot.unknown==0&&same(visibleAccount,account(false));
+    }
     static java.time.LocalDate snapshotDate(){
         if(snapshot!=null&&snapshot.timestamp>0&&same(visibleAccount,account(false)))
             return java.time.Instant.ofEpochMilli(snapshot.timestamp).atZone(SpendingLedger.ZONE).toLocalDate();
@@ -133,7 +136,7 @@ public final class NativeHistorySync{
     }
     static String details(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
-        return "Alpha 13 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+        return "Alpha 14 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
             "\nCached orders: "+rows().size()+"\nOrders missing year: "+SpendingLedger.missingYears(rows())+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
             "\nFull order coverage and net refunds are not certified.\nModel types / redacted field formats:\n"+String.join("\n",shapes);
     }

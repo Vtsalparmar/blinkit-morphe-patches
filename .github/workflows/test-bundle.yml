@@ -50,6 +50,11 @@ jobs:
           java -cp /tmp/blinkit-order-card-test OrderCardPolicyTest
           javac -cp /tmp/blinkit-order-card-test -d /tmp/blinkit-order-card-test $(find tests/order-card-fixtures -name '*.java') tests/OrderCardReaderTest.java
           java -cp /tmp/blinkit-order-card-test dev.vtsal.blinkit.extension.OrderCardReaderTest
+      - name: Test dashboard presentation and month comparison
+        run: |
+          mkdir -p /tmp/blinkit-spending-presentation
+          javac -d /tmp/blinkit-spending-presentation extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingPresentation.java tests/SpendingPresentationTest.java
+          java -cp /tmp/blinkit-spending-presentation SpendingPresentationTest
       - name: Build Blinkit 0.0.4 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -72,7 +77,7 @@ jobs:
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.4-alpha13-mpp
+          name: blinkit-0.0.4-alpha14-mpp
           path: release-staging/patches-0.0.4.mpp
           if-no-files-found: error
           retention-days: 14

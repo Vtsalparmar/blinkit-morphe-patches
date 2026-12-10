@@ -18,6 +18,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Verify frozen release source
+        run: python3 tests/verify_release_descriptions.py
       - name: Test scoped order history hint policy
         run: |
           mkdir -p /tmp/blinkit-hint-test
@@ -88,10 +90,15 @@ jobs:
         run: python3 tests/verify_0_0_4_candidate.py release-staging/patches-0.0.4.mpp
       - name: Verify staged Android bundle after metadata generation
         run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.4.mpp 0.0.4
+      - name: Verify final release descriptions and compatibility
+        run: |
+          python3 tests/verify_compatibility.py
+          python3 tests/verify_release_descriptions.py release-staging/patches-0.0.4.mpp
+          python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.4-alpha37-mpp
+          name: blinkit-0.0.4-release-candidate-mpp
           path: release-staging/patches-0.0.4.mpp
           if-no-files-found: error
           retention-days: 14

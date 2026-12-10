@@ -46,7 +46,7 @@ private object LegacyHistoryResponse : Fingerprint(definingClass = LEGACY_VM, na
 @Suppress("unused")
 val spendingDashboard = patch(
     name = "Show spending dashboard",
-    description = "Adds Insights and foreground automatic native history sync with encrypted local cache. Loaded order values are partial and refunds are not verified.",
+    description = "Adds an Insights tab to view spending, order trends and shopping habits.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",

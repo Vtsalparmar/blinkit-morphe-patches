@@ -50,7 +50,7 @@ private object CartChange : Fingerprint(
 @Suppress("unused")
 val liveCartValue = patch(
     name = "Show live cart value",
-    description = "Shows the product subtotal and soft flowing glow in the floating cart pill, including Order Again and Insights. Checkout charges are excluded.",
+    description = "Shows the cart subtotal and an animated glow on the View cart button across the bottom tabs. Excludes checkout charges.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",

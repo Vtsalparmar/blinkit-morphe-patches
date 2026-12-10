@@ -40,7 +40,7 @@ private object DialogDispatcher : Fingerprint(
 @Suppress("unused")
 val reduceHapticFeedback = patch(
     name = "Reduce app haptic feedback",
-    description = "Reduces vibration from a targeted app feedback helper.",
+    description = "Reduces vibrations from app feedback.",
     default = true
 ) {
     compatibleWith(target)
@@ -65,7 +65,7 @@ val reduceHapticFeedback = patch(
 @Suppress("unused")
 val hideRatingDialog = patch(
     name = "Hide app-rating dialog",
-    description = "Hides the app-rating prompt without affecting other alerts.",
+    description = "Hides the app rating prompt.",
     default = true
 ) {
     compatibleWith(target)

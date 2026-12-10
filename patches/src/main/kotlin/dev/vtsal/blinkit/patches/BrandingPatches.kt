@@ -20,7 +20,7 @@ private val target = Compatibility(
 @Suppress("unused")
 val customAppIcon = patch(
     name = "Custom app icon",
-    description = "Choose an official or custom launcher icon in Patches Settings. Original Blinkit icon by default.",
+    description = "Choose a launcher icon in Patches Settings. Keeps the original icon by default.",
     default = true
 ) {
     compatibleWith(target)
@@ -33,7 +33,7 @@ val customAppIcon = patch(
 @Suppress("unused")
 val themedAppIcon = patch(
     name = "Complete themed app icon support",
-    description = "Adds missing monochrome icon layers for supported themed launchers.",
+    description = "Adds support for themed launcher icons.",
     default = true
 ) {
     compatibleWith(target)

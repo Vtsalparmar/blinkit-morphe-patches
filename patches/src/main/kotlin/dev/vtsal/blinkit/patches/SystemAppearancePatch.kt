@@ -25,7 +25,7 @@ private object FollowSystemPreference : Fingerprint(
 @Suppress("unused")
 val defaultSystemAppearance = patch(
     name = "Default to system appearance",
-    description = "Follows the system theme by default. Keeps manual light or dark choices.",
+    description = "Follows your device theme by default and keeps your manual theme choice.",
     default = true
 ) {
     compatibleWith(Compatibility(

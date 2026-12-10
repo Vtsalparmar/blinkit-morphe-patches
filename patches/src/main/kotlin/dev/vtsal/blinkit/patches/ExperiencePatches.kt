@@ -125,7 +125,7 @@ internal fun installCallback(className: String) {
 @Suppress("unused")
 val prefer120Hz = patch(
     name = "Force highest refresh rate",
-    description = "Requests the highest supported refresh rate up to 120 Hz.",
+    description = "Requests the highest supported refresh rate, up to 120 Hz.",
     default = true
 ) {
     compatibleWith(target)
@@ -139,7 +139,7 @@ val prefer120Hz = patch(
 @Suppress("unused")
 val inAppIconPicker = patch(
     name = "In-app patch settings",
-    description = "Adds Patches Settings with custom icons and refresh rate and haptic controls.",
+    description = "Adds Patches Settings to your profile to manage supported features.",
     default = true
 ) {
     compatibleWith(target)

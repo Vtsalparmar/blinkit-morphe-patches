@@ -32,7 +32,7 @@ private object NavigationBind : Fingerprint(
 @Suppress("unused")
 val hideDistrictShortcut = patch(
     name = "Hide District shortcut",
-    description = "Optionally hides the promotional shortcut (currently District) in the bottom navigation. Enable in Patches Settings and reopen Blinkit.",
+    description = "Hides the District shortcut in the bottom navigation.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",

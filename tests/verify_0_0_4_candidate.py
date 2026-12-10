@@ -11,7 +11,7 @@ expected = {
     "Force highest refresh rate", "Reduce app haptic feedback", "Reduce nonessential analytics",
     "Show live cart value", "Hide District shortcut", "Show spending dashboard",
 }
-assert set(patches) == expected, set(patches)
+assert len(metadata["patches"]) == 14 and set(patches) == expected, set(patches)
 for p in patches.values():
     assert p["default"] is True, p["name"]
     pkgs = p["compatiblePackages"]
@@ -52,7 +52,7 @@ print("14 candidate patches, exact compatibility, original icon default, cart, D
 
 settings=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/PatchSettingsActivity.java").read_text()
 runtime=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/RuntimePreferences.java").read_text()
-assert settings.count('"spending_dashboard","Show spending insights')==1
+assert settings.count('toggle("Insights · Spending dashboard","spending_dashboard",')==1
 assert 'addRow("Insights",' not in settings
 assert 'applied.getBoolean(PREFIX+key,false)&&p.getBoolean(key,true)' in runtime
 assert 'p.edit().putBoolean(key,value).apply()' in runtime

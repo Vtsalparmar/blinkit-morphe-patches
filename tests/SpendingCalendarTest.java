@@ -13,6 +13,13 @@ public final class SpendingCalendarTest{
         ok(model.orders(nov14).size()==2&&model.amount(nov14).compareTo(new BigDecimal("217"))==0);
         ok(model.amount(nov6).compareTo(new BigDecimal("162"))==0);
         ok(model.knownEmpty(nov6.plusDays(1))&&model.amount(nov6.plusDays(1)).signum()==0);
+        ok(model.cellLabel(nov6).equals("₹162"));
+        ok(model.cellLabel(nov14).equals("₹217"));
+        ok(model.cellLabel(nov6.plusDays(1)).isEmpty());
+        ok(model.cellLabel(nov6.minusDays(1)).isEmpty());
+        ok(model.cellLabel(asOf.plusDays(1)).isEmpty());
+        var free=new SpendingCalendar(Arrays.asList(SpendingLedger.parse("free",nov6.toString(),"₹0","Delivered")),asOf,true);
+        ok(free.cellLabel(nov6).equals("₹0"));
         ok(model.amount(nov6.minusDays(1))==null);
         ok(model.amount(asOf.plusDays(1))==null);
         ok(new SpendingCalendar(rows,asOf,false).amount(nov6.plusDays(1))==null);

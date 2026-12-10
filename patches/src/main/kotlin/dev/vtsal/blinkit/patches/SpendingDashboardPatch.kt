@@ -83,7 +83,7 @@ val spendingDashboard = patch(
         """.trimIndent())
         // Alpha 23 VerifyError: onDraw reuses p0/v11 as a float.
         // Never inject at its returns, or assume p0 remains a reference.
-        // Replace ONLY the original first five-word Canvas call, preserving
+        // Replace ONLY the final indicator Canvas call, preserving
         // its exact register operands and argument types (receiver becomes
         // the first static argument). The original draw is done by Java.
         val draw = InsightsDraw.method
@@ -100,18 +100,20 @@ val spendingDashboard = patch(
                     listOf("Landroid/graphics/RectF;", "F", "F", "Landroid/graphics/Paint;")
         }
         check(roundRectCalls.size == 3)
-        val indicatorIndex = roundRectCalls.first()
+        val indicatorIndex = roundRectCalls.last()
         val call = drawCode[indicatorIndex] as FiveRegisterInstruction
         check(call.registerCount == 5 &&
             listOf(call.registerC, call.registerD, call.registerE, call.registerF, call.registerG) ==
-                listOf(12, 0, 2, 11, 4))
+                listOf(12, 5, 0, 2, 11))
         // Confirm the exact field-backed indicator branch, not another rect.
         val indicatorField = drawCode.take(indicatorIndex).any {
             val ref = (it as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.FieldReference
             it.opcode == Opcode.IGET_OBJECT && ref?.definingClass == INSIGHTS_BAR &&
-                ref.name == "x" && ref.type == "Landroid/graphics/RectF;"
+                ref.name == "U0" && ref.type == "Landroid/graphics/RectF;"
         }
-        check(indicatorField)
+        val paintLoad = drawCode[indicatorIndex - 1]
+        val paintRef = (paintLoad as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.FieldReference
+        check(indicatorField && paintLoad.opcode == Opcode.IGET_OBJECT && paintRef?.definingClass == INSIGHTS_BAR && paintRef.name == "y" && paintRef.type == "Landroid/graphics/Paint;")
         drawImpl.replaceInstruction(indicatorIndex, BuilderInstruction35c(
             Opcode.INVOKE_STATIC, call.registerCount, call.registerC, call.registerD,
             call.registerE, call.registerF, call.registerG,

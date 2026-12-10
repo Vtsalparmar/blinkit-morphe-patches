@@ -33,5 +33,7 @@ public final class SpendingCalendar {
         for(SpendingLedger.Row r:rows)total=total.add(r.amount);
         return total;
     }
+    /** Only dates with actual delivered orders get an amount in the grid. */
+    public String cellLabel(LocalDate day){return orders(day).isEmpty()?"":SpendingLedger.money(amount(day));}
     public boolean knownEmpty(LocalDate day){return complete&&oldest!=null&&!day.isBefore(oldest)&&!day.isAfter(asOf)&&orders(day).isEmpty();}
 }

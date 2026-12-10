@@ -202,7 +202,8 @@ public final class InsightsNavigation {
         final android.graphics.RectF indicatorCopy=new android.graphics.RectF();
         View selectedStock;
         int nativeSelectedText;
-        android.graphics.Typeface nativeSelectedFace;
+        int nativeSelectedWeight=600;
+        String nativeSelectedFamily;
         Session(Activity activity,FrameLayout content,ViewGroup bar){
             this.activity=activity;this.content=content;this.bar=bar;mount=new FrameLayout(activity);
             mount.setClickable(true);mount.setFocusable(true);
@@ -214,7 +215,7 @@ public final class InsightsNavigation {
             // Capture exact native rect/paint identities once, not per frame.
             // If absent, fail open to normal native drawing.
             try{
-                Object r=field(bar,"x"),p=field(bar,"Q0");
+                Object r=field(bar,"U0"),p=field(bar,"y");
                 if(r instanceof android.graphics.RectF&&p instanceof android.graphics.Paint){nativeIndicator=(android.graphics.RectF)r;nativeIndicatorPaint=(android.graphics.Paint)p;}
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             lastOpen="Check dashboard bounds";
@@ -232,12 +233,12 @@ public final class InsightsNavigation {
                 if(model!=null&&(v.isSelected()||Boolean.TRUE.equals(model.getClass().getMethod("l").invoke(model)))){
                     selectedStock=v;
                     Object title=field(field(v,"b"),"b");
-                    if(title instanceof TextView){nativeSelectedText=((TextView)title).getCurrentTextColor();nativeSelectedFace=((TextView)title).getTypeface();}
+                    if(title instanceof View){nativeSelectedText=titleColor((View)title);nativeSelectedWeight=titleWeight((View)title);nativeSelectedFamily=titleFamily((View)title);}
                     Object previous=field(v,"f"),normal=model.getClass().getMethod("w2").invoke(model);
                     if(previous!=null&&normal!=null){visualStates.put(v,previous);visual(v,normal);}
                 }
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-            LocalTab tab=(LocalTab)local;tab.activeText=nativeSelectedText;tab.activeFace=nativeSelectedFace;
+            LocalTab tab=(LocalTab)local;tab.activeText=nativeSelectedText;tab.activeWeight=nativeSelectedWeight;tab.activeFamily=nativeSelectedFamily;
             styleLocal(tab,true);
             oldStatus=activity.getWindow().getStatusBarColor();
             // Use the existing opaque status colour if available; otherwise
@@ -356,24 +357,32 @@ public final class InsightsNavigation {
         java.lang.reflect.Method m=v.getClass().getDeclaredMethod("setTabState",state.getClass());
         m.setAccessible(true);m.invoke(v,state);
     }
-    private static void styleLocal(LocalTab tab,boolean selected){tab.setSelected(selected);tab.refresh();}
+    private static void styleLocal(LocalTab tab,boolean selected){tab.activeVisual=selected;tab.setSelected(selected);tab.refresh();}
+    private static Object get(View v,String method)throws ReflectiveOperationException{return v.getClass().getMethod(method).invoke(v);}
+    private static int titleColor(View v){try{return v instanceof TextView?((TextView)v).getCurrentTextColor():((Number)get(v,"getTextColor")).intValue();}catch(ReflectiveOperationException|RuntimeException e){return SettingsStyle.secondary(v.getContext());}}
+    private static int titleWeight(View v){try{return v instanceof TextView?((TextView)v).getTypeface().getWeight():((Number)get(v,"getFontWeight")).intValue();}catch(ReflectiveOperationException|RuntimeException e){return 400;}}
+    private static String titleFamily(View v){try{return v instanceof TextView?null:(String)get(v,"getFontFamily");}catch(ReflectiveOperationException|RuntimeException e){return null;}}
     /** Align to the measured native label and artwork, not fixed dp guesses.
      * Original DEX binding b.b is the title, b.d is the image view. */
     static final class LocalTab extends FrameLayout implements ViewTreeObserver.OnPreDrawListener{
         boolean localGesture;
         final ViewGroup bar;
         final TextView label;
-        DashboardGlyph icon;
+        InsightsTabGlyph icon;
         int iconW,iconH,iconY,labelH,labelY,inkColor,activeText;
-        android.graphics.Typeface activeFace;
+        int activeWeight=600;
+        String activeFamily;
+        boolean activeVisual;
         float textPx;
         android.graphics.Typeface face;
         boolean fontPadding=true,initialized,wasSelected;
+        int lastWeight;
+        String lastFamily;
         LocalTab(Context c,ViewGroup bar){
             super(c);this.bar=bar;
             int color=SettingsStyle.secondary(c);
-            icon=new DashboardGlyph(c,4,color);
-            label=SettingsStyle.text(c,"Insights",10,color,false);
+            icon=new InsightsTabGlyph(c,color,false);
+            label=SettingsStyle.text(c,"Insights",12,color,false);
             label.setGravity(Gravity.CENTER);label.setSingleLine(true);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(icon,new FrameLayout.LayoutParams(SettingsStyle.dp(c,26),SettingsStyle.dp(c,26)));
@@ -385,23 +394,33 @@ public final class InsightsNavigation {
         @Override protected void onDetachedFromWindow(){if(getViewTreeObserver().isAlive())getViewTreeObserver().removeOnPreDrawListener(this);super.onDetachedFromWindow();}
         @Override public boolean onPreDraw(){refresh();return true;}
         void refresh(){
+            // Immediate visual feedback even before native measurements arrive.
+            int fallback=activeVisual?(activeText!=0?activeText:SettingsStyle.ink(getContext())):SettingsStyle.secondary(getContext());
+            if(!initialized||wasSelected!=activeVisual){icon.setStyle(activeVisual?0xffffca19:fallback,activeVisual);label.setTextColor(fallback);label.setTypeface(SettingsStyle.font(getContext(),activeVisual));}
             try{
                 View ref=bar.getChildAt(3);if(ref==null||ref==this)return;
                 Object binding=field(ref,"b");Object title=field(binding,"b"),art=field(binding,"d");
-                if(!(title instanceof TextView)||!(art instanceof View))return;
-                TextView nativeTitle=(TextView)title;View nativeIcon=(View)art;
-                if(nativeTitle.getHeight()<=0||nativeIcon.getHeight()<=0)return;
-                int[] base=new int[2],pos=new int[2];ref.getLocationInWindow(base);
+                if(!(title instanceof View)||!(art instanceof View))return;
+                // BlinkitTextView extends View, NOT Android TextView.
+                View nativeTitle=(View)title,nativeIcon=(View)art;
+                if(nativeTitle.getHeight()<=0||nativeIcon.getHeight()<=0||nativeIcon.getWidth()<=0)return;
+                int[] base=new int[2],pos=new int[2];getLocationInWindow(base);
                 nativeIcon.getLocationInWindow(pos);int iy=pos[1]-base[1];
                 nativeTitle.getLocationInWindow(pos);int ly=pos[1]-base[1];
                 int iw=nativeIcon.getWidth(),ih=nativeIcon.getHeight(),lh=nativeTitle.getHeight();
-                int color=isSelected()&&activeText!=0?activeText:nativeTitle.getCurrentTextColor();
-                android.graphics.Typeface tf=isSelected()&&activeFace!=null?activeFace:nativeTitle.getTypeface();
-                float size=nativeTitle.getTextSize();boolean fp=nativeTitle.getIncludeFontPadding();
-                if(initialized&&wasSelected==isSelected()&&iw==iconW&&ih==iconH&&iy==iconY&&lh==labelH&&ly==labelY&&color==inkColor&&tf==face&&size==textPx&&fp==fontPadding)return;
-                initialized=true;wasSelected=isSelected();iconW=iw;iconH=ih;iconY=iy;labelH=lh;labelY=ly;inkColor=color;face=tf;textPx=size;fontPadding=fp;
-                removeView(icon);icon=new DashboardGlyph(getContext(),4,isSelected()?0xffffca19:color);addView(icon,0,new FrameLayout.LayoutParams(iw,ih));
+                int color=activeVisual?(activeText!=0?activeText:SettingsStyle.ink(getContext())):titleColor(nativeTitle);
+                int weight=activeVisual?Math.max(600,activeWeight):titleWeight(nativeTitle);
+                String family=activeVisual?activeFamily:titleFamily(nativeTitle);
+                float size=nativeTitle instanceof TextView?((TextView)nativeTitle).getTextSize():((Number)get(nativeTitle,"getTextSize")).floatValue();
+                boolean fp=nativeTitle instanceof TextView?((TextView)nativeTitle).getIncludeFontPadding():Boolean.TRUE.equals(get(nativeTitle,"getIncludeFontPadding"));
+                android.graphics.Typeface tf=SettingsStyle.font(getContext(),weight>=600);
+                if(nativeTitle instanceof TextView&&!activeVisual&&((TextView)nativeTitle).getTypeface()!=null)tf=((TextView)nativeTitle).getTypeface();
+                if(initialized&&wasSelected==activeVisual&&iw==iconW&&ih==iconH&&iy==iconY&&lh==labelH&&ly==labelY&&color==inkColor&&size==textPx&&fp==fontPadding&&lastWeight==weight&&java.util.Objects.equals(lastFamily,family))return;
+                initialized=true;wasSelected=activeVisual;iconW=iw;iconH=ih;iconY=iy;labelH=lh;labelY=ly;inkColor=color;face=tf;textPx=size;fontPadding=fp;lastWeight=weight;lastFamily=family;
+                icon.setStyle(activeVisual?0xffffca19:color,activeVisual);
                 label.setTextColor(color);label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);label.setTypeface(tf);label.setIncludeFontPadding(fp);
+                label.setPadding(0,nativeTitle.getPaddingTop(),0,nativeTitle.getPaddingBottom());
+                try{float spacing=((Number)get(nativeTitle,"getLetterSpacing")).floatValue();label.setLetterSpacing(spacing);}catch(ReflectiveOperationException|RuntimeException ignored){}
                 FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,lh);label.setLayoutParams(lp);requestLayout();
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
         }
@@ -420,6 +439,7 @@ public final class InsightsNavigation {
             int w=r-l,h=b-t,iw=icon.getMeasuredWidth(),ih=icon.getMeasuredHeight(),lh=label.getMeasuredHeight();
             int iy=initialized?iconY:Math.max(0,(h-ih-lh)/2);
             int ly=initialized?labelY:iy+ih;
+            iy=Math.max(0,Math.min(h-ih,iy));ly=Math.max(0,Math.min(h-lh,ly));
             icon.layout((w-iw)/2,iy,(w+iw)/2,iy+ih);
             label.layout(0,ly,w,ly+lh);
         }

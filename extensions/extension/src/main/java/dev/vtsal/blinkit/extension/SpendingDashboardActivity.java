@@ -341,7 +341,7 @@ final class SpendingDashboardActivity {
             }
             calendarBody.addView(row);
         }
-        text(calendarBody,"Green = ordered   ·   ₹0 = no orders",10,muted,false);
+        text(calendarBody,"Green = order days",10,muted,false);
         if(selectedDay!=null)renderSelectedDay();
         else {
             TextView hint=txt("Tap any date to see its orders",11,muted,false);
@@ -358,7 +358,7 @@ final class SpendingDashboardActivity {
         cell.setBackground(SettingsStyle.rounded(activity,cellBg,8));
         TextView dayText=txt(String.valueOf(day.getDayOfMonth()),13,number,true);dayText.setGravity(Gravity.CENTER);
         cell.addView(dayText,new LinearLayout.LayoutParams(-1,-2));
-        String label=value==null?"":SpendingLedger.money(value);
+        String label=calendarModel.cellLabel(day);
         if(!label.isEmpty()){
             TextView price=txt(label,10,selected?0xff30280e:has?greenInk:muted,has);
             price.setGravity(Gravity.CENTER);price.setSingleLine(true);
@@ -375,7 +375,7 @@ final class SpendingDashboardActivity {
         text(detail,selectedDay.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.ENGLISH)),14,ink,true);
         List<SpendingLedger.Row> orders=calendarModel.orders(selectedDay);
         BigDecimal amount=calendarModel.amount(selectedDay);
-        if(orders.isEmpty())text(detail,amount==null?"No history available for this date":"No orders · ₹0",12,muted,false);
+        if(orders.isEmpty())text(detail,amount==null?"No history available for this date":"No orders",12,muted,false);
         else {
             text(detail,SpendingLedger.money(amount)+" total · "+orders.size()+(orders.size()==1?" order":" orders"),13,ink,true);
             if(orders.size()>1)for(int i=0;i<orders.size();i++){

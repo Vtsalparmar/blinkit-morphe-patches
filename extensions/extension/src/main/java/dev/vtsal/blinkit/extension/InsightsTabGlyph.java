@@ -17,13 +17,15 @@ final class InsightsTabGlyph extends View {
         super.onDraw(c);
         float scale=Math.min(getWidth(),getHeight())/32f;
         c.save();c.translate((getWidth()-32*scale)/2,(getHeight()-32*scale)/2);c.scale(scale,scale);
-        // Three softly filled rounded columns share a rounded base.
+        // Neutral softly filled rounded columns. Selected state adds only
+        // a restrained gold accent to the tallest column.
         p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeCap(Paint.Cap.ROUND);
         float[] tops={15f,6f,11f};
         for(int i=0;i<3;i++){
             float x=3.5f+9*i;RectF r=new RectF(x,tops[i],x+7,26);
-            p.setStyle(Paint.Style.FILL);p.setColor(color);p.setAlpha(active?220:72);c.drawRoundRect(r,2,2,p);
-            p.setStyle(Paint.Style.STROKE);p.setColor(color);p.setAlpha(255);p.setStrokeWidth(1.65f);c.drawRoundRect(r,2,2,p);
+            int columnColor=active&&i==1?0xffffca19:color;
+            p.setStyle(Paint.Style.FILL);p.setColor(columnColor);p.setAlpha(active&&i==1?85:48);c.drawRoundRect(r,2,2,p);
+            p.setStyle(Paint.Style.STROKE);p.setColor(columnColor);p.setAlpha(255);p.setStrokeWidth(1.65f);c.drawRoundRect(r,2,2,p);
         }
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setColor(color);c.drawLine(3,29,29,29,p);
         c.restore();

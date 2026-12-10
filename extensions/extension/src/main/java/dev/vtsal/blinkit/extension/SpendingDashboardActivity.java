@@ -32,7 +32,7 @@ final class SpendingDashboardActivity {
     private final Activity activity;
     private final android.widget.FrameLayout mount;
     private final Runnable onClose;
-    private boolean disposed;
+    private boolean disposed,hasRendered;
     private static final int GOLD=0xffe4c265,GREEN=0xff194b37;
     private boolean dark;
     private int ink,muted,surface,bg;
@@ -62,6 +62,7 @@ final class SpendingDashboardActivity {
         if(disposed)return;disposed=true;NativeHistorySync.removeListener(syncListener);
         if(periodDialog!=null)periodDialog.dismiss();
         if(auxDialog!=null)auxDialog.dismiss();
+        if(main!=null)cancelReveals(main);
         mount.removeAllViews();
     }
     private AlertDialog auxDialog;
@@ -82,7 +83,9 @@ final class SpendingDashboardActivity {
     private void render(){
         if(disposed||activity.isFinishing()||activity.isDestroyed())return;
         dark=SettingsStyle.dark(activity);
+        boolean firstReveal=!hasRendered;
         int restoreScroll=dashboardScroll==null?0:dashboardScroll.getScrollY();
+        if(main!=null)cancelReveals(main);
         records=NativeHistorySync.rows();
         if(records.isEmpty())records=SpendingHistoryCapture.rows();
         today=LocalDate.now(SpendingLedger.ZONE);
@@ -140,10 +143,10 @@ final class SpendingDashboardActivity {
         filters=new TextView[3];String[] choices={"3M","6M","All"};
         for(int i=0;i<3;i++){
             final String choice=choices[i];TextView t=txt(choice,11,muted,true);t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(7),dp(8),dp(7),dp(8));filters[i]=t;heading.addView(t);gap(heading,3);click(t,()->{period=choice;updateFilters();});
+            t.setPadding(dp(7),dp(8),dp(7),dp(8));filters[i]=t;heading.addView(t);gap(heading,3);click(t,()->{if(!choice.equals(period)){period=choice;updateFilters(true);}});
         }
         chart.addView(heading);
-        chartBody=vertical();add(chart,chartBody,3);updateFilters();add(main,chart,8);
+        chartBody=vertical();add(chart,chartBody,3);updateFilters(firstReveal);add(main,chart,8);
         LinearLayout life=card(GREEN,12),lifeRow=horizontal(),lifeText=vertical();
         text(lifeText,"Lifetime spending",12,0xffb3d6bd,false);text(lifeText,display(loaded,false),28,0xfff1f8e9,true);text(lifeText,loaded.count==0?"Waiting for order history":loaded.count+" delivered orders",12,0xffbfdfc6,false);
         if(loaded.count>0)text(lifeText,"Average order: "+loaded.average(),11,0xffbfdfc6,false);
@@ -153,6 +156,10 @@ final class SpendingDashboardActivity {
         calendarBody=vertical();add(calendarCard,calendarBody,8);renderCalendar();add(main,calendarCard,8);
         add(main,action("Sync now",6,NativeHistorySync::request),8);
         TextView note=txt(NativeHistorySync.status()+"\nTap for sync details"+(missingYears>0?(allDated?"\nYears inferred from order sequence":"\nSome order dates unavailable"):""),11,muted,false);note.setGravity(Gravity.CENTER);click(note,this::diagnostics);add(main,note,8);
+        if(firstReveal){
+            reveal(hero,0);reveal(stats,45);reveal(chart,90);reveal(life,135);reveal(calendarCard,180);
+        }
+        hasRendered=true;
         if(restoreScroll>0)scroll.post(()->scroll.scrollTo(0,restoreScroll));
     }
     private boolean zero(LocalDate from,LocalDate until){return SpendingPresentation.zeroSupported(dated,from,until,asOf,scanComplete,allDated);}
@@ -162,7 +169,21 @@ final class SpendingDashboardActivity {
         LinearLayout c=card(background,12),row=horizontal();row.addView(new DashboardGlyph(activity,icon,color),new LinearLayout.LayoutParams(dp(25),dp(25)));
         TextView t=txt(value,26,number,true);t.setGravity(Gravity.END);weight(row,t);c.addView(row);text(c,label,12,color,false);return c;
     }
-    private void updateFilters(){
+    private static boolean motion(){return android.animation.ValueAnimator.areAnimatorsEnabled();}
+    private void reveal(View v,long delay){
+        if(!motion())return;
+        v.animate().cancel();v.setAlpha(.18f);v.setTranslationY(dp(8));
+        v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(230)
+            .setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();
+    }
+    private void cancelReveals(android.view.ViewGroup group){
+        group.animate().cancel();
+        for(int i=0;i<group.getChildCount();i++){
+            View v=group.getChildAt(i);v.animate().cancel();
+            if(v instanceof android.view.ViewGroup)cancelReveals((android.view.ViewGroup)v);
+        }
+    }
+    private void updateFilters(boolean animate){
         String[] opts={"3M","6M","All"};
         for(int i=0;i<filters.length;i++){boolean selected=opts[i].equals(period);filters[i].setBackground(SettingsStyle.rounded(activity,selected?GOLD:surface,18));filters[i].setTextColor(selected?0xff31290e:muted);filters[i].setSelected(selected);}
         chartBody.removeAllViews();
@@ -180,7 +201,7 @@ final class SpendingDashboardActivity {
             LocalDate from=last.minusMonths(i);buckets.add(bucket(from.format(DateTimeFormatter.ofPattern("MMM",Locale.ENGLISH)),from,from.plusMonths(1),false));
         }
         if(buckets.isEmpty()){text(chartBody,"No dated orders available",12,muted,false);return;}
-        Trend trend=new Trend(buckets);chartBody.addView(trend,new LinearLayout.LayoutParams(-1,dp(126)));
+        Trend trend=new Trend(buckets,animate);chartBody.addView(trend,new LinearLayout.LayoutParams(-1,dp(126)));
         text(chartBody,"Tap a bar for details",10,muted,false);
     }
     private static final class Bucket{
@@ -257,6 +278,7 @@ final class SpendingDashboardActivity {
         if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.62f);}
         dialog.show();
         if(window!=null)window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT);
+        reveal(hero,0);reveal(stats,40);reveal(habitsCard,80);
     }
     private LinearLayout detailMetric(String label,String value,int icon,int color,int foreground){
         LinearLayout box=card(color,11);
@@ -302,6 +324,11 @@ final class SpendingDashboardActivity {
         YearMonth target=calendarMonth.plusMonths(delta);
         if(target.isBefore(calendarModel.firstMonth(YearMonth.from(today)))||target.isAfter(YearMonth.from(today)))return;
         calendarMonth=target;selectedDay=null;renderCalendar();
+        if(motion()){
+            calendarBody.setAlpha(.45f);calendarBody.setTranslationX(dp(10)*(delta>0?1:-1));
+            calendarBody.animate().alpha(1f).translationX(0f).setStartDelay(0).setDuration(200)
+                .setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();
+        }
     }
     private TextView calendarArrow(String glyph,String description,boolean enabled,Runnable run){
         TextView t=txt(glyph,24,enabled?ink:muted,true);t.setGravity(Gravity.CENTER);
@@ -309,6 +336,7 @@ final class SpendingDashboardActivity {
         t.setBackground(SettingsStyle.rounded(activity,bg,12));if(enabled)click(t,run);return t;
     }
     private void renderCalendar(){
+        calendarBody.animate().cancel();calendarBody.setAlpha(1f);calendarBody.setTranslationX(0f);
         calendarBody.removeAllViews();
         YearMonth current=YearMonth.from(today),first=calendarModel.firstMonth(current);
         LinearLayout heading=horizontal();
@@ -367,7 +395,7 @@ final class SpendingDashboardActivity {
         }else cell.addView(new View(activity),new LinearLayout.LayoutParams(-1,dp(15)));
         cell.setContentDescription(day.format(DateTimeFormatter.ofPattern("d MMMM uuuu",Locale.ENGLISH))+", "+(future?"future date":has?orders.size()+" orders, "+SpendingLedger.money(value):value==null?"no history available":"no orders"));
         if(future)cell.setAlpha(.45f);
-        else click(cell,()->{selectedDay=day;renderCalendar();});
+        else click(cell,()->{selectedDay=day;renderCalendar();if(calendarBody.getChildCount()>0)reveal(calendarBody.getChildAt(calendarBody.getChildCount()-1),0);});
         return cell;
     }
     private void renderSelectedDay(){
@@ -386,11 +414,11 @@ final class SpendingDashboardActivity {
         add(calendarBody,detail,8);
     }
     private final class Trend extends LinearLayout{
-        Trend(List<Bucket> buckets){
+        Trend(List<Bucket> buckets,boolean animate){
             super(activity);setOrientation(HORIZONTAL);
             float max=1;for(Bucket b:buckets)if(b.amount!=null)max=Math.max(max,b.amount.floatValue());
             for(int i=0;i<buckets.size();i++){
-                Bucket b=buckets.get(i);Bar bar=new Bar(b,max,i==buckets.size()-1);
+                Bucket b=buckets.get(i);Bar bar=new Bar(b,max,i==buckets.size()-1,animate,Math.min(i,8)*25);
                 addView(bar,new LinearLayout.LayoutParams(0,-1,1));
                 bar.setContentDescription(b.title+", "+SpendingPresentation.money(b.amount)+", "+SpendingPresentation.count(b.total,b.zero)+" delivered orders. Tap for details.");
                 click(bar,()->bucketDetails(b));
@@ -399,7 +427,17 @@ final class SpendingDashboardActivity {
     }
     private final class Bar extends View{
         final Bucket bucket;final float max;final boolean latest;final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        Bar(Bucket b,float max,boolean latest){super(activity);bucket=b;this.max=max;this.latest=latest;}
+        final boolean animate;final int delay;float progress=1f;
+        android.animation.ValueAnimator growth;
+        Bar(Bucket b,float max,boolean latest,boolean animate,int delay){super(activity);bucket=b;this.max=max;this.latest=latest;this.animate=animate;this.delay=delay;}
+        @Override protected void onAttachedToWindow(){
+            super.onAttachedToWindow();if(!animate||!motion())return;
+            progress=0f;growth=android.animation.ValueAnimator.ofFloat(0f,1f);
+            growth.setStartDelay(delay);growth.setDuration(350);
+            growth.setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f));
+            growth.addUpdateListener(v->{progress=(Float)v.getAnimatedValue();invalidate();});growth.start();
+        }
+        @Override protected void onDetachedFromWindow(){if(growth!=null){growth.cancel();growth=null;}progress=1f;super.onDetachedFromWindow();}
         private void fitted(Canvas c,String s,float x,float y,float size,int color){
             paint.setTextSize(size);paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             float available=Math.max(1,getWidth()-dp(2)),actual=paint.measureText(s);
@@ -412,10 +450,11 @@ final class SpendingDashboardActivity {
             BigDecimal v=bucket.amount;
             if(v!=null){
                 float barHeight=v.signum()==0?dp(2):Math.max(dp(3),(base-top)*v.floatValue()/max);
-                float y=base-barHeight;
+                float y=base-barHeight*progress;
                 paint.setColor(latest?GOLD:(dark?0xff9d8950:0xffe1cd81));
                 canvas.drawRoundRect(new RectF(center-w*.31f,y,center+w*.31f,base),dp(5),dp(5),paint);
-                fitted(canvas,SpendingPresentation.money(v),center,y-dp(5),dp(12),ink);
+                int labelColor=(ink&0x00ffffff)|(Math.round(255*progress)<<24);
+                fitted(canvas,SpendingPresentation.money(v),center,y-dp(5),dp(12),labelColor);
             }else fitted(canvas,"N/A",center,base-dp(5),dp(11),muted);
             fitted(canvas,bucket.label,center,h-dp(4),dp(11),muted);
         }

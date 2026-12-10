@@ -36,7 +36,7 @@ public final class InsightsNavigation {
     private static Session active,exiting;
     private static WeakReference<Activity> boundActivity=new WeakReference<>(null);
     private static String lastOpen="Not opened";
-    static String diagnostic(){return lastOpen;}
+    static String diagnostic(){Session s=active;return lastOpen+(s==null?"":s.indicatorView==null?" · Indicator view missing":s.nativePath==null?" · Indicator path missing":s.indicatorDrawn?" · Indicator rendered":" · Indicator waiting");}
     private InsightsNavigation(){}
     private static Object field(Object obj,String name)throws ReflectiveOperationException{
         Field f=obj.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(obj);
@@ -160,23 +160,39 @@ public final class InsightsNavigation {
         Session s=active;if(s==null)return;
         finishExit();active=null;exiting=s;s.exit();
     }
-    /** Typed replacement for Canvas.drawRoundRect at the verified stock
-     * indicator call. No receiver register from BottomNavBar is needed.
-     * Always draw exactly once, using stock geometry unless our own
-     * session owns this exact RectF and Paint pair. */
-    public static void drawIndicator(android.graphics.Canvas canvas,android.graphics.RectF rect,
-            float rx,float ry,android.graphics.Paint paint){
+    /** The actual indicator is a separate native view. Preserve its path,
+     * paint, original tab index and own animation state. Translate only
+     * this active session's native draw, not other bottom navigation views. */
+    public static void drawNativeIndicator(android.graphics.Canvas canvas,android.graphics.Path path,android.graphics.Paint paint){
         Session s=active!=null?active:exiting;
-        android.graphics.RectF target=rect;
-        if(s!=null&&s.indicatorProgress>0f&&rect==s.nativeIndicator&&paint==s.nativeIndicatorPaint&&s.local!=null){
-            try{
-                s.indicatorCopy.set(rect);
-                float center=s.local.getX()+s.local.getWidth()/2f;
-                s.indicatorCopy.offset((center-rect.centerX())*s.indicatorProgress,0);
-                target=s.indicatorCopy;
-            }catch(RuntimeException ignored){target=rect;}
+        if(s==null||s.indicatorProgress<=0f||s.indicatorView==null||path!=s.nativePath||s.local==null){
+            canvas.drawPath(path,paint);return;
         }
-        canvas.drawRoundRect(target,rx,ry,paint);
+        float dx=0f;
+        try{
+            path.computeBounds(s.indicatorBounds,true);
+            s.indicatorView.getLocationInWindow(s.indicatorPosition);
+            s.local.getLocationInWindow(s.localPosition);
+            float target=s.localPosition[0]-s.indicatorPosition[0]+s.local.getWidth()/2f;
+            if(!s.indicatorBounds.isEmpty()&&s.local.getWidth()>0){
+                dx=(target-s.indicatorBounds.centerX())*s.indicatorProgress;
+                s.indicatorDrawn=true;
+            }
+        }catch(RuntimeException ignored){dx=0f;}
+        int save=canvas.save();
+        try{canvas.translate(dx,0f);canvas.drawPath(path,paint);}
+        finally{canvas.restoreToCount(save);}
+    }
+    private static View findIndicator(ViewGroup bar){
+        if(!(bar.getParent() instanceof ViewGroup))return null;
+        ViewGroup parent=(ViewGroup)bar.getParent();
+        for(int i=0;i<parent.getChildCount();i++){
+            View v=parent.getChildAt(i);
+            if(!"com.blinkit.consumerapp.ui.bottomnavbar.indicators.BottomNavBarIndicator".equals(v.getClass().getName()))continue;
+            try{if(((Number)field(v,"a")).intValue()==bar.getId())return v;}
+            catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+        }
+        return null;
     }
     static boolean returnTo(Activity activity,int index){
         ViewGroup bar=host.get();
@@ -197,9 +213,23 @@ public final class InsightsNavigation {
         boolean statusChanged;
         float indicatorProgress=0f;
         android.animation.ValueAnimator transition;
-        android.graphics.RectF nativeIndicator;
-        android.graphics.Paint nativeIndicatorPaint;
-        final android.graphics.RectF indicatorCopy=new android.graphics.RectF();
+        View indicatorView;
+        android.graphics.Path nativePath;
+        final android.graphics.RectF indicatorBounds=new android.graphics.RectF();
+        final int[] indicatorPosition=new int[2],localPosition=new int[2];
+        boolean indicatorDrawn;
+        void captureIndicator(){
+            indicatorView=findIndicator(bar);nativePath=null;
+            if(indicatorView==null)return;
+            try{
+                java.lang.reflect.Method getter=indicatorView.getClass().getDeclaredMethod("getIndicator");getter.setAccessible(true);
+                Object state=getter.invoke(indicatorView);
+                if(state==null)return;
+                Field pathField=state.getClass().getSuperclass().getDeclaredField("a");pathField.setAccessible(true);
+                Object path=pathField.get(state);if(path instanceof android.graphics.Path)nativePath=(android.graphics.Path)path;
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+        }
+        void invalidateIndicator(){if(indicatorView!=null)indicatorView.invalidate();}
         View selectedStock;
         int nativeSelectedText;
         int nativeSelectedWeight=600;
@@ -212,12 +242,7 @@ public final class InsightsNavigation {
             lastOpen="Check native tabs";
             local=bar.findViewWithTag(TAG);if(!(local instanceof LocalTab))return false;
             for(int i=0;i<4;i++){original[i]=bar.getChildAt(i);if(!TAB.equals(original[i].getClass().getName()))return false;}
-            // Capture exact native rect/paint identities once, not per frame.
-            // If absent, fail open to normal native drawing.
-            try{
-                Object r=field(bar,"U0"),p=field(bar,"y");
-                if(r instanceof android.graphics.RectF&&p instanceof android.graphics.Paint){nativeIndicator=(android.graphics.RectF)r;nativeIndicatorPaint=(android.graphics.Paint)p;}
-            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+            captureIndicator();
             lastOpen="Check dashboard bounds";
             FrameLayout.LayoutParams lp=geometry();if(lp==null)return false;
             // Keep the original native bar in its original hierarchy. Only
@@ -308,7 +333,7 @@ public final class InsightsNavigation {
         void animate(boolean entering){
             if(transition!=null){transition.removeAllListeners();transition.cancel();transition=null;}
             if(!android.animation.ValueAnimator.areAnimatorsEnabled()){
-                indicatorProgress=entering?1f:0f;mount.setAlpha(indicatorProgress);mount.setTranslationX(0);bar.invalidate();if(!entering)finishExit();return;
+                indicatorProgress=entering?1f:0f;mount.setAlpha(indicatorProgress);mount.setTranslationX(0);invalidateIndicator();bar.invalidate();if(!entering)finishExit();return;
             }
             final float start=entering?0f:indicatorProgress,end=entering?1f:0f;
             mount.setAlpha(entering?0f:mount.getAlpha());
@@ -319,7 +344,7 @@ public final class InsightsNavigation {
                 indicatorProgress=(Float)anim.getAnimatedValue();
                 mount.setAlpha(indicatorProgress);
                 if(mount.getChildCount()>0)mount.getChildAt(0).setTranslationX(SettingsStyle.dp(activity,14)*(1f-indicatorProgress));
-                bar.invalidate();
+                invalidateIndicator();bar.invalidate();
             });
             transition.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator animation){if(!entering&&exiting==Session.this)finishExit();}});
             transition.start();
@@ -328,7 +353,7 @@ public final class InsightsNavigation {
         void detach(){
             if(detached)return;detached=true;
             if(transition!=null){transition.removeAllListeners();transition.cancel();transition=null;}
-            restoreVisuals();bar.invalidate();
+            restoreVisuals();invalidateIndicator();bar.invalidate();
             if(statusChanged&&activity.getWindow().getStatusBarColor()==InsightsHeader.topColor(activity,oldStatus))activity.getWindow().setStatusBarColor(oldStatus);
             if(drawRegistered&&content.getViewTreeObserver().isAlive())content.getViewTreeObserver().removeOnPreDrawListener(this);
             if(lifecycleRegistered)activity.getApplication().unregisterActivityLifecycleCallbacks(this);
@@ -396,7 +421,7 @@ public final class InsightsNavigation {
         void refresh(){
             // Immediate visual feedback even before native measurements arrive.
             int fallback=activeVisual?(activeText!=0?activeText:SettingsStyle.ink(getContext())):SettingsStyle.secondary(getContext());
-            if(!initialized||wasSelected!=activeVisual){icon.setStyle(activeVisual?0xffffca19:fallback,activeVisual);label.setTextColor(fallback);label.setTypeface(SettingsStyle.font(getContext(),activeVisual));}
+            if(!initialized||wasSelected!=activeVisual){icon.setStyle(SettingsStyle.secondary(getContext()),activeVisual);label.setTextColor(fallback);label.setTypeface(SettingsStyle.font(getContext(),activeVisual));}
             try{
                 View ref=bar.getChildAt(3);if(ref==null||ref==this)return;
                 Object binding=field(ref,"b");Object title=field(binding,"b"),art=field(binding,"d");
@@ -417,7 +442,7 @@ public final class InsightsNavigation {
                 if(nativeTitle instanceof TextView&&!activeVisual&&((TextView)nativeTitle).getTypeface()!=null)tf=((TextView)nativeTitle).getTypeface();
                 if(initialized&&wasSelected==activeVisual&&iw==iconW&&ih==iconH&&iy==iconY&&lh==labelH&&ly==labelY&&color==inkColor&&size==textPx&&fp==fontPadding&&lastWeight==weight&&java.util.Objects.equals(lastFamily,family))return;
                 initialized=true;wasSelected=activeVisual;iconW=iw;iconH=ih;iconY=iy;labelH=lh;labelY=ly;inkColor=color;face=tf;textPx=size;fontPadding=fp;lastWeight=weight;lastFamily=family;
-                icon.setStyle(activeVisual?0xffffca19:color,activeVisual);
+                icon.setStyle(titleColor(nativeTitle),activeVisual);
                 label.setTextColor(color);label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);label.setTypeface(tf);label.setIncludeFontPadding(fp);
                 label.setPadding(0,nativeTitle.getPaddingTop(),0,nativeTitle.getPaddingBottom());
                 try{float spacing=((Number)get(nativeTitle,"getLetterSpacing")).floatValue();label.setLetterSpacing(spacing);}catch(ReflectiveOperationException|RuntimeException ignored){}

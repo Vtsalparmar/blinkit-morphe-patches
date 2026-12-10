@@ -27,19 +27,28 @@ assert 'createElement("activity")' not in patch
 print("Insights Activity migration and native navigation source guards passed")
 
 assert 'getMethod("w2").invoke(model)' in nav
-assert 'field(bar,"U0")' in nav and 'field(bar,"y")' in nav and "indicatorCopy.set(rect)" in nav
-assert "roundRectCalls.last()" in patch and 'paintRef.name == "y"' in patch
+assert 'indicators/BottomNavBarIndicator;' in patch
+assert 'definingClass = INSIGHTS_INDICATOR, name = "onDraw"' in patch
+assert 'ref.name == "drawPath"' in patch
 assert "beforeDraw" not in patch and "afterDraw" not in patch
 assert "draw.addInstructions" not in patch
 assert "drawImpl.replaceInstruction(indicatorIndex, BuilderInstruction35c(" in patch
-assert "listOf(12, 5, 0, 2, 11)" in patch
+assert "listOf(12, 0, 11)" in patch
 assert "Opcode.INVOKE_STATIC, call.registerCount, call.registerC, call.registerD" in patch
 assert "call.registerE, call.registerF, call.registerG" in patch
-assert "rect==s.nativeIndicator&&paint==s.nativeIndicatorPaint" in nav
-assert "canvas.drawRoundRect(target,rx,ry,paint)" in nav
+assert "drawNativeIndicator" in nav and "path!=s.nativePath" in nav
+assert "canvas.translate(dx,0f)" in nav and "canvas.restoreToCount(save)" in nav
+assert "findIndicator(bar)" in nav and 'getDeclaredMethod("getIndicator")' in nav
+assert "invalidateIndicator()" in nav
+assert "drawRoundRect" not in patch
 assert "animateClose" in nav and "ValueAnimator.areAnimatorsEnabled()" in nav
 assert "InsightsHeader" in nav and "Color.TRANSPARENT" in controller
 
 assert "View nativeTitle=(View)title" in nav and 'get(nativeTitle,"getTextSize")' in nav
 assert "activeVisual" in nav and "InsightsTabGlyph" in nav
 assert "calendarModel.cellLabel(day)" in controller and "₹0 = no orders" not in controller
+
+assert "reveal(hero,0)" in controller and "updateFilters(firstReveal)" in controller
+assert "barHeight*progress" in controller and "growth.cancel()" in controller
+assert "calendarBody.animate().alpha(1f)" in controller
+assert "active&&i==1" in sources["InsightsTabGlyph.java"]

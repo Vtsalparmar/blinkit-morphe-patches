@@ -27,7 +27,8 @@ private object InsightsNativeClick : Fingerprint(definingClass = INSIGHTS_BAR, n
         "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigData\$BottomNavBarData\$TabData;","Z","I"))
 private object InsightsLegacyBack : Fingerprint(definingClass = "Landroidx/navigationevent/g;", name = "a",
     parameters = emptyList(), returnType = "V")
-private object InsightsDraw : Fingerprint(definingClass = INSIGHTS_BAR, name = "onDraw",
+private const val INSIGHTS_INDICATOR = "Lcom/blinkit/consumerapp/ui/bottomnavbar/indicators/BottomNavBarIndicator;"
+private object InsightsDraw : Fingerprint(definingClass = INSIGHTS_INDICATOR, name = "onDraw",
     parameters = listOf("Landroid/graphics/Canvas;"), returnType = "V")
 private object InsightsCollapse : Fingerprint(definingClass = INSIGHTS_BAR, name = "setCollapseProgress",
     parameters = listOf("F"), returnType = "V")
@@ -81,47 +82,37 @@ val spendingDashboard = patch(
             :stock_back
             nop
         """.trimIndent())
-        // Alpha 23 VerifyError: onDraw reuses p0/v11 as a float.
-        // Never inject at its returns, or assume p0 remains a reference.
-        // Replace ONLY the final indicator Canvas call, preserving
-        // its exact register operands and argument types (receiver becomes
-        // the first static argument). The original draw is done by Java.
+        // activity_home.xml places the actual white selection indicator in a
+        // separate BottomNavBarIndicator View. Its onDraw builds the stock
+        // path then draws it using Canvas.drawPath. Replace this one typed
+        // call, preserving the exact original registers and instruction size.
+        // No hooks at entry/return and no modifications to BottomNavBar.onDraw.
         val draw = InsightsDraw.method
         check(draw.accessFlags == 17 && draw.implementation?.registerCount == 13)
         val drawImpl = checkNotNull(draw.implementation)
         val drawCode = drawImpl.instructions.toList()
-        val roundRectCalls = drawCode.indices.filter { i ->
+        val indicatorIndex = drawCode.indices.single { i ->
             val insn = drawCode[i]
             val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
             insn.opcode == Opcode.INVOKE_VIRTUAL &&
                 ref?.definingClass == "Landroid/graphics/Canvas;" &&
-                ref.name == "drawRoundRect" && ref.returnType == "V" &&
+                ref.name == "drawPath" && ref.returnType == "V" &&
                 ref.parameterTypes.map { it.toString() } ==
-                    listOf("Landroid/graphics/RectF;", "F", "F", "Landroid/graphics/Paint;")
+                    listOf("Landroid/graphics/Path;", "Landroid/graphics/Paint;")
         }
-        check(roundRectCalls.size == 3)
-        val indicatorIndex = roundRectCalls.last()
         val call = drawCode[indicatorIndex] as FiveRegisterInstruction
-        check(call.registerCount == 5 &&
-            listOf(call.registerC, call.registerD, call.registerE, call.registerF, call.registerG) ==
-                listOf(12, 5, 0, 2, 11))
-        // Confirm the exact field-backed indicator branch, not another rect.
-        val indicatorField = drawCode.take(indicatorIndex).any {
-            val ref = (it as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.FieldReference
-            it.opcode == Opcode.IGET_OBJECT && ref?.definingClass == INSIGHTS_BAR &&
-                ref.name == "U0" && ref.type == "Landroid/graphics/RectF;"
-        }
-        val paintLoad = drawCode[indicatorIndex - 1]
-        val paintRef = (paintLoad as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.FieldReference
-        check(indicatorField && paintLoad.opcode == Opcode.IGET_OBJECT && paintRef?.definingClass == INSIGHTS_BAR && paintRef.name == "y" && paintRef.type == "Landroid/graphics/Paint;")
+        check(call.registerCount == 3 &&
+            listOf(call.registerC, call.registerD, call.registerE) == listOf(12, 0, 11))
+        check(drawCode[indicatorIndex+1].opcode == Opcode.RETURN_VOID)
+        val paintMethod = (drawCode[indicatorIndex-2] as? ReferenceInstruction)?.reference as? MethodReference
+        check(paintMethod?.definingClass == "Lcom/blinkit/consumerapp/ui/bottomnavbar/indicators/c;" &&
+            paintMethod.name == "d" && paintMethod.returnType == "Landroid/graphics/Paint;")
         drawImpl.replaceInstruction(indicatorIndex, BuilderInstruction35c(
             Opcode.INVOKE_STATIC, call.registerCount, call.registerC, call.registerD,
             call.registerE, call.registerF, call.registerG,
-            ImmutableMethodReference(INSIGHTS_EXT, "drawIndicator",
-                listOf("Landroid/graphics/Canvas;", "Landroid/graphics/RectF;", "F", "F", "Landroid/graphics/Paint;"), "V")
+            ImmutableMethodReference(INSIGHTS_EXT, "drawNativeIndicator",
+                listOf("Landroid/graphics/Canvas;", "Landroid/graphics/Path;", "Landroid/graphics/Paint;"), "V")
         ))
-        // Same three-code-unit instruction, no register count changes and
-        // no additional control flow or return-time receiver use.
         val collapse = InsightsCollapse.method
         check(collapse.accessFlags == 17 && collapse.implementation?.registerCount == 14)
         val collapseCode = checkNotNull(collapse.implementation).instructions.toList()

@@ -11,7 +11,6 @@ import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import org.w3c.dom.Element
 
 private const val INSIGHTS_BAR = "Lcom/blinkit/consumerapp/ui/bottomnavbar/BottomNavBar;"
 private const val INSIGHTS_CONFIG = "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigData\$BottomNavBarData;"
@@ -20,6 +19,11 @@ private const val INSIGHTS_EXT = "Ldev/vtsal/blinkit/extension/InsightsNavigatio
 private object InsightsBind : Fingerprint(definingClass = INSIGHTS_BAR, name = "f", returnType = "V",
     parameters = listOf("Landroidx/fragment/app/FragmentActivity;", INSIGHTS_CONFIG,
         "Lcom/blinkit/consumerapp/ui/bottomnavbar/j;"))
+private object InsightsNativeClick : Fingerprint(definingClass = INSIGHTS_BAR, name = "e", returnType = "V",
+    parameters = listOf(INSIGHTS_BAR,"Landroid/content/Context;",
+        "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigData\$BottomNavBarData\$TabData;","Z","I"))
+private object InsightsLegacyBack : Fingerprint(definingClass = "Landroidx/navigationevent/g;", name = "a",
+    parameters = emptyList(), returnType = "V")
 private object InsightsCollapse : Fingerprint(definingClass = INSIGHTS_BAR, name = "setCollapseProgress",
     parameters = listOf("F"), returnType = "V")
 private object InsightsIntercept : Fingerprint(definingClass = INSIGHTS_BAR, name = "onInterceptTouchEvent",
@@ -57,6 +61,21 @@ val spendingDashboard = patch(
         val prev = (code[end-1] as? ReferenceInstruction)?.reference as? MethodReference
         check(prev?.definingClass == INSIGHTS_BAR && prev.name == "setStickerUI")
         bind.addInstructions(end, "invoke-static {p0}, $INSIGHTS_EXT->bind(Landroid/view/ViewGroup;)V")
+        bind.addInstructions(0, "invoke-static {p0}, $INSIGHTS_EXT->beforeNativeTab(Landroid/view/ViewGroup;)V")
+        // Verified native static click handler and AndroidX back dispatcher.
+        val nativeClick = InsightsNativeClick.method
+        check(nativeClick.accessFlags == 9 && nativeClick.implementation?.registerCount == 13)
+        nativeClick.addInstructions(0, "invoke-static {p0}, $INSIGHTS_EXT->beforeNativeTab(Landroid/view/ViewGroup;)V")
+        val back = InsightsLegacyBack.method
+        check(back.accessFlags == 17 && back.implementation?.registerCount == 7)
+        back.addInstructions(0, """
+            invoke-static {}, $INSIGHTS_EXT->consumeBack()Z
+            move-result v0
+            if-eqz v0, :stock_back
+            return-void
+            :stock_back
+            nop
+        """.trimIndent())
         val collapse = InsightsCollapse.method
         check(collapse.accessFlags == 17 && collapse.implementation?.registerCount == 14)
         val collapseCode = checkNotNull(collapse.implementation).instructions.toList()
@@ -89,15 +108,8 @@ val spendingDashboard = patch(
             """.trimIndent())
         }
         document("AndroidManifest.xml").use { manifest ->
-            val ns = "http://schemas.android.com/apk/res/android"
             val apps = manifest.getElementsByTagName("application")
             check(apps.length == 1)
-            val activity = manifest.createElement("activity")
-            activity.setAttributeNS(ns,"android:name","dev.vtsal.blinkit.extension.SpendingDashboardActivity")
-            activity.setAttributeNS(ns,"android:exported","false")
-            activity.setAttributeNS(ns,"android:label","Spending insights")
-            activity.setAttributeNS(ns,"android:theme","@android:style/Theme.Material.NoActionBar")
-            (apps.item(0) as Element).appendChild(activity)
             markInstalled(manifest,"spending_dashboard")
         }
         installCallback("NativeHistorySync")

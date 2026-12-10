@@ -78,20 +78,34 @@ public final class SpendingLedger {
     public static int missingYears(Collection<Row> records){
         int n=0;for(Row r:records)if(r.amount!=null&&r.date==null)n++;return n;
     }
-    /** UI-only approximation: most recent occurrence of each day/month at
-     * or before the snapshot date. Does not establish true order year.
-     * Never use this projection for the loaded order total or cache. */
+    /** Infer omitted years using the native newest-first order sequence.
+     * The first row is anchored to the scan day; subsequent rows cannot
+     * be later than the preceding row. A month/day increase therefore
+     * crosses a year boundary. Explicit dates are never changed.
+     * Input order is preserved by page extraction, the LinkedHashMap
+     * ledger, and cache serialization. Never persist inferred years.
+     * Whole-year gaps and a history not sorted newest-first cannot
+     * be certified without server-supplied years. If an explicit anchor
+     * contradicts the sequence, leave missing years unresolved. */
     public static List<Row> estimateDates(Collection<Row> records,LocalDate asOf){
-        List<Row> out=new ArrayList<>();
-        for(Row r:records){
-            if(r.date!=null||r.amount==null||r.monthDay==null){out.add(r);continue;}
+        List<Row> raw=new ArrayList<>(records),out=new ArrayList<>();
+        if(missingYears(raw)==0)return raw;
+        LocalDate cursor=asOf;
+        for(Row r:raw){
+            if(r.amount==null){out.add(r);continue;}
+            if(r.date!=null){
+                if(r.date.isAfter(cursor))return raw;
+                cursor=r.date;out.add(r);continue;
+            }
+            if(r.monthDay==null)return raw;
             LocalDate chosen=null;
-            for(int y=asOf.getYear();y>=2013;y--){
+            for(int y=cursor.getYear();y>=2013;y--){
                 if(!r.monthDay.isValidYear(y))continue;
                 LocalDate candidate=r.monthDay.atYear(y);
-                if(!candidate.isAfter(asOf)){chosen=candidate;break;}
+                if(!candidate.isAfter(cursor)){chosen=candidate;break;}
             }
-            out.add(chosen==null?r:new Row(r.id,chosen,r.amount));
+            if(chosen==null)return raw;
+            out.add(new Row(r.id,chosen,r.amount));cursor=chosen;
         }
         return out;
     }

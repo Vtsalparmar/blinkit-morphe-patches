@@ -155,7 +155,7 @@ public final class SpendingDashboardActivity extends Activity {
         calendarCard=card(surface,12);text(calendarCard,"Spending calendar",16,ink,true);
         calendarBody=vertical();add(calendarCard,calendarBody,8);renderCalendar();add(main,calendarCard,8);
         add(main,action("Sync now",6,NativeHistorySync::request),8);
-        TextView note=txt(NativeHistorySync.status()+"\nTap for sync details"+(missingYears>0?"\nOrder years estimated where unavailable":""),11,muted,false);note.setGravity(Gravity.CENTER);click(note,this::diagnostics);add(main,note,8);
+        TextView note=txt(NativeHistorySync.status()+"\nTap for sync details"+(missingYears>0?(allDated?"\nYears inferred from order sequence":"\nSome order dates unavailable"):""),11,muted,false);note.setGravity(Gravity.CENTER);click(note,this::diagnostics);add(main,note,8);
         LinearLayout nav=horizontal();nav.setBackgroundColor(surface);
         String[] titles={"Home","Order Again","Categories","Print","Insights"};
         for(int i=0;i<5;i++){
@@ -192,8 +192,7 @@ public final class SpendingDashboardActivity extends Activity {
         }
         if(buckets.isEmpty()){text(chartBody,"No dated orders available",12,muted,false);return;}
         Trend trend=new Trend(buckets);chartBody.addView(trend,new LinearLayout.LayoutParams(-1,dp(126)));
-        text(chartBody,missingYears>0?"Order years estimated":"Order history",10,muted,false);
-        text(chartBody,"Tap a bar for details · N/A = unavailable",10,muted,false);
+        text(chartBody,"Tap a bar for details",10,muted,false);
     }
     private static final class Bucket{
         final String label,title;final BigDecimal amount,prior;final SpendingLedger.Totals total;final boolean zero,yearly;
@@ -212,7 +211,7 @@ public final class SpendingDashboardActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(b.title)
             .setMessage("Order value: "+SpendingPresentation.money(b.amount)+"\nDelivered orders: "+SpendingPresentation.count(b.total,b.zero)+
                 "\nAverage order: "+(b.total.count>0?b.total.average():b.zero?"No orders":"N/A")+"\nPrevious "+(b.yearly?"year":"month")+": "+SpendingPresentation.money(b.prior)+
-                "\nChange: "+diff+(pct.isEmpty()?"":" ("+pct+")")+"\n\n"+(missingYears>0?"Order years estimated. ":"")+
+                "\nChange: "+diff+(pct.isEmpty()?"":" ("+pct+")")+"\n\n"+(missingYears>0?(allDated?"Years inferred from newest-first order history. ":"Some orders have unresolved years. "):"")+
                 "Available order history; current period is so far.")
             .setPositiveButton("OK",null).show();
     }

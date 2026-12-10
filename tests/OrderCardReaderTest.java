@@ -24,13 +24,22 @@ public final class OrderCardReaderTest {
         ok(result.row.amount.toPlainString().equals("341"));
         ok(result.fields.stream().anyMatch(s->s.contains("Header.titleData.joined")));
         ok(result.fields.stream().noneMatch(s->s.contains("341")||s.contains("2025")));
-        date.suffixText=null;ok(OrderCardReader.read(order).row==null);
+        date.suffixText=null;ok(OrderCardReader.read(order).row!=null&&OrderCardReader.read(order).row.date==null);
         tracking.commonAttributes.put("checkout_time","2025-11-10");ok(OrderCardReader.read(order).row!=null);
         status.prefixText=null;ok(OrderCardReader.read(order).row==null);
         var accessible=new AccessibilityVoiceOverData();accessible.accessibilityTextToRead="Order delivered";status.contentDescription=accessible;
         ok(OrderCardReader.read(order).row!=null);
         crystal.subtitle2=text("Refund pending");ok(OrderCardReader.read(order).row==null);
         ok(!OrderCardReader.read(wrap("generic",container)).claimed);
-        System.out.println("Native-shaped nested card fixtures, missing fields, metadata and redaction passed");
+        // Device-reported format, with status provided only by tracking.
+        tracking.commonAttributes.remove("checkout_time");
+        tracking.commonAttributes.put("order_status","delivered");
+        status.contentDescription=null;header.titleData=text("Arrived in 12 minutes");
+        header.subtitleData=text("10 Nov, 12:10 pm");header.leftUnderlinedSubtitleData=text("₹341");
+        crystal.subtitle2=null;crystal.subtitle=null;
+        var nativeCard=OrderCardReader.read(order);
+        ok(nativeCard.row!=null&&nativeCard.row.date==null&&nativeCard.row.monthDay.equals(java.time.MonthDay.of(11,10)));
+        ok(nativeCard.row.amount.compareTo(new java.math.BigDecimal("341"))==0);
+        System.out.println("Native-shaped nested card fixtures and observed yearless format passed");
     }
 }

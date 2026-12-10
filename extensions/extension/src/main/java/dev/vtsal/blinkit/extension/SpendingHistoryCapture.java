@@ -126,7 +126,7 @@ public final class SpendingHistoryCapture {
         Set<String> conflicts=new HashSet<>();
         for(SpendingLedger.Row row:input){
             SpendingLedger.Row old=unique.put(row.id,row);
-            if(old!=null&&(!Objects.equals(old.date,row.date)||!sameAmount(old.amount,row.amount)))conflicts.add(row.id);
+            if(old!=null&&(!Objects.equals(old.monthDay,row.monthDay)||!Objects.equals(old.date,row.date)||!sameAmount(old.amount,row.amount)))conflicts.add(row.id);
         }
         for(String id:conflicts)unique.remove(id);
         return new ParsedPage(new ArrayList<>(unique.values()),source,scan.unknown+conflicts.size(),scan.shapes,call(page,"S4"));

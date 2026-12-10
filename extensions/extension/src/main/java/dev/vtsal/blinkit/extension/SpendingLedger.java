@@ -14,8 +14,10 @@ public final class SpendingLedger {
     private static final Locale IN=new Locale("en","IN");
     private final LinkedHashMap<String,Row> rows=new LinkedHashMap<>();
     public static final class Row {
-        public final String id;public final LocalDate date;public final BigDecimal amount;
-        private Row(String id,LocalDate date,BigDecimal amount){this.id=id;this.date=date;this.amount=amount;}
+        public final String id;public final LocalDate date;public final MonthDay monthDay;public final BigDecimal amount;
+        private Row(String id,LocalDate date,BigDecimal amount){this(id,date,date==null?null:MonthDay.from(date),amount);}
+        private Row(String id,LocalDate date,MonthDay day,BigDecimal amount){this.id=id;this.date=date;this.monthDay=day;this.amount=amount;}
+        public String dateKey(){return date!=null?date.toString():monthDay!=null?monthDay.toString():"";}
     }
     public static final class Totals {
         public final BigDecimal amount;public final int count;
@@ -61,15 +63,47 @@ public final class SpendingLedger {
         LocalDate day=date(date);BigDecimal value=amount(amount);
         return day==null||value==null?null:new Row(key,day,value);
     }
+    /** Accept a confirmed delivered order whose native card omits the year.
+     * Never insert an invented full date into the persisted ledger. */
+    public static Row yearless(Object id,MonthDay day,Object rawAmount){
+        String key=identity(id);BigDecimal value=amount(rawAmount);
+        return key==null||day==null||value==null?null:new Row(key,null,day,value);
+    }
+    public static Row fromCache(String id,String dateKey,String amount){
+        if(dateKey.startsWith("--")){
+            try{return yearless(id,MonthDay.parse(dateKey),amount);}catch(DateTimeException e){return null;}
+        }
+        return parse(id,dateKey,amount,"Delivered");
+    }
+    public static int missingYears(Collection<Row> records){
+        int n=0;for(Row r:records)if(r.amount!=null&&r.date==null)n++;return n;
+    }
+    /** UI-only approximation: most recent occurrence of each day/month at
+     * or before the snapshot date. Does not establish true order year.
+     * Never use this projection for the loaded order total or cache. */
+    public static List<Row> estimateDates(Collection<Row> records,LocalDate asOf){
+        List<Row> out=new ArrayList<>();
+        for(Row r:records){
+            if(r.date!=null||r.amount==null||r.monthDay==null){out.add(r);continue;}
+            LocalDate chosen=null;
+            for(int y=asOf.getYear();y>=2013;y--){
+                if(!r.monthDay.isValidYear(y))continue;
+                LocalDate candidate=r.monthDay.atYear(y);
+                if(!candidate.isAfter(asOf)){chosen=candidate;break;}
+            }
+            out.add(chosen==null?r:new Row(r.id,chosen,r.amount));
+        }
+        return out;
+    }
     public void clear(){rows.clear();}
     public void merge(Collection<Row> records){for(Row r:records){if(r!=null)rows.put(r.id,r);}}
     public List<Row> delivered(){
-        List<Row> out=new ArrayList<>();for(Row r:rows.values())if(r.date!=null&&r.amount!=null)out.add(r);
-        out.sort(Comparator.comparing((Row r)->r.date).reversed());return out;
+        List<Row> out=new ArrayList<>();for(Row r:rows.values())if(r.amount!=null)out.add(r);
+        return out;
     }
     public static Totals totals(Collection<Row> rows,LocalDate from,LocalDate until){
         BigDecimal sum=BigDecimal.ZERO;int n=0;
-        for(Row r:rows)if(r.date!=null&&r.amount!=null&&(from==null||!r.date.isBefore(from))&&(until==null||r.date.isBefore(until))){sum=sum.add(r.amount);n++;}
+        for(Row r:rows)if(r.amount!=null&&((from==null&&until==null)||(r.date!=null&&(from==null||!r.date.isBefore(from))&&(until==null||r.date.isBefore(until))))){sum=sum.add(r.amount);n++;}
         return new Totals(sum,n);
     }
 }

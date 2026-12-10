@@ -27,6 +27,22 @@ public final class SpendingLedgerTest{
         check(SpendingLedger.totals(l.delivered(),LocalDate.of(2025,12,1),null).value().equals("—"));
         check(SpendingLedger.identity("0")==null);
         l.clear();check(l.delivered().isEmpty());
+        var u=SpendingLedger.yearless("7",java.time.MonthDay.of(11,10),"₹341");
+        var v=SpendingLedger.yearless("8",java.time.MonthDay.of(12,31),"₹100");
+        l.merge(Arrays.asList(u,v,u));
+        check(l.delivered().size()==2&&SpendingLedger.missingYears(l.delivered())==2);
+        check(SpendingLedger.totals(l.delivered(),null,null).amount.compareTo(new BigDecimal("441"))==0);
+        check(SpendingLedger.totals(l.delivered(),LocalDate.of(2026,11,1),LocalDate.of(2026,12,1)).count==0);
+        var estimates=SpendingLedger.estimateDates(l.delivered(),LocalDate.of(2026,12,10));
+        check(estimates.get(0).date.equals(LocalDate.of(2026,11,10)));
+        check(estimates.get(1).date.equals(LocalDate.of(2025,12,31)));
+        check(SpendingLedger.totals(estimates,LocalDate.of(2026,11,1),LocalDate.of(2026,12,1)).amount.compareTo(new BigDecimal("341"))==0);
+        check(u.date==null&&u.dateKey().equals("--11-10"));
+        check(SpendingLedger.fromCache("7",u.dateKey(),"₹341").date==null);
+        check(SpendingLedger.fromCache("7","--02-30","₹341")==null);
+        check(SpendingLedger.estimateDates(Arrays.asList(SpendingLedger.yearless("9",java.time.MonthDay.of(2,29),"₹50")),LocalDate.of(2026,12,10)).get(0).date.equals(LocalDate.of(2024,2,29)));
+        l.merge(Arrays.asList(SpendingLedger.parse("7",null,null,"Cancelled")));
+        check(SpendingLedger.totals(l.delivered(),null,null).amount.compareTo(new BigDecimal("100"))==0);
         System.out.println("16 spending-ledger parsing, cancellation, duplicate and period cases passed");
     }
 }

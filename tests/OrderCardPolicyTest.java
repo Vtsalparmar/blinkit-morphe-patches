@@ -17,7 +17,7 @@ public final class OrderCardPolicyTest{
         ok(b.row()!=null);
         ok(card("Delivered","10 Nov 2025","₹341","₹100").row()==null);
         ok(card("Delivered","10 Nov 2025","11 Nov 2025","₹341").row()==null);
-        ok(card("Delivered","10 Nov","₹341").row()==null);
+        ok(card("Delivered","10 Nov","₹341").row()!=null&&card("Delivered","10 Nov","₹341").row().date==null);
         ok(card("Delivered","10 Nov 2025","₹100 saved").row()==null);
         ok(card("Will be delivered","10 Nov 2025","₹341").row()==null);
         ok(card("Delivered","10 Nov 2025","₹341","Partially refunded").row()==null);
@@ -39,13 +39,20 @@ public final class OrderCardPolicyTest{
         ok(card("Delivered in 8 mins - 10 Nov 2025","₹341").row()!=null);
         ok(card("Order was delivered.","10 Nov 2025","₹341").row()!=null);
         ok(card("Delivered","Yesterday","₹341").row()!=null);
-        ok(card("Delivered","10 Nov, 12:10 PM","₹341").row()==null);
+        ok(card("Delivered","10 Nov, 12:10 PM","₹341").row()!=null&&card("Delivered","10 Nov, 12:10 PM","₹341").row().monthDay.equals(java.time.MonthDay.of(11,10)));
         ok(card("Delivered","10 Nov 2025","₹341","Refund pending").row()==null);
         ok(card("Expected delivery in 8 mins","10 Nov 2025","₹341").row()==null);
         var metadata=card("₹341");metadata.explicitDate("2025-11-10");metadata.explicitStatus("ORDER_DELIVERED");ok(metadata.row()!=null);
         String template=OrderCardPolicy.template("Delivered in 8 mins · 10 Nov 2025 · ₹341 PrivateName 998877");
         ok(template.contains("delivered in # mins")&&template.contains("<month>")&&template.contains("<word>"));
         ok(!template.contains("341")&&!template.contains("2025")&&!template.contains("PrivateName")&&!template.contains("998877"));
-        System.out.println("Scoped card policy, native text format and redaction cases passed");
+        var missing=card("₹341","10 Nov, 12:10 pm");missing.explicitStatus("delivered");
+        ok(missing.row()!=null&&missing.row().date==null);
+        ok(card("Delivered","30 Feb, 12:10 PM","₹341").row()==null);
+        ok(card("Delivered","10 Nov","11 Nov","₹341").row()==null);
+        ok(card("Delivered","10 Nov","11 Nov 2025","₹341").row()==null);
+        ok(card("Delivered","10 Nov","10 Nov 2025","₹341").row().date.equals(LocalDate.of(2025,11,10)));
+        ok(card("Cancelled","10 Nov, 12:10 PM","₹341").row().amount==null);
+        System.out.println("Scoped card policy, yearless native dates and redaction cases passed");
     }
 }

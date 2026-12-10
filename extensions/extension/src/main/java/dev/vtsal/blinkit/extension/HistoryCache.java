@@ -47,7 +47,7 @@ final class HistoryCache{
             SpendingLedger ledger=new SpendingLedger();List<SpendingLedger.Row> rows=new ArrayList<>();
             for(int i=0;i<a.length();i++){
                 JSONArray r=a.getJSONArray(i);
-                SpendingLedger.Row row=SpendingLedger.parse(r.getString(0),r.getString(1),"INR "+r.getString(2),"Delivered");
+                SpendingLedger.Row row=SpendingLedger.fromCache(r.getString(0),r.getString(1),"INR "+r.getString(2));
                 if(row==null)return null;rows.add(row);
             }
             ledger.merge(rows);
@@ -60,7 +60,7 @@ final class HistoryCache{
         try{
             if(saved.rows.isEmpty()||saved.rows.size()>HistorySyncPolicy.MAX_ROWS)return false;
             JSONArray a=new JSONArray();
-            for(SpendingLedger.Row r:saved.rows){JSONArray x=new JSONArray();x.put(r.id);x.put(r.date.toString());x.put(r.amount.toPlainString());a.put(x);}
+            for(SpendingLedger.Row r:saved.rows){JSONArray x=new JSONArray();x.put(r.id);x.put(r.dateKey());x.put(r.amount.toPlainString());a.put(x);}
             JSONObject j=new JSONObject();j.put("at",saved.timestamp);j.put("pages",saved.pages);j.put("unknown",saved.unknown);j.put("rows",a);
             Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key(true));cipher.updateAAD(account);
             byte[] iv=cipher.getIV();if(iv.length!=12)return false;

@@ -3,6 +3,9 @@ package dev.vtsal.blinkit.extension;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
+import java.time.MonthDay;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.ResolverStyle;
 import java.util.*;
 import java.util.regex.*;
 
@@ -56,6 +59,18 @@ public final class OrderCardPolicy {
             return LocalDate.now(SpendingLedger.ZONE).minusDays(s.toLowerCase(Locale.ROOT).startsWith("yesterday")?1:0);
         return null;
     }
+    private static MonthDay partialDate(String raw){
+        String s=clean(raw).replaceAll("(?i)(?<=\\d)(st|nd|rd|th)\\b","")
+            .replaceAll("(?i)\\bSept\\b","Sep").replaceAll("\\s+"," ");
+        if(!SHORT_DATE.matcher(s).matches())return null;
+        s=s.replaceFirst("(?i)[ ,]+(?:at )?[0-9]{1,2}:[0-9]{2}\\s*(?:am|pm)?$","")
+            .replaceAll("[,/-]+"," ").replaceAll("\\s+"," ").trim();
+        for(String pattern:new String[]{"d MMM","d MMMM","MMM d","MMMM d"}){
+            try{return MonthDay.parse(s,new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT));}
+            catch(java.time.DateTimeException ignored){}
+        }
+        return null;
+    }
     public static String detailId(Object raw){
         if(!(raw instanceof String)||((String)raw).length()>4096)return null;
         try{
@@ -69,6 +84,7 @@ public final class OrderCardPolicy {
         private final Set<String> ids=new HashSet<>();
         private final Set<BigDecimal> amounts=new HashSet<>();
         private final Set<LocalDate> dates=new HashSet<>();
+        private final Set<MonthDay> partialDates=new HashSet<>();
         private boolean delivered,excluded,ambiguous,missingYear;
         public void id(Object raw){String i=SpendingLedger.identity(raw);if(i!=null)ids.add(i);}
         public void action(Object raw){String i=detailId(raw);if(i!=null)ids.add(i);}
@@ -83,8 +99,12 @@ public final class OrderCardPolicy {
             if(raw instanceof String){
                 LocalDate d=displayedDate((String)raw);
                 if(d!=null)dates.add(d);
-                else if(SHORT_DATE.matcher(clean((String)raw)).matches())missingYear=true;
+                else recordPartial((String)raw);
             }
+        }
+        private boolean recordPartial(String raw){
+            MonthDay md=partialDate(raw);if(md==null)return false;
+            missingYear=true;partialDates.add(md);return true;
         }
         public void explicitStatus(Object raw){
             if(raw instanceof String){
@@ -107,7 +127,7 @@ public final class OrderCardPolicy {
                 LocalDate d=displayedDate(datePart);
                 if(d!=null||SHORT_DATE.matcher(datePart).matches()){
                     explicitStatus(state);
-                    if(d!=null)dates.add(d);else missingYear=true;
+                    if(d!=null)dates.add(d);else recordPartial(datePart);
                     return;
                 }
             }
@@ -115,7 +135,7 @@ public final class OrderCardPolicy {
             String datePart=date.matches()?date.group(1):s;
             LocalDate d=displayedDate(datePart);
             if(d!=null){dates.add(d);return;}
-            if(SHORT_DATE.matcher(datePart).matches()){missingYear=true;return;}
+            if(recordPartial(datePart))return;
             Matcher amount=AMOUNT_PREFIX.matcher(s);
             BigDecimal v=SpendingLedger.amount(amount.matches()?amount.group(1):s);
             if(v!=null){amounts.add(v.stripTrailingZeros());return;}
@@ -134,8 +154,14 @@ public final class OrderCardPolicy {
             if(ambiguous||ids.size()!=1||delivered&&excluded)return null;
             String id=ids.iterator().next();
             if(excluded)return SpendingLedger.parse(id,null,null,"Cancelled");
-            if(!delivered||dates.size()!=1||amounts.size()!=1)return null;
-            return SpendingLedger.parse(id,dates.iterator().next().toString(),"INR "+amounts.iterator().next().toPlainString(),"Delivered");
+            if(!delivered||dates.size()>1||partialDates.size()>1||amounts.size()!=1)return null;
+            String amount="INR "+amounts.iterator().next().toPlainString();
+            if(dates.size()==1){
+                LocalDate exact=dates.iterator().next();
+                if(!partialDates.isEmpty()&&!partialDates.contains(MonthDay.from(exact)))return null;
+                return SpendingLedger.parse(id,exact.toString(),amount,"Delivered");
+            }
+            return partialDates.size()==1?SpendingLedger.yearless(id,partialDates.iterator().next(),amount):null;
         }
         // Counts/booleans only; never return raw IDs, prices, dates or text.
         public String shape(){

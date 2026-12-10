@@ -57,3 +57,16 @@ assert 'addRow("Insights",' not in settings
 assert 'applied.getBoolean(PREFIX+key,false)&&p.getBoolean(key,true)' in runtime
 assert 'p.edit().putBoolean(key,value).apply()' in runtime
 print("All 14 patches default ON; merged Insights toggle and applied-patch runtime defaults verified")
+
+profile=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/NativeProfileSettings.java").read_text()
+legacy=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ProfileSettingsEntry.java").read_text()
+experience=Path("patches/src/main/kotlin/dev/vtsal/blinkit/patches/ExperiencePatches.kt").read_text()
+assert "ProfileEntryAssets.install()" in experience
+assert "localMedia(false),null,localMedia(true)" in profile
+assert 'newInstance("image",null,data,null,null)' in profile
+assert "ProfileEntryArtwork.addLegacyIcon(row)" in legacy
+assert "NativeProfileSettings.install(app)" in legacy
+with zipfile.ZipFile(sys.argv[1]) as z:
+    assert b"community_profile_" in z.read("extensions/extension.mpe")
+    assert b"ProfileEntryAssets" in z.read("classes.dex")
+print("Local profile entry artwork and native/legacy wiring verified")

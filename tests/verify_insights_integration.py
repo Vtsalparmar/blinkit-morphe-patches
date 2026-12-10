@@ -1,0 +1,23 @@
+from pathlib import Path
+import re
+
+base = Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension")
+sources = {p.name: p.read_text() for p in base.glob("*.java")}
+controller = sources["SpendingDashboardActivity.java"]
+nav = sources["InsightsNavigation.java"]
+settings = sources["PatchSettingsActivity.java"]
+sync = sources["NativeHistorySync.java"]
+patch = Path("patches/src/main/kotlin/dev/vtsal/blinkit/patches/SpendingDashboardPatch.kt").read_text()
+# Regression guards for the Activity-to-controller migration. Actual
+# compilation and physical device navigation are separate checks.
+assert "extends Activity" not in controller
+assert "instanceof SpendingDashboardActivity" not in "".join(sources.values())
+assert "SpendingDashboardActivity.class" not in "".join(sources.values())
+assert "InsightsNavigation.open(this)" not in settings
+assert "onInsightsOpened()" in controller and "static void onInsightsOpened()" in sync
+assert "startActivity(" not in nav
+assert "new SpendingDashboardActivity(activity,mount" in nav
+assert "InsightsNavigation.tab(" not in controller
+assert "beforeNativeTab" in patch and "consumeBack" in patch
+assert 'createElement("activity")' not in patch
+print("Insights Activity migration and native navigation source guards passed")

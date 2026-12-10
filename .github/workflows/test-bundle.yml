@@ -65,6 +65,8 @@ jobs:
           mkdir -p /tmp/blinkit-shopping-habits
           javac -d /tmp/blinkit-shopping-habits extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ShoppingHabits.java tests/ShoppingHabitsTest.java
           java -cp /tmp/blinkit-shopping-habits ShoppingHabitsTest
+      - name: Verify Insights integration source contracts
+        run: python3 tests/verify_insights_integration.py
       - name: Build Blinkit 0.0.4 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -87,7 +89,7 @@ jobs:
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.4-alpha20-mpp
+          name: blinkit-0.0.4-alpha21-mpp
           path: release-staging/patches-0.0.4.mpp
           if-no-files-found: error
           retention-days: 14

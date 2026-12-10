@@ -54,7 +54,7 @@ public final class NativeHistorySync{
                 if(++started==1){foreground=true;if(RuntimePreferences.showDashboard())MAIN.postDelayed(START,1000);}
             }
             @Override public void onActivityResumed(Activity a){
-                if(RuntimePreferences.showDashboard()&&("com.blinkit.home.HomeActivity".equals(a.getClass().getName())||a instanceof SpendingDashboardActivity)&&!running&&snapshot==null){
+                if(RuntimePreferences.showDashboard()&&"com.blinkit.home.HomeActivity".equals(a.getClass().getName())&&!running&&snapshot==null){
                     MAIN.removeCallbacks(START);MAIN.postDelayed(START,800);
                 }
             }
@@ -74,6 +74,11 @@ public final class NativeHistorySync{
         });
     }
     public static void request(){MAIN.post(()->start(true));}
+    static void onInsightsOpened(){
+        if(foreground&&RuntimePreferences.showDashboard()&&!running&&snapshot==null){
+            MAIN.removeCallbacks(START);MAIN.postDelayed(START,100);
+        }
+    }
     static void addListener(Runnable listener){listeners.add(listener);}
     static void removeListener(Runnable listener){listeners.remove(listener);}
     private static void notifyUI(){for(Runnable r:new ArrayList<>(listeners))try{r.run();}catch(RuntimeException ignored){}}
@@ -136,7 +141,7 @@ public final class NativeHistorySync{
     }
     static String details(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
-        return "Alpha 20 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+        return "Alpha 21 · "+status()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
             "\nCached orders: "+rows().size()+"\nOrders missing year: "+SpendingLedger.missingYears(rows())+"\nYear inference: newest-first sequence, anchored to scan date\nUnresolved order years: "+SpendingLedger.missingYears(SpendingLedger.estimateDates(rows(),snapshotDate()))+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
             "\nTotals use delivered order values from available history.\nModel types / redacted field formats:\n"+String.join("\n",shapes);
     }

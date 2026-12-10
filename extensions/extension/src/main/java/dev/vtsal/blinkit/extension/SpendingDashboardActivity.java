@@ -57,7 +57,7 @@ final class SpendingDashboardActivity {
     SpendingDashboardActivity(Activity activity,android.widget.FrameLayout mount,Runnable onClose){
         this.activity=activity;this.mount=mount;this.onClose=onClose;
     }
-    void attach(){dark=SettingsStyle.dark(activity);render();NativeHistorySync.addListener(syncListener);}
+    void attach(){dark=SettingsStyle.dark(activity);render();NativeHistorySync.addListener(syncListener);NativeHistorySync.onInsightsOpened();}
     void dispose(){
         if(disposed)return;disposed=true;NativeHistorySync.removeListener(syncListener);
         if(periodDialog!=null)periodDialog.dismiss();

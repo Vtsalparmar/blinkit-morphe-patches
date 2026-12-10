@@ -142,7 +142,7 @@ public final class InsightsNavigation {
         final View[] original=new View[4];final boolean[] selected=new boolean[4];
         final Map<View,Integer> accessibility=new IdentityHashMap<>();
         SpendingDashboardActivity dashboard;View local;Object backCallback;
-        boolean lifecycleRegistered,drawRegistered,selectionChanged;
+        boolean lifecycleRegistered,drawRegistered,selectionChanged,stockSelected;
         Session(Activity activity,FrameLayout content,ViewGroup bar){
             this.activity=activity;this.content=content;this.bar=bar;mount=new FrameLayout(activity);
             mount.setClickable(true);mount.setFocusable(true);
@@ -163,7 +163,7 @@ public final class InsightsNavigation {
             dashboard=new SpendingDashboardActivity(activity,mount,InsightsNavigation::close);dashboard.attach();
             content.getViewTreeObserver().addOnPreDrawListener(this);drawRegistered=true;
             activity.getApplication().registerActivityLifecycleCallbacks(this);lifecycleRegistered=true;
-            if(Build.VERSION.SDK_INT>=33)backCallback=Back33.register(activity);
+            if(Build.VERSION.SDK_INT>=33)try{backCallback=Back33.register(activity);}catch(RuntimeException|LinkageError ignored){}
             return true;
         }
         FrameLayout.LayoutParams geometry(){
@@ -201,7 +201,10 @@ public final class InsightsNavigation {
             try{
                 if(!RuntimePreferences.showDashboard()||bar.findViewWithTag(TAG)!=local||activity.isFinishing()||activity.isDestroyed()){close();return true;}
                 FrameLayout.LayoutParams next=geometry();if(next==null){close();return true;}
-                for(int i=0;i<4;i++)if(bar.getChildAt(i)!=original[i]||original[i].isSelected()){close();return true;}
+                for(int i=0;i<4;i++){
+                    if(bar.getChildAt(i)!=original[i]){selectionChanged=false;close();return true;}
+                    if(original[i].isSelected()){stockSelected=true;close();return true;}
+                }
                 FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)mount.getLayoutParams();
                 if(lp.topMargin!=next.topMargin||lp.bottomMargin!=next.bottomMargin){mount.setLayoutParams(next);return false;}
             }catch(RuntimeException|LinkageError e){close();}
@@ -214,7 +217,7 @@ public final class InsightsNavigation {
             if(dashboard!=null)dashboard.dispose();
             if(mount.getParent()==content)content.removeView(mount);
             for(Map.Entry<View,Integer> entry:accessibility.entrySet())entry.getKey().setImportantForAccessibility(entry.getValue());
-            if(selectionChanged){
+            if(selectionChanged&&!stockSelected){
                 for(int i=0;i<4;i++)if(original[i]!=null&&original[i].getParent()==bar)try{original[i].setSelected(selected[i]);}catch(RuntimeException ignored){}
             }
             if(local instanceof LocalTab)styleLocal((LocalTab)local,false);

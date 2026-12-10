@@ -267,7 +267,9 @@ public final class LiveCartValue {
         Snapshot snapshot=read();
         Snapshot old=latest;
         latest=snapshot;
-        if(old.amount!=null&&snapshot.amount!=null&&(!old.equals(snapshot)))CartPillGlow.valueChanged();
+        // Include the first item added to an empty cart; repeated refreshes of
+        // the same snapshot do not restart the pulse.
+        if(snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot))CartPillGlow.valueChanged();
         CartPillGlow.refreshLegacy();
         try{
             if(composeState!=null)setState.invoke(composeState,snapshot);

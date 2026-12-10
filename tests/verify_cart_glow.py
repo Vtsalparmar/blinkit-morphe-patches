@@ -13,6 +13,9 @@ assert "v.getOverlay().remove(halo)" in glow
 assert "now-lastComposeDraw>90" in glow
 assert "ValueAnimator.areAnimatorsEnabled()" in glow
 assert "CartPillGlow.bindLegacy(view)" in cart
-assert "old.amount!=null&&snapshot.amount!=null" in cart
+assert "snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot)" in cart
+assert "NATIVE_PILL_ID=0x7f0b05aa" in glow and "owner.findViewById(NATIVE_PILL_ID)" in glow
+assert 'pill="r"' not in glow and 'pill="d"' not in glow
+assert "Border drawn" in glow and "Modifier failed:" in glow
 assert all(x not in glow for x in ["getDecorView","WindowManager","setBackground(","setPadding(","setLayoutParams("])
 print("Cart border-only drawing, exact modifier, lifecycle and bounded pulse source guards passed")

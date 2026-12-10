@@ -14,7 +14,13 @@ import java.util.*;
 public final class CartPillGlow {
     private static final String PREFIX="com.blinkit.commons.ui.ui.snippets.cartStrip.";
     private static final WeakHashMap<View,Legacy> legacy=new WeakHashMap<>();
-    private static final long PULSE_MS=420;
+    private static final long PULSE_MS=520;
+    // Original cart_strip_v3.xml and cart_strip_3d.xml share this exact inner container.
+    private static final int NATIVE_PILL_ID=0x7f0b05aa;
+    private static String composeStage="Not bound",legacyStage="Not bound";
+    static String diagnostic(){return "Compose: "+composeStage+" · Views: "+legacyStage;}
+    private static void composeReport(String stage){if(!stage.equals(composeStage)){composeStage=stage;android.util.Log.i("BlinkitCartGlow","Compose: "+stage);}}
+    private static void legacyReport(String stage){if(!stage.equals(legacyStage)){legacyStage=stage;android.util.Log.i("BlinkitCartGlow","Views: "+stage);}}
     private static long changedAt,lastComposeDraw;
     private static Object frameState,drawCallback,unit;
     private static Method modifierFactory,drawContent,scopeSize,density,drawContext,canvasGetter,nativeCanvas,stateGet,stateSet;
@@ -23,7 +29,7 @@ public final class CartPillGlow {
     static void valueChanged(){
         changedAt=SystemClock.uptimeMillis();
         // Wake only an existing draw observer, not a screen or window overlay.
-        if(frameState!=null&&changedAt-lastComposeDraw<150)
+        if(frameState!=null&&lastComposeDraw>0&&changedAt-lastComposeDraw<150)
             try{stateSet.invoke(frameState,changedAt);}catch(ReflectiveOperationException|RuntimeException ignored){}
     }
     private static boolean animating(long now){return changedAt>0&&now>=changedAt&&now-changedAt<PULSE_MS&&ValueAnimator.areAnimatorsEnabled();}
@@ -31,7 +37,7 @@ public final class CartPillGlow {
     private static boolean dimensions(float w,float h,float d){
         return d>0&&Float.isFinite(w)&&Float.isFinite(h)&&h>=24*d&&h<=104*d&&w>=h*1.65f;
     }
-    // All strokes are confined to the outermost 3dp inside the pill.
+    // All strokes are confined to approximately the outermost 3dp inside the pill.
     // Preserve original background, layout, clip, thumbnails and hit target.
     private static void paint(Canvas canvas,float w,float h,float d,float pulse){
         if(!dimensions(w,h,d))return;
@@ -39,16 +45,16 @@ public final class CartPillGlow {
         try{
             canvas.clipRect(0,0,w,h);
             Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setStyle(Paint.Style.STROKE);
-            p.setShader(new LinearGradient(0,0,w,h,new int[]{0xff7cf5bb,0xffb2eaaa,0xfff1e88b},null,Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(0,0,w,h,new int[]{0xff65f5c2,0xff9df6aa,0xffffef9f},null,Shader.TileMode.CLAMP));
             RectF r=new RectF();
             for(int i=3;i>=1;i--){
                 float inset=(.45f+i*.55f)*d;
                 r.set(inset,inset,w-inset,h-inset);
-                p.setStrokeWidth((.55f+i*.35f)*d);p.setAlpha(Math.round(6+(3-i)*5+pulse*12));
+                p.setStrokeWidth((.65f+i*.40f)*d);p.setAlpha(Math.round(16+(3-i)*9+pulse*18));
                 canvas.drawRoundRect(r,r.height()/2,r.height()/2,p);
             }
-            float inset=.55f*d;r.set(inset,inset,w-inset,h-inset);
-            p.setStrokeWidth(.8f*d);p.setAlpha(Math.round(100+pulse*62));
+            float inset=.9f*d;r.set(inset,inset,w-inset,h-inset);
+            p.setStrokeWidth(1.35f*d);p.setAlpha(Math.round(185+pulse*65));
             canvas.drawRoundRect(r,r.height()/2,r.height()/2,p);
         }finally{canvas.restoreToCount(save);}
     }
@@ -77,12 +83,13 @@ public final class CartPillGlow {
                         long packed=((Number)scopeSize.invoke(draw)).longValue();
                         float w=Float.intBitsToFloat((int)(packed>>>32)),h=Float.intBitsToFloat((int)packed);
                         float d=((Number)density.invoke(draw)).floatValue();
-                        if(!dimensions(w,h,d))return unit;
+                        if(!dimensions(w,h,d)){composeReport("Unsupported pill bounds");return unit;}
                         Canvas canvas=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(draw)));
                         long now=SystemClock.uptimeMillis();lastComposeDraw=now;
                         paint(canvas,w,h,d,pulse(now));
+                        composeReport("Border drawn");
                         if(animating(now))requestFrame();
-                    }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+                    }catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Draw failed: "+e.getClass().getSimpleName());}
                     return unit;
                 case "hashCode":return System.identityHashCode(proxy);
                 case "equals":return args!=null&&args.length==1&&proxy==args[0];
@@ -93,8 +100,8 @@ public final class CartPillGlow {
     }
     public static Object composeModifier(Object stock){
         if(stock==null)return stock;
-        try{prepareCompose();return modifierFactory.invoke(null,stock,drawCallback);}
-        catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return stock;}
+        try{prepareCompose();Object modified=modifierFactory.invoke(null,stock,drawCallback);if(!"Border drawn".equals(composeStage))composeReport("Modifier attached");return modified;}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Modifier failed: "+e.getClass().getSimpleName());return stock;}
     }
     private static void requestFrame(){
         if(framePending)return;framePending=true;
@@ -114,19 +121,20 @@ public final class CartPillGlow {
             View owner=label;
             for(int i=0;i<12&&owner!=null;i++){
                 String name=owner.getClass().getName();
-                String binding=null,pill=null;
-                if(name.equals(PREFIX+"cartStripV2.CartStripV2")){binding="a";pill="d";}
-                if(name.equals(PREFIX+"cartStripV3.CartStripV3")){binding="c";pill="d";}
-                if(name.equals(PREFIX+"cartStrip3D.CartStrip3D")){binding="b";pill="r";}
-                if(binding!=null){
-                    Object candidate=field(field(owner,binding),pill);
-                    if(!(candidate instanceof View))return;
+                boolean v2=name.equals(PREFIX+"cartStripV2.CartStripV2");
+                boolean v3=name.equals(PREFIX+"cartStripV3.CartStripV3");
+                boolean threeD=name.equals(PREFIX+"cartStrip3D.CartStrip3D");
+                if(v2||v3||threeD){
+                    // V3 j.d is the arrow view; 3D h.r is also the arrow.
+                    // Use the verified XML container ID, not recycled binding fields.
+                    Object candidate=v2?field(field(owner,"a"),"d"):owner.findViewById(NATIVE_PILL_ID);
+                    if(!(candidate instanceof android.view.ViewGroup)){legacyReport("Pill container unavailable");return;}
                     View target=(View)candidate;
                     View walk=label;
                     while(walk!=null&&walk!=target)walk=walk.getParent() instanceof View?(View)walk.getParent():null;
-                    if(walk!=target)return;
+                    if(walk!=target){legacyReport("Label outside verified pill");return;}
                     Legacy watch=legacy.get(target);
-                    if(watch==null){watch=new Legacy(target,label);legacy.put(target,watch);target.addOnAttachStateChangeListener(watch);}
+                    if(watch==null){watch=new Legacy(target,label);legacy.put(target,watch);target.addOnAttachStateChangeListener(watch);legacyReport(v2?"V2 pill bound":v3?"V3 pill bound":"3D pill bound");}
                     else watch.label=new WeakReference<>(label);
                     if(target.isAttachedToWindow())watch.attach(target);
                     watch.update();return;
@@ -157,11 +165,11 @@ public final class CartPillGlow {
             View v=pill.get();if(v==null)return;
             try{
                 boolean show=visible();
-                if(show&&!added){v.getOverlay().add(halo);added=true;}
-                if(!show&&added){v.getOverlay().remove(halo);added=false;}
+                if(show&&!added){v.getOverlay().add(halo);added=true;legacyReport("Border attached");}
+                if(!show&&added){v.getOverlay().remove(halo);added=false;legacyReport("Pill hidden");}
                 if(show){
                     if(halo.getBounds().width()!=v.getWidth()||halo.getBounds().height()!=v.getHeight())halo.setBounds(0,0,v.getWidth(),v.getHeight());
-                    if(animating(SystemClock.uptimeMillis()))halo.invalidateSelf();
+                    if(animating(SystemClock.uptimeMillis())){halo.invalidateSelf();v.postInvalidateOnAnimation();}
                 }
             }catch(RuntimeException ignored){}
         }
@@ -179,6 +187,7 @@ public final class CartPillGlow {
             View v=watch.pill.get();if(v==null||!watch.visible())return;
             long now=SystemClock.uptimeMillis();
             paint(c,getBounds().width(),getBounds().height(),v.getResources().getDisplayMetrics().density,pulse(now));
+            legacyReport("Border drawn");
             if(animating(now))v.postInvalidateOnAnimation();
         }
         @Override public void setAlpha(int a){}

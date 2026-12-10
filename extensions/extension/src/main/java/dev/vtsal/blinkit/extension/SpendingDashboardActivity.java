@@ -109,7 +109,7 @@ public final class SpendingDashboardActivity extends Activity {
         LinearLayout hero=card(GOLD,12),top=horizontal(),numbers=vertical();weight(top,numbers);
         text(numbers,missingYears>0?(estimateYears?"This month · estimated":"This month · dated only"):"This month · loaded",12,heroMuted,false);
         text(numbers,display(month,monthZero),36,heroInk,true);
-        TextView unknown=txt(loaded.count==0?"Automatic sync":missingYears>0?(estimateYears?"Estimated dates · tap":"Dated orders only · tap"):"Loaded orders · before refunds",11,0xfff0f8dc,true);unknown.setBackground(SettingsStyle.rounded(this,0xff315631,20));unknown.setPadding(dp(8),dp(5),dp(8),dp(5));numbers.addView(unknown,new LinearLayout.LayoutParams(-2,-2));if(missingYears>0)click(unknown,this::yearOptions);
+        TextView unknown=txt(loaded.count==0?"Automatic sync":missingYears>0?(estimateYears?"Estimated dates · tap":"Dated orders only · tap"):"Order history",11,0xfff0f8dc,true);unknown.setBackground(SettingsStyle.rounded(this,0xff315631,20));unknown.setPadding(dp(8),dp(5),dp(8),dp(5));numbers.addView(unknown,new LinearLayout.LayoutParams(-2,-2));if(missingYears>0)click(unknown,this::yearOptions);
         top.addView(new DashboardGlyph(this,8,heroInk),new LinearLayout.LayoutParams(dp(65),dp(65)));
         hero.addView(top);
         if(loaded.count>0){
@@ -134,8 +134,9 @@ public final class SpendingDashboardActivity extends Activity {
         chart.addView(heading);
         chartBody=vertical();add(chart,chartBody,3);updateFilters();add(main,chart,8);
         LinearLayout life=card(GREEN,12),lifeRow=horizontal(),lifeText=vertical();
-        text(lifeText,"Loaded order value",12,0xffb3d6bd,false);text(lifeText,display(loaded,false),28,0xfff1f8e9,true);text(lifeText,loaded.count==0?"Lifetime total not verified":loaded.count+" delivered orders · before refunds",12,0xffbfdfc6,false);
-        if(loaded.count>0)text(lifeText,"Average across loaded orders: "+loaded.average(),11,0xffbfdfc6,false);
+        text(lifeText,"Lifetime spending",12,0xffb3d6bd,false);text(lifeText,display(loaded,false),28,0xfff1f8e9,true);text(lifeText,loaded.count==0?"Waiting for order history":loaded.count+" delivered orders",12,0xffbfdfc6,false);
+        if(loaded.count>0)text(lifeText,"Average order: "+loaded.average(),11,0xffbfdfc6,false);
+        if(loaded.count>0&&!scanComplete)text(lifeText,"History sync incomplete",10,0xffbfdfc6,false);
         weight(lifeRow,lifeText);lifeRow.addView(new DashboardGlyph(this,9,0xffbfdfc6),new LinearLayout.LayoutParams(dp(57),dp(57)));life.addView(lifeRow);add(main,life,8);
         LinearLayout actions=horizontal();weight(actions,action("Calendar",7,this::calendar));gap(actions,8);weight(actions,action("Sync now",6,NativeHistorySync::request));add(main,actions,8);
         TextView note=txt(NativeHistorySync.status()+"\nTap for sync details",11,muted,false);note.setGravity(Gravity.CENTER);click(note,this::diagnostics);add(main,note,8);
@@ -152,7 +153,7 @@ public final class SpendingDashboardActivity extends Activity {
     private String display(SpendingLedger.Totals t,boolean zero){return SpendingPresentation.money(SpendingPresentation.visible(t,zero));}
     private void yearOptions(){
         new AlertDialog.Builder(this).setTitle("Order years missing")
-            .setMessage("Blinkit omits the year for "+missingYears+" loaded orders. Estimated mode assigns each day/month its most recent occurrence before the sync date. Older orders may belong to another year. The monthly/yearly totals, comparison, counts, chart and calendar are estimates, not verified period totals. ₹0 means no matching delivered orders in the scanned history and N/A means unavailable. Loaded order value is unaffected and does not deduct unverified refunds.")
+            .setMessage("Blinkit omits the year for "+missingYears+" loaded orders. Estimated mode assigns each day/month its most recent occurrence before the sync date. Older orders may belong to another year. The monthly/yearly totals, comparison, counts, chart and calendar are estimates, not verified period totals. ₹0 means no matching delivered orders in the scanned history and N/A means unavailable. Lifetime spending is the sum of delivered order values across the available order history.")
             .setPositiveButton(estimateYears?"Use dated orders only":"Show estimated years",(dialog,which)->{
                 estimateYears=!estimateYears;getPreferences(MODE_PRIVATE).edit().putBoolean("estimate_order_years",estimateYears).apply();render();
             }).setNegativeButton("Close",null).show();
@@ -181,7 +182,7 @@ public final class SpendingDashboardActivity extends Activity {
         }
         if(buckets.isEmpty()){text(chartBody,"No full dates available · tap date option above",12,muted,false);return;}
         Trend trend=new Trend(buckets);chartBody.addView(trend,new LinearLayout.LayoutParams(-1,dp(126)));
-        text(chartBody,missingYears>0?(estimateYears?"Estimated dates · loaded orders only":"Dated orders only · incomplete"):"Loaded orders only · before refunds",10,muted,false);
+        text(chartBody,missingYears>0?(estimateYears?"Estimated dates · loaded orders only":"Dated orders only · incomplete"):"Order history",10,muted,false);
         text(chartBody,"Tap a bar for details · N/A = unavailable",10,muted,false);
     }
     private static final class Bucket{
@@ -202,7 +203,7 @@ public final class SpendingDashboardActivity extends Activity {
             .setMessage("Order value: "+SpendingPresentation.money(b.amount)+"\nDelivered orders: "+SpendingPresentation.count(b.total,b.zero)+
                 "\nAverage order: "+(b.total.count>0?b.total.average():b.zero?"No orders":"N/A")+"\nPrevious "+(b.yearly?"year":"month")+": "+SpendingPresentation.money(b.prior)+
                 "\nChange: "+diff+(pct.isEmpty()?"":" ("+pct+")")+"\n\n"+(missingYears>0?(estimateYears?"Date years estimated. ":"Only fully dated records included. "):"")+
-                "Loaded history only; current period is so far. Refunds are not deducted.")
+                "Available order history; current period is so far.")
             .setPositiveButton("OK",null).show();
     }
     private View action(String title,int icon,Runnable run){
@@ -212,7 +213,7 @@ public final class SpendingDashboardActivity extends Activity {
     }
     private void loadOrders(){
         new AlertDialog.Builder(this).setTitle("Sync order history")
-            .setMessage("Insights automatically syncs on app opening. You can retry now or open native history as a fallback. Loaded amounts may be partial and do not account for unverified refunds.")
+            .setMessage("Insights automatically syncs on app opening. You can retry now or open native history as a fallback. Totals update from the available order history.")
             .setPositiveButton("Sync now",(d,w)->NativeHistorySync.request())
             .setNeutralButton("Open history",(d,w)->navigate(1)).setNegativeButton("Cancel",null).show();
     }

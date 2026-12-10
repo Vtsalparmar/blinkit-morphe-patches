@@ -17,7 +17,8 @@ assert "pillClip.index < pillBackground.index" in patch
 assert glow.count("drawContent.invoke(draw)")==1
 assert 'getField("a").get(null)' in glow
 assert "Paint.Style.STROKE" not in glow and "paint(canvas,w,h" not in glow
-assert "dist/1.6" in glow and "edge=edge*edge*(3-2*edge)" in glow
+assert "dist/1.6" not in glow and "dist+1.0" in glow
+assert "float feather=.65f*d" in glow and "edge=edge*edge*(3-2*edge)" in glow
 assert "v.getOverlay().remove(halo)" not in glow
 assert "now-lastComposeDraw>90" in glow
 assert "ValueAnimator.areAnimatorsEnabled()" in glow
@@ -28,7 +29,7 @@ assert 'pill="r"' not in glow and 'pill="d"' not in glow
 assert "Outer halo drawn" in glow and "Outer modifier failed:" in glow
 assert "HALO_DP=18f" in glow and "c.clipOutPath(interior)" in glow
 assert "dark?DARK_HALO:LIGHT_HALO" in glow and "Math.exp(-.5*dist*dist/49.0)" in glow
-assert "c.drawBitmap(bitmap" in glow and "if(dist<=0||dist>=pad)continue" in glow
+assert "c.drawBitmap(bitmap" in glow and "if(dist<=-1.0||dist>=pad)continue" in glow
 assert "CartPillGlow.install(app)" in cart and "SettingsStyle.dark(v.getContext())" in glow
 assert "outer(c,w,h,d,pulse(now),1f,dark())" in glow
 assert "parentCandidates.singleOrNull()" in patch and "composeOuterModifier" in patch
@@ -94,3 +95,20 @@ assert 'getMethod("v").invoke(row)' in cart and 'getMethod("I",ImageView.class)'
 assert "CartPillGlow.drawLocal(c,pill)" in local and "clearImages()" in local
 assert "onViewDetachedFromWindow" in local and "removeView(old)" in local
 print("No crisp glow stroke; scoped missing-tab cart rendering and native checkout contracts passed")
+
+# Edge alpha is continuous at the capsule boundary. No hollow ring.
+def edge_alpha(d):
+    if d<=-1 or d>=18:return 0
+    e=min(1,d+1);e=e*e*(3-2*e)
+    return round(192*math.exp(-.5*d*d/49)*min(1,(18-d)/4)*e)
+assert edge_alpha(0)==192 and edge_alpha(.5)>180
+assert edge_alpha(-1)==0 and edge_alpha(-.5)>0
+assert edge_alpha(0)>edge_alpha(4)>edge_alpha(8)>edge_alpha(12)>edge_alpha(18)
+order=(base/"OrderHistoryNavigation.java").read_text()
+assert "LocalCartStrip.attachHistoryController(a,controller)" in order
+assert 'Object root=field(controller,"b"),bar=field(controller,"d")' in local
+assert 'getMethod("getCurrentSelectedTab").invoke(bar)' in local
+assert 'return "Order Again".equalsIgnoreCase(name)' in local
+assert "historyBindings" in local and "if(existing!=null)existing.dispose()" in local
+assert "Cart pill mounted" in local and "Waiting for visible selected history tab" in local
+print("Seamless edge feather and native controller-based Order Again cart guards passed")

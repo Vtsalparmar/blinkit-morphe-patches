@@ -94,13 +94,16 @@ public final class CartPillGlow {
             float px=x+.5f-pad,py=y+.5f-pad;
             double dx=px-Math.max(left,Math.min(right,px)),dy=py-radius;
             double dist=Math.hypot(dx,dy)-radius;
-            if(dist<=0||dist>=pad)continue; // no light inside the native pill
+            // A sub-dp feather overlaps only the antialiased edge. No dark
+            // gap between the stock capsule and the exterior light.
+            if(dist<=-1.0||dist>=pad)continue;
             double falloff=Math.exp(-.5*dist*dist/49.0);
             double taper=Math.min(1.0,(pad-dist)/4.0);
             double s=perimeter(px,py,w,h);
             double weight=frame<0?1.0:flowWeight(s,phase);
-            // Fade in over the first 1.6dp: no sharp luminous rim.
-            double edge=Math.min(1.0,dist/1.6);edge=edge*edge*(3-2*edge);
+            // Fade reaches full intensity AT the edge, not 1.6dp outside.
+            // No stroke is drawn; only the Gaussian light texture.
+            double edge=Math.min(1.0,dist+1.0);edge=edge*edge*(3-2*edge);
             int alpha=(int)Math.round((dark?192:163)*falloff*taper*weight*edge);
             float u=Math.max(0f,Math.min(1f,(px/w*.78f+py/h*.22f)));
             // The stable ambient texture uses the original palette. Moving
@@ -133,7 +136,8 @@ public final class CartPillGlow {
         try{
             c.clipRect(-reach,-reach,w+reach,h+reach);
             Path interior=new Path();
-            interior.addRoundRect(new RectF(0,0,w,h),h/2,h/2,Path.Direction.CW);
+            float feather=.65f*d;
+            interior.addRoundRect(new RectF(feather,feather,w-feather,h-feather),h/2-feather,h/2-feather,Path.Direction.CW);
             c.clipOutPath(interior);
             RectF area=new RectF(-reach,-reach,w+reach,h+reach);
             // A faint steady base plus cross-faded moving light textures.

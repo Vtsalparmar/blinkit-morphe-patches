@@ -36,10 +36,39 @@ final class LocalCartStrip {
     private static final int PILL_ID=0x7f0b05aa;
     private static final String ACTION="com.blinkit.commons.ui.base.action.blinkitaction.models.BlinkitDeeplinkActionData";
     private static final WeakHashMap<View,Binding> bindings=new WeakHashMap<>();
+    private static final WeakHashMap<Activity,WeakReference<Binding>> historyBindings=new WeakHashMap<>();
+    private static String historyStage="Not attached";
+    static String diagnostic(){return historyStage;}
+    private static void reportHistory(String stage){if(!stage.equals(historyStage)){historyStage=stage;android.util.Log.i("BlinkitLocalCart","Order Again: "+stage);}}
+    private static Binding historyBinding(Activity a){WeakReference<Binding> ref=historyBindings.get(a);return ref==null?null:ref.get();}
+    private static Object field(Object o,String name)throws ReflectiveOperationException{Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}
     private LocalCartStrip(){}
+    // The existing Order Again replacement already receives the actual native
+    // controller. Its original DEX fields b and d are the tab content
+    // FrameLayout and BottomNavBar. This path does not depend on fragment
+    // onViewCreated reaching our inset hook.
+    static void attachHistoryController(Activity a,Object controller){
+        if(!HOME.equals(a.getClass().getName())||controller==null||
+            !"com.blinkit.consumerapp.ui.bottomnavbar.i".equals(controller.getClass().getName()))return;
+        try{
+            Object root=field(controller,"b"),bar=field(controller,"d");
+            if(!(root instanceof FrameLayout)||!(bar instanceof View)||!BAR.equals(bar.getClass().getName())){reportHistory("Native controller views unavailable");return;}
+            Binding existing=historyBinding(a);
+            if(existing!=null&&!existing.disposed&&existing.anchor.get()==root&&existing.barRef.get()==bar)return;
+            if(existing!=null)existing.dispose();
+            Binding b=attach(a,(View)root,(View)bar,()->!InsightsNavigation.coveringStockCart(),true);
+            if(b!=null){historyBindings.put(a,new WeakReference<>(b));reportHistory("Controller attached");}
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError e){reportHistory("Controller attachment failed: "+e.getClass().getSimpleName());}
+    }
     static void attachHistory(Activity a,View root){
         if(!HOME.equals(a.getClass().getName())||bindings.containsKey(root))return;
-        attach(a,root,null,()->!InsightsNavigation.coveringStockCart(),true);
+        // Restored marked fragments may arrive without a new controller
+        // factory call. Keep the old exact-fragment route as a fallback.
+        Binding existing=historyBinding(a);
+        if(existing!=null&&!existing.disposed&&existing.anchor.get()!=null&&existing.anchor.get().isAttachedToWindow())return;
+        if(existing!=null)existing.dispose();
+        Binding b=attach(a,root,null,()->!InsightsNavigation.coveringStockCart(),true);
+        if(b!=null){historyBindings.put(a,new WeakReference<>(b));reportHistory("Restored history attached");}
     }
     static Binding attachInsights(Activity a,View root,View bar,BooleanSupplier active){
         return attach(a,root,bar,active,false);
@@ -61,14 +90,34 @@ final class LocalCartStrip {
     static void paused(Activity a){
         for(Binding b:new ArrayList<>(bindings.values()))if(b!=null&&b.activity.get()==a)b.hide();
     }
+    private static String title(Object model)throws ReflectiveOperationException{
+        if(model==null)return null;
+        for(String method:new String[]{"u2","w2"}){
+            Object state=model.getClass().getMethod(method).invoke(model);
+            if(state==null)continue;
+            Object text=state.getClass().getMethod("getTitle").invoke(state);
+            if(text==null)continue;
+            Object name=text.getClass().getMethod("d3").invoke(text);
+            if(name instanceof String&&!((String)name).trim().isEmpty())return ((String)name).trim();
+        }
+        return null;
+    }
     private static boolean stockOrderSelected(View bar){
         if(!(bar instanceof ViewGroup)||!BAR.equals(bar.getClass().getName())||((ViewGroup)bar).getChildCount()<2)return false;
+        // Native bar owns the current selection. Child model.l() is a
+        // configuration flag and can remain unchanged after navigation.
+        try{
+            Object current=bar.getClass().getMethod("getCurrentSelectedTab").invoke(bar);
+            String name=title(current);
+            if(name!=null)return "Order Again".equalsIgnoreCase(name);
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
         View tab=((ViewGroup)bar).getChildAt(1);
         try{
-            Field field=tab.getClass().getDeclaredField("c");field.setAccessible(true);Object model=field.get(tab);
-            if(model==null)return false;
-            // Same selected state predicate used in the existing Insights session.
-            return tab.isSelected()||Boolean.TRUE.equals(model.getClass().getMethod("l").invoke(model));
+            Object model=field(tab,"c");
+            if(!"Order Again".equalsIgnoreCase(title(model)))return false;
+            Object selected=model.getClass().getMethod("u2").invoke(model);
+            Object visual=field(tab,"f");
+            return tab.isSelected()||(selected!=null&&selected.equals(visual));
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){return false;}
     }
     private static boolean visible(View v){
@@ -102,6 +151,7 @@ final class LocalCartStrip {
         }
         void dispose(){
             if(disposed)return;disposed=true;
+            Activity a=activity.get();if(history&&a!=null&&historyBinding(a)==this)historyBindings.remove(a);
             View root=anchor.get();if(root!=null){root.removeOnAttachStateChangeListener(this);bindings.remove(root);}
             if(tree!=null&&tree.isAlive())tree.removeOnPreDrawListener(this);tree=null;hide();
         }
@@ -125,13 +175,13 @@ final class LocalCartStrip {
                     // Never add a second pill if a native history variant gains one.
                     View stock=root.findViewById(PILL_ID);if(visible(stock))allowed=false;
                 }
-                if(!allowed){hide();return;}
+                if(!allowed){if(history)reportHistory("Waiting for visible selected history tab");hide();return;}
                 if(!wasActive){wasActive=true;LiveCartValue.changed();}
                 String label=LiveCartValue.localLabel();
-                if(label==null){if(frame!=null){hide();wasActive=true;}return;}
+                if(label==null){if(history)reportHistory("Waiting for nonempty valid cart");if(frame!=null){hide();wasActive=true;}return;}
                 int[] hp=new int[2],bp=new int[2];content.getLocationInWindow(hp);bar.getLocationInWindow(bp);
                 int bottom=content.getHeight()-(bp[1]-hp[1]);
-                if(bottom<0||bottom>=content.getHeight()-SettingsStyle.dp(a,90)){hide();return;}
+                if(bottom<0||bottom>=content.getHeight()-SettingsStyle.dp(a,90)){if(history)reportHistory("Bottom bar geometry unavailable");hide();return;}
                 if(frame==null){
                     frame=new GlowFrame(a,()->{
                         if(disposed||!active.getAsBoolean()||LiveCartValue.localLabel()==null||!a.hasWindowFocus())return;
@@ -147,7 +197,8 @@ final class LocalCartStrip {
                     if(lp.bottomMargin!=bottom){lp.bottomMargin=bottom;frame.setLayoutParams(lp);}
                 }
                 frame.bind(label,LiveCartValue.localImages());
-            }catch(RuntimeException|LinkageError e){hide();}
+                if(history)reportHistory("Cart pill mounted");
+            }catch(RuntimeException|LinkageError e){if(history)reportHistory("Render failed: "+e.getClass().getSimpleName());hide();}
         }
     }
     private static void openCart(Activity a){

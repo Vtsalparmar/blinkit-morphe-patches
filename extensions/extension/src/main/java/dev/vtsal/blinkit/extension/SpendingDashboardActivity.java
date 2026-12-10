@@ -2,6 +2,10 @@ package dev.vtsal.blinkit.extension;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Window;
+import android.view.WindowManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -45,6 +49,7 @@ public final class SpendingDashboardActivity extends Activity {
     private boolean initialResume=true;
     private final Runnable syncListener=()->{if(!isFinishing()&&!isDestroyed())render();};
     private TextView[] filters;
+    private Dialog periodDialog;
     @Override public void onCreate(Bundle saved){
         dark=SettingsStyle.dark(this);
         setTheme(dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -64,7 +69,7 @@ public final class SpendingDashboardActivity extends Activity {
         NativeHistorySync.addListener(syncListener);
         if(initialResume)initialResume=false;else render();
     }
-    @Override protected void onPause(){NativeHistorySync.removeListener(syncListener);super.onPause();}
+    @Override protected void onPause(){NativeHistorySync.removeListener(syncListener);if(periodDialog!=null)periodDialog.dismiss();super.onPause();}
     private int dp(int n){return SettingsStyle.dp(this,n);}
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
@@ -195,8 +200,8 @@ public final class SpendingDashboardActivity extends Activity {
         text(chartBody,"Tap a bar for details",10,muted,false);
     }
     private static final class Bucket{
-        final String label,title;final BigDecimal amount,prior;final SpendingLedger.Totals total;final boolean zero,yearly;
-        Bucket(String label,String title,BigDecimal amount,BigDecimal prior,SpendingLedger.Totals total,boolean zero,boolean yearly){this.label=label;this.title=title;this.amount=amount;this.prior=prior;this.total=total;this.zero=zero;this.yearly=yearly;}
+        final String label,title,priorTitle;final BigDecimal amount,prior;final SpendingLedger.Totals total;final boolean zero,yearly,current;
+        Bucket(String label,String title,String priorTitle,BigDecimal amount,BigDecimal prior,SpendingLedger.Totals total,boolean zero,boolean yearly,boolean current){this.label=label;this.title=title;this.priorTitle=priorTitle;this.amount=amount;this.prior=prior;this.total=total;this.zero=zero;this.yearly=yearly;this.current=current;}
     }
     private Bucket bucket(String label,LocalDate from,LocalDate until,boolean yearly){
         SpendingLedger.Totals t=SpendingLedger.totals(dated,from,until);
@@ -204,16 +209,104 @@ public final class SpendingDashboardActivity extends Activity {
         LocalDate priorStart=yearly?from.minusYears(1):from.minusMonths(1);
         SpendingLedger.Totals p=SpendingLedger.totals(dated,priorStart,from);
         String title=from.format(DateTimeFormatter.ofPattern(yearly?"uuuu":"MMMM uuuu",Locale.ENGLISH));
-        return new Bucket(label,title,SpendingPresentation.visible(t,z),SpendingPresentation.visible(p,zero(priorStart,from)),t,z,yearly);
+        String priorTitle=priorStart.format(DateTimeFormatter.ofPattern(yearly?"uuuu":"MMMM uuuu",Locale.ENGLISH));
+        return new Bucket(label,title,priorTitle,SpendingPresentation.visible(t,z),SpendingPresentation.visible(p,zero(priorStart,from)),t,z,yearly,!today.isBefore(from)&&today.isBefore(until));
     }
     private void bucketDetails(Bucket b){
-        String diff=SpendingPresentation.difference(b.amount,b.prior),pct=SpendingPresentation.percentage(b.amount,b.prior);
-        new AlertDialog.Builder(this).setTitle(b.title)
-            .setMessage("Order value: "+SpendingPresentation.money(b.amount)+"\nDelivered orders: "+SpendingPresentation.count(b.total,b.zero)+
-                "\nAverage order: "+(b.total.count>0?b.total.average():b.zero?"No orders":"N/A")+"\nPrevious "+(b.yearly?"year":"month")+": "+SpendingPresentation.money(b.prior)+
-                "\nChange: "+diff+(pct.isEmpty()?"":" ("+pct+")")+"\n\n"+(missingYears>0?(allDated?"Years inferred from newest-first order history. ":"Some orders have unresolved years. "):"")+
-                "Available order history; current period is so far.")
-            .setPositiveButton("OK",null).show();
+        if(isFinishing()||isDestroyed())return;
+        if(periodDialog!=null)periodDialog.dismiss();
+        final Dialog dialog=new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        periodDialog=dialog;
+        dialog.setOnDismissListener(v->{if(periodDialog==dialog)periodDialog=null;});
+        // The detail card follows Blinkit's theme and typography, just like
+        // the dashboard. Scroll only when the available window is small.
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout outer=vertical();outer.setPadding(dp(16),dp(12),dp(16),dp(12));
+        scroll.addView(outer,new ScrollView.LayoutParams(-1,-2));
+        LinearLayout panel=card(surface,16);outer.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout header=horizontal();
+        LinearLayout title=vertical();text(title,b.title,21,ink,true);
+        text(title,b.yearly?"Yearly breakdown":"Monthly breakdown",12,muted,false);
+        weight(header,title);
+        TextView close=txt("×",25,ink,true);close.setGravity(Gravity.CENTER);
+        close.setContentDescription("Close spending details");
+        close.setBackground(SettingsStyle.rounded(this,bg,12));click(close,dialog::dismiss);
+        header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        panel.addView(header);
+
+        LinearLayout hero=card(GOLD,13);
+        text(hero,b.current?"Total spent so far":"Total spent",12,0xff645325,false);
+        text(hero,SpendingPresentation.money(b.amount),32,0xff262611,true);
+        add(panel,hero,12);
+
+        LinearLayout stats=horizontal();
+        weight(stats,detailMetric("Delivered orders",SpendingPresentation.count(b.total,b.zero),5,
+            dark?0xff372c40:0xffefddf7,dark?0xffead4fa:0xff583d6c));
+        gap(stats,8);
+        weight(stats,detailMetric("Average order",b.total.count>0?b.total.average():b.zero?"No orders":"N/A",6,
+            dark?0xff234034:0xffd9efdf,dark?0xffd9f4df:0xff315c3e));
+        add(panel,stats,8);
+
+        LinearLayout comparison=card(bg,12);
+        text(comparison,b.yearly?"Year-over-year":"Month-over-month",14,ink,true);
+        BigDecimal scale=BigDecimal.ONE;
+        if(b.amount!=null)scale=scale.max(b.amount);
+        if(b.prior!=null)scale=scale.max(b.prior);
+        comparisonRow(comparison,b.title,b.amount,scale,dark?GOLD:0xffc69e34);
+        comparisonRow(comparison,b.priorTitle,b.prior,scale,dark?0xff77746b:0xffa4a69d);
+        String diff=SpendingPresentation.difference(b.amount,b.prior);
+        String pct=SpendingPresentation.percentage(b.amount,b.prior);
+        if(b.amount!=null&&b.prior!=null){
+            boolean higher=b.amount.compareTo(b.prior)>0;
+            int deltaColor=higher?(dark?0xffffcb92:0xff8f4b1e):SettingsStyle.green(this);
+            TextView change=txt(diff+(pct.isEmpty()?"":" ("+pct+")"),15,deltaColor,true);
+            change.setPadding(0,dp(12),0,0);comparison.addView(change);
+            if(b.current)text(comparison,"Current period so far vs previous full period",10,muted,false);
+        }else{
+            TextView unavailable=txt("Comparison unavailable",12,muted,false);
+            unavailable.setPadding(0,dp(10),0,0);comparison.addView(unavailable);
+        }
+        add(panel,comparison,8);
+        TextView done=txt("Done",15,0xff262611,true);done.setGravity(Gravity.CENTER);
+        done.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22000000),SettingsStyle.rounded(this,GOLD,12),null));
+        click(done,dialog::dismiss);
+        LinearLayout.LayoutParams buttonParams=new LinearLayout.LayoutParams(-1,dp(46));
+        buttonParams.topMargin=dp(14);panel.addView(done,buttonParams);
+        dialog.setContentView(scroll);dialog.setCancelable(true);dialog.setCanceledOnTouchOutside(true);
+        Window window=dialog.getWindow();
+        if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.62f);}
+        dialog.show();
+        if(window!=null)window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT);
+    }
+    private LinearLayout detailMetric(String label,String value,int icon,int color,int foreground){
+        LinearLayout box=card(color,11);
+        box.addView(new DashboardGlyph(this,icon,foreground),new LinearLayout.LayoutParams(dp(22),dp(22)));
+        TextView amount=txt(value,21,foreground,true);amount.setPadding(0,dp(7),0,0);
+        if(Build.VERSION.SDK_INT>=26){amount.setSingleLine(true);amount.setAutoSizeTextTypeUniformWithConfiguration(12,21,1,android.util.TypedValue.COMPLEX_UNIT_SP);}
+        box.addView(amount,new LinearLayout.LayoutParams(-1,dp(32)));
+        text(box,label,11,foreground,false);return box;
+    }
+    private void comparisonRow(LinearLayout parent,String label,BigDecimal amount,BigDecimal max,int fill){
+        LinearLayout header=horizontal();weight(header,txt(label,12,muted,false));
+        header.addView(txt(SpendingPresentation.money(amount),13,ink,true));add(parent,header,9);
+        if(amount==null)return;
+        View track=new View(this){
+            final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas){
+                float h=getHeight(),w=getWidth();
+                paint.setColor(dark?0xff414144:0xffe0e3dc);
+                canvas.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,paint);
+                if(amount.signum()>0){
+                    float fraction=amount.divide(max,6,java.math.RoundingMode.HALF_UP).floatValue();
+                    float bar=Math.min(w,Math.max(h,w*fraction));
+                    paint.setColor(fill);canvas.drawRoundRect(new RectF(0,0,bar,h),h/2,h/2,paint);
+                }
+            }
+        };
+        track.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(7));lp.topMargin=dp(4);parent.addView(track,lp);
     }
     private View action(String title,int icon,Runnable run){
         LinearLayout r=horizontal();r.setPadding(dp(10),dp(10),dp(8),dp(10));

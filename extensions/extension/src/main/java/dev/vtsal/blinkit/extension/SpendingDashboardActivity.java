@@ -200,17 +200,15 @@ public final class SpendingDashboardActivity extends Activity {
         text(chartBody,"Tap a bar for details",10,muted,false);
     }
     private static final class Bucket{
-        final String label,title,priorTitle;final BigDecimal amount,prior;final SpendingLedger.Totals total;final boolean zero,yearly,current;
-        Bucket(String label,String title,String priorTitle,BigDecimal amount,BigDecimal prior,SpendingLedger.Totals total,boolean zero,boolean yearly,boolean current){this.label=label;this.title=title;this.priorTitle=priorTitle;this.amount=amount;this.prior=prior;this.total=total;this.zero=zero;this.yearly=yearly;this.current=current;}
+        final String label,title;final BigDecimal amount;final SpendingLedger.Totals total;final boolean zero,yearly,current;
+        final LocalDate from,until;
+        Bucket(String label,String title,BigDecimal amount,SpendingLedger.Totals total,boolean zero,boolean yearly,boolean current,LocalDate from,LocalDate until){this.label=label;this.title=title;this.amount=amount;this.total=total;this.zero=zero;this.yearly=yearly;this.current=current;this.from=from;this.until=until;}
     }
     private Bucket bucket(String label,LocalDate from,LocalDate until,boolean yearly){
         SpendingLedger.Totals t=SpendingLedger.totals(dated,from,until);
         boolean z=zero(from,until);
-        LocalDate priorStart=yearly?from.minusYears(1):from.minusMonths(1);
-        SpendingLedger.Totals p=SpendingLedger.totals(dated,priorStart,from);
         String title=from.format(DateTimeFormatter.ofPattern(yearly?"uuuu":"MMMM uuuu",Locale.ENGLISH));
-        String priorTitle=priorStart.format(DateTimeFormatter.ofPattern(yearly?"uuuu":"MMMM uuuu",Locale.ENGLISH));
-        return new Bucket(label,title,priorTitle,SpendingPresentation.visible(t,z),SpendingPresentation.visible(p,zero(priorStart,from)),t,z,yearly,!today.isBefore(from)&&today.isBefore(until));
+        return new Bucket(label,title,SpendingPresentation.visible(t,z),t,z,yearly,!today.isBefore(from)&&today.isBefore(until),from,until);
     }
     private void bucketDetails(Bucket b){
         if(isFinishing()||isDestroyed())return;
@@ -249,26 +247,22 @@ public final class SpendingDashboardActivity extends Activity {
             dark?0xff234034:0xffd9efdf,dark?0xffd9f4df:0xff315c3e));
         add(panel,stats,8);
 
-        LinearLayout comparison=card(bg,12);
-        text(comparison,b.yearly?"Year-over-year":"Month-over-month",14,ink,true);
-        BigDecimal scale=BigDecimal.ONE;
-        if(b.amount!=null)scale=scale.max(b.amount);
-        if(b.prior!=null)scale=scale.max(b.prior);
-        comparisonRow(comparison,b.title,b.amount,scale,dark?GOLD:0xffc69e34);
-        comparisonRow(comparison,b.priorTitle,b.prior,scale,dark?0xff77746b:0xffa4a69d);
-        String diff=SpendingPresentation.difference(b.amount,b.prior);
-        String pct=SpendingPresentation.percentage(b.amount,b.prior);
-        if(b.amount!=null&&b.prior!=null){
-            boolean higher=b.amount.compareTo(b.prior)>0;
-            int deltaColor=higher?(dark?0xffffcb92:0xff8f4b1e):SettingsStyle.green(this);
-            TextView change=txt(diff+(pct.isEmpty()?"":" ("+pct+")"),15,deltaColor,true);
-            change.setPadding(0,dp(12),0,0);comparison.addView(change);
-            if(b.current)text(comparison,"Current period so far vs previous full period",10,muted,false);
-        }else{
-            TextView unavailable=txt("Comparison unavailable",12,muted,false);
-            unavailable.setPadding(0,dp(10),0,0);comparison.addView(unavailable);
-        }
-        add(panel,comparison,8);
+        ShoppingHabits habits=ShoppingHabits.of(dated,b.from,b.until);
+        LinearLayout habitsCard=card(bg,12);
+        text(habitsCard,"Shopping habits",14,ink,true);
+        LinearLayout amounts=horizontal();
+        weight(amounts,habitMetric("Highest order",habits.highestLabel(b.zero),dark?GOLD:0xff76560f));
+        gap(amounts,12);
+        weight(amounts,habitMetric("Lowest order",habits.lowestLabel(b.zero),ink));
+        add(habitsCard,amounts,12);
+        line(habitsCard,dark?0xff363639:0xffe1e3dd);
+        LinearLayout days=horizontal();
+        weight(days,habitMetric("Shopping days",habits.daysLabel(b.zero),ink));
+        gap(days,12);
+        weight(days,habitMetric("Shopping frequency",habits.frequencyLabel(b.zero),ink));
+        add(habitsCard,days,10);
+        if(habits.meanGap!=null)text(habitsCard,"Frequency: average gap between shopping days",10,muted,false);
+        add(panel,habitsCard,8);
         TextView done=txt("Done",15,0xff262611,true);done.setGravity(Gravity.CENTER);
         done.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22000000),SettingsStyle.rounded(this,GOLD,12),null));
         click(done,dialog::dismiss);
@@ -288,25 +282,13 @@ public final class SpendingDashboardActivity extends Activity {
         box.addView(amount,new LinearLayout.LayoutParams(-1,dp(32)));
         text(box,label,11,foreground,false);return box;
     }
-    private void comparisonRow(LinearLayout parent,String label,BigDecimal amount,BigDecimal max,int fill){
-        LinearLayout header=horizontal();weight(header,txt(label,12,muted,false));
-        header.addView(txt(SpendingPresentation.money(amount),13,ink,true));add(parent,header,9);
-        if(amount==null)return;
-        View track=new View(this){
-            final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(Canvas canvas){
-                float h=getHeight(),w=getWidth();
-                paint.setColor(dark?0xff414144:0xffe0e3dc);
-                canvas.drawRoundRect(new RectF(0,0,w,h),h/2,h/2,paint);
-                if(amount.signum()>0){
-                    float fraction=amount.divide(max,6,java.math.RoundingMode.HALF_UP).floatValue();
-                    float bar=Math.min(w,Math.max(h,w*fraction));
-                    paint.setColor(fill);canvas.drawRoundRect(new RectF(0,0,bar,h),h/2,h/2,paint);
-                }
-            }
-        };
-        track.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(7));lp.topMargin=dp(4);parent.addView(track,lp);
+    private LinearLayout habitMetric(String label,String value,int color){
+        LinearLayout metric=vertical();
+        text(metric,label,11,muted,false);
+        TextView v=txt(value,18,color,true);
+        v.setPadding(0,dp(4),0,dp(4));
+        metric.addView(v,new LinearLayout.LayoutParams(-1,-2));
+        return metric;
     }
     private View action(String title,int icon,Runnable run){
         LinearLayout r=horizontal();r.setPadding(dp(10),dp(10),dp(8),dp(10));

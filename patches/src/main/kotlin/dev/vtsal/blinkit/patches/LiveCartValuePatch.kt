@@ -130,16 +130,29 @@ val liveCartValue = patch(
         // Original APK code unit 499: clip(modifier v3, shape v8), result v3.
         // Insert the drawing modifier OUTSIDE that clip, leaving the stock
         // clip, background, layout and click chain in place.
-        val pillClip = code.withIndex().single { (_, ins) ->
+        // G contains TWO calls to draw.h.b: at original code units 499
+        // (v3,v8 -> v3) and 949 (v14,v6 -> v6). Alpha 31 called single()
+        // before checking registers. Match all operands and the result
+        // BEFORE enforcing uniqueness, and restrict to the pill background.
+        val clipCandidates = code.withIndex().filter { (index, ins) ->
             val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
-            ins.opcode == Opcode.INVOKE_STATIC && ref?.definingClass == "Landroidx/compose/ui/draw/h;" &&
+            val clipCall = ins as? FiveRegisterInstruction
+            val clipResult = code.getOrNull(index + 1)
+            index < pillBackground.index &&
+                ins.opcode == Opcode.INVOKE_STATIC &&
+                ref?.definingClass == "Landroidx/compose/ui/draw/h;" &&
                 ref.name == "b" && ref.parameterTypes.map { it.toString() } ==
-                    listOf("Landroidx/compose/ui/n;", "Landroidx/compose/ui/graphics/u0;") && ref.returnType == "Landroidx/compose/ui/n;"
+                    listOf("Landroidx/compose/ui/n;", "Landroidx/compose/ui/graphics/u0;") &&
+                ref.returnType == "Landroidx/compose/ui/n;" &&
+                clipCall != null && clipCall.registerCount == 2 &&
+                clipCall.registerC == 3 && clipCall.registerD == 8 &&
+                clipResult?.opcode == Opcode.MOVE_RESULT_OBJECT &&
+                (clipResult as? OneRegisterInstruction)?.registerA == 3
         }
-        val clipCall = pillClip.value as FiveRegisterInstruction
-        check(clipCall.registerCount == 2 && clipCall.registerC == 3 && clipCall.registerD == 8)
-        val clipResult = code[pillClip.index+1]
-        check(clipResult.opcode == Opcode.MOVE_RESULT_OBJECT && (clipResult as OneRegisterInstruction).registerA == 3)
+        check(clipCandidates.size == 1) {
+            "Expected exactly one cart pill clip (v3,v8 -> v3) before background; found ${clipCandidates.size}"
+        }
+        val pillClip = clipCandidates.single()
         check(pillClip.index < pillBackground.index)
         val glowHook = """
             invoke-static/range {v3 .. v3}, Ldev/vtsal/blinkit/extension/CartPillGlow;->composeModifier(Ljava/lang/Object;)Ljava/lang/Object;

@@ -55,6 +55,11 @@ jobs:
           mkdir -p /tmp/blinkit-spending-presentation
           javac -d /tmp/blinkit-spending-presentation extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingPresentation.java tests/SpendingPresentationTest.java
           java -cp /tmp/blinkit-spending-presentation SpendingPresentationTest
+      - name: Test spending calendar
+        run: |
+          mkdir -p /tmp/blinkit-calendar-test
+          javac -d /tmp/blinkit-calendar-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingCalendar.java tests/SpendingCalendarTest.java
+          java -cp /tmp/blinkit-calendar-test SpendingCalendarTest
       - name: Build Blinkit 0.0.4 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -77,7 +82,7 @@ jobs:
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.4-alpha15-mpp
+          name: blinkit-0.0.4-alpha16-mpp
           path: release-staging/patches-0.0.4.mpp
           if-no-files-found: error
           retention-days: 14

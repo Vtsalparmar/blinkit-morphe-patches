@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.Button;
 
 /** Alpha 5 layout foundation. No fake order data; unknown values are not zero. */
 public final class SpendingDashboardActivity extends Activity {
@@ -34,7 +35,11 @@ public final class SpendingDashboardActivity extends Activity {
     private int missingYears;
     private LocalDate asOf;
     private boolean scanComplete,allDated,monthZero,previousZero,yearZero;
-    private boolean estimateYears;
+    private ScrollView dashboardScroll;
+    private LinearLayout calendarCard,calendarBody;
+    private YearMonth calendarMonth;
+    private LocalDate selectedDay;
+    private SpendingCalendar calendarModel;
     private SpendingLedger.Totals month,previous,year,loaded;
     private LocalDate today;
     private boolean initialResume=true;
@@ -46,10 +51,13 @@ public final class SpendingDashboardActivity extends Activity {
         super.onCreate(saved);
         if(!RuntimePreferences.showDashboard()){finish();return;}
         if(saved!=null)period=saved.getString("period","6M");
-        estimateYears=getPreferences(MODE_PRIVATE).getBoolean("estimate_order_years",true);
+        if(saved!=null){
+            try{calendarMonth=YearMonth.parse(saved.getString("calendar_month",""));}catch(DateTimeException ignored){}
+            try{selectedDay=LocalDate.parse(saved.getString("calendar_day",""));}catch(DateTimeException ignored){}
+        }
         render();
     }
-    @Override protected void onSaveInstanceState(Bundle b){b.putString("period",period);super.onSaveInstanceState(b);}
+    @Override protected void onSaveInstanceState(Bundle b){b.putString("period",period);if(calendarMonth!=null)b.putString("calendar_month",calendarMonth.toString());if(selectedDay!=null)b.putString("calendar_day",selectedDay.toString());super.onSaveInstanceState(b);}
     @Override protected void onResume(){
         super.onResume();if(!RuntimePreferences.showDashboard()){finish();return;}
         if(dark!=SettingsStyle.dark(this)){recreate();return;}
@@ -69,14 +77,20 @@ public final class SpendingDashboardActivity extends Activity {
     private void line(LinearLayout p,int c){View v=new View(this);v.setBackgroundColor(c);add(p,v,8);v.getLayoutParams().height=dp(1);}
     private void click(View v,Runnable action){v.setClickable(true);v.setFocusable(true);v.setOnClickListener(x->action.run());}
     private void render(){
+        int restoreScroll=dashboardScroll==null?0:dashboardScroll.getScrollY();
         records=NativeHistorySync.rows();
         if(records.isEmpty())records=SpendingHistoryCapture.rows();
         today=LocalDate.now(SpendingLedger.ZONE);
         missingYears=SpendingLedger.missingYears(records);
         asOf=NativeHistorySync.snapshotDate();
-        dated=estimateYears?SpendingLedger.estimateDates(records,asOf):records;
+        dated=SpendingLedger.estimateDates(records,asOf);
         scanComplete=NativeHistorySync.scannedWithoutUnparsed();
         allDated=SpendingLedger.missingYears(dated)==0;
+        calendarModel=new SpendingCalendar(dated,asOf,scanComplete);
+        YearMonth current=YearMonth.from(today),earliest=calendarModel.firstMonth(current);
+        if(calendarMonth==null||calendarMonth.isAfter(current))calendarMonth=current;
+        if(calendarMonth.isBefore(earliest))calendarMonth=earliest;
+        if(selectedDay!=null&&!YearMonth.from(selectedDay).equals(calendarMonth))selectedDay=null;
         LocalDate first=today.withDayOfMonth(1);
         month=SpendingLedger.totals(dated,first,first.plusMonths(1));
         previous=SpendingLedger.totals(dated,first.minusMonths(1),first);
@@ -102,14 +116,14 @@ public final class SpendingDashboardActivity extends Activity {
         weight(toolbar,txt("Spending insights",21,ink,true));
         DashboardGlyph cal=new DashboardGlyph(this,7,dark?GOLD:0xff357a3c);cal.setContentDescription("Calendar");click(cal,this::calendar);
         toolbar.addView(cal,new LinearLayout.LayoutParams(dp(32),dp(32)));root.addView(toolbar);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
+        ScrollView scroll=new ScrollView(this);dashboardScroll=scroll;scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         main=vertical();main.setPadding(dp(12),0,dp(12),dp(10));scroll.addView(main,new ScrollView.LayoutParams(-1,-2));
         int heroInk=0xff262611,heroMuted=0xff645325;
         LinearLayout hero=card(GOLD,12),top=horizontal(),numbers=vertical();weight(top,numbers);
-        text(numbers,missingYears>0?(estimateYears?"This month · estimated":"This month · dated only"):"This month · loaded",12,heroMuted,false);
+        text(numbers,"This month",12,heroMuted,false);
         text(numbers,display(month,monthZero),36,heroInk,true);
-        TextView unknown=txt(loaded.count==0?"Automatic sync":missingYears>0?(estimateYears?"Estimated dates · tap":"Dated orders only · tap"):"Order history",11,0xfff0f8dc,true);unknown.setBackground(SettingsStyle.rounded(this,0xff315631,20));unknown.setPadding(dp(8),dp(5),dp(8),dp(5));numbers.addView(unknown,new LinearLayout.LayoutParams(-2,-2));if(missingYears>0)click(unknown,this::yearOptions);
+
         top.addView(new DashboardGlyph(this,8,heroInk),new LinearLayout.LayoutParams(dp(65),dp(65)));
         hero.addView(top);
         if(loaded.count>0){
@@ -138,8 +152,10 @@ public final class SpendingDashboardActivity extends Activity {
         if(loaded.count>0)text(lifeText,"Average order: "+loaded.average(),11,0xffbfdfc6,false);
         if(loaded.count>0&&!scanComplete)text(lifeText,"History sync incomplete",10,0xffbfdfc6,false);
         weight(lifeRow,lifeText);lifeRow.addView(new DashboardGlyph(this,9,0xffbfdfc6),new LinearLayout.LayoutParams(dp(57),dp(57)));life.addView(lifeRow);add(main,life,8);
-        LinearLayout actions=horizontal();weight(actions,action("Calendar",7,this::calendar));gap(actions,8);weight(actions,action("Sync now",6,NativeHistorySync::request));add(main,actions,8);
-        TextView note=txt(NativeHistorySync.status()+"\nTap for sync details",11,muted,false);note.setGravity(Gravity.CENTER);click(note,this::diagnostics);add(main,note,8);
+        calendarCard=card(surface,12);text(calendarCard,"Spending calendar",16,ink,true);
+        calendarBody=vertical();add(calendarCard,calendarBody,8);renderCalendar();add(main,calendarCard,8);
+        add(main,action("Sync now",6,NativeHistorySync::request),8);
+        TextView note=txt(NativeHistorySync.status()+"\nTap for sync details"+(missingYears>0?"\nOrder years estimated where unavailable":""),11,muted,false);note.setGravity(Gravity.CENTER);click(note,this::diagnostics);add(main,note,8);
         LinearLayout nav=horizontal();nav.setBackgroundColor(surface);
         String[] titles={"Home","Order Again","Categories","Print","Insights"};
         for(int i=0;i<5;i++){
@@ -148,16 +164,10 @@ public final class SpendingDashboardActivity extends Activity {
             nav.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
         }
         root.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+        if(restoreScroll>0)scroll.post(()->scroll.scrollTo(0,restoreScroll));
     }
     private boolean zero(LocalDate from,LocalDate until){return SpendingPresentation.zeroSupported(dated,from,until,asOf,scanComplete,allDated);}
     private String display(SpendingLedger.Totals t,boolean zero){return SpendingPresentation.money(SpendingPresentation.visible(t,zero));}
-    private void yearOptions(){
-        new AlertDialog.Builder(this).setTitle("Order years missing")
-            .setMessage("Blinkit omits the year for "+missingYears+" loaded orders. Estimated mode assigns each day/month its most recent occurrence before the sync date. Older orders may belong to another year. The monthly/yearly totals, comparison, counts, chart and calendar are estimates, not verified period totals. ₹0 means no matching delivered orders in the scanned history and N/A means unavailable. Lifetime spending is the sum of delivered order values across the available order history.")
-            .setPositiveButton(estimateYears?"Use dated orders only":"Show estimated years",(dialog,which)->{
-                estimateYears=!estimateYears;getPreferences(MODE_PRIVATE).edit().putBoolean("estimate_order_years",estimateYears).apply();render();
-            }).setNegativeButton("Close",null).show();
-    }
     private LinearLayout metric(String label,String value,int sub,int color){LinearLayout v=vertical();text(v,label,11,sub,false);text(v,value,19,color,true);return v;}
     private LinearLayout stat(String label,String value,int icon,int background,int color,int number){
         LinearLayout c=card(background,12),row=horizontal();row.addView(new DashboardGlyph(this,icon,color),new LinearLayout.LayoutParams(dp(25),dp(25)));
@@ -180,9 +190,9 @@ public final class SpendingDashboardActivity extends Activity {
         }else for(int i=n-1;i>=0;i--){
             LocalDate from=last.minusMonths(i);buckets.add(bucket(from.format(DateTimeFormatter.ofPattern("MMM",Locale.ENGLISH)),from,from.plusMonths(1),false));
         }
-        if(buckets.isEmpty()){text(chartBody,"No full dates available · tap date option above",12,muted,false);return;}
+        if(buckets.isEmpty()){text(chartBody,"No dated orders available",12,muted,false);return;}
         Trend trend=new Trend(buckets);chartBody.addView(trend,new LinearLayout.LayoutParams(-1,dp(126)));
-        text(chartBody,missingYears>0?(estimateYears?"Estimated dates · loaded orders only":"Dated orders only · incomplete"):"Order history",10,muted,false);
+        text(chartBody,missingYears>0?"Order years estimated":"Order history",10,muted,false);
         text(chartBody,"Tap a bar for details · N/A = unavailable",10,muted,false);
     }
     private static final class Bucket{
@@ -202,7 +212,7 @@ public final class SpendingDashboardActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(b.title)
             .setMessage("Order value: "+SpendingPresentation.money(b.amount)+"\nDelivered orders: "+SpendingPresentation.count(b.total,b.zero)+
                 "\nAverage order: "+(b.total.count>0?b.total.average():b.zero?"No orders":"N/A")+"\nPrevious "+(b.yearly?"year":"month")+": "+SpendingPresentation.money(b.prior)+
-                "\nChange: "+diff+(pct.isEmpty()?"":" ("+pct+")")+"\n\n"+(missingYears>0?(estimateYears?"Date years estimated. ":"Only fully dated records included. "):"")+
+                "\nChange: "+diff+(pct.isEmpty()?"":" ("+pct+")")+"\n\n"+(missingYears>0?"Order years estimated. ":"")+
                 "Available order history; current period is so far.")
             .setPositiveButton("OK",null).show();
     }
@@ -225,17 +235,97 @@ public final class SpendingDashboardActivity extends Activity {
             }).show();
     }
     private void calendar(){
-        if(records.isEmpty()){loadOrders();return;}
-        TreeMap<LocalDate,BigDecimal> days=new TreeMap<>(Comparator.reverseOrder());
-        for(SpendingLedger.Row r:dated)if(r.date!=null)days.merge(r.date,r.amount,BigDecimal::add);
-        List<String> labels=new ArrayList<>();
-        for(Map.Entry<LocalDate,BigDecimal> e:days.entrySet())labels.add(e.getKey().format(DateTimeFormatter.ofPattern("d MMM uuuu",Locale.ENGLISH))+"    "+SpendingLedger.money(e.getValue()));
-                if(!estimateYears&&missingYears>0){
-            TreeMap<MonthDay,BigDecimal> undated=new TreeMap<>(Comparator.reverseOrder());
-            for(SpendingLedger.Row r:records)if(r.date==null&&r.monthDay!=null)undated.merge(r.monthDay,r.amount,BigDecimal::add);
-            for(Map.Entry<MonthDay,BigDecimal> e:undated.entrySet())labels.add(e.getKey().format(DateTimeFormatter.ofPattern("d MMM",Locale.ENGLISH))+" (year unknown)    "+SpendingLedger.money(e.getValue()));
+        if(dashboardScroll!=null&&calendarCard!=null){
+            final ScrollView scroll=dashboardScroll;final View card=calendarCard;
+            scroll.post(()->scroll.smoothScrollTo(0,card.getTop()));
         }
-        new AlertDialog.Builder(this).setTitle(missingYears>0&&estimateYears?"Shopping days · estimated years":"Shopping days · loaded history").setItems(labels.toArray(new String[0]),null).setPositiveButton("OK",null).show();
+    }
+    private void moveMonth(int delta){
+        YearMonth target=calendarMonth.plusMonths(delta);
+        if(target.isBefore(calendarModel.firstMonth(YearMonth.from(today)))||target.isAfter(YearMonth.from(today)))return;
+        calendarMonth=target;selectedDay=null;renderCalendar();
+    }
+    private TextView calendarArrow(String glyph,String description,boolean enabled,Runnable run){
+        TextView t=txt(glyph,24,enabled?ink:muted,true);t.setGravity(Gravity.CENTER);
+        t.setAlpha(enabled?1f:.35f);t.setContentDescription(description);t.setEnabled(enabled);
+        t.setBackground(SettingsStyle.rounded(this,bg,12));if(enabled)click(t,run);return t;
+    }
+    private void renderCalendar(){
+        calendarBody.removeAllViews();
+        YearMonth current=YearMonth.from(today),first=calendarModel.firstMonth(current);
+        LinearLayout heading=horizontal();
+        heading.addView(calendarArrow("‹","Previous month",calendarMonth.isAfter(first),()->moveMonth(-1)),new LinearLayout.LayoutParams(dp(38),dp(38)));
+        TextView monthTitle=txt(calendarMonth.format(DateTimeFormatter.ofPattern("MMMM uuuu",Locale.ENGLISH)),16,ink,true);
+        monthTitle.setGravity(Gravity.CENTER);weight(heading,monthTitle);
+        heading.addView(calendarArrow("›","Next month",calendarMonth.isBefore(current),()->moveMonth(1)),new LinearLayout.LayoutParams(dp(38),dp(38)));
+        calendarBody.addView(heading);
+        LocalDate begin=calendarMonth.atDay(1),end=begin.plusMonths(1);
+        SpendingLedger.Totals sum=SpendingLedger.totals(dated,begin,end);
+        boolean zeroMonth=zero(begin,end);
+        LinearLayout summary=horizontal();summary.setGravity(Gravity.CENTER_VERTICAL);
+        TextView amount=txt(display(sum,zeroMonth),23,ink,true);weight(summary,amount);
+        TextView count=txt(SpendingPresentation.count(sum,zeroMonth)+" orders",12,muted,false);summary.addView(count);
+        add(calendarBody,summary,10);
+        LinearLayout weekdays=horizontal();
+        for(String day:new String[]{"M","T","W","T","F","S","S"}){
+            TextView t=txt(day,11,muted,true);t.setGravity(Gravity.CENTER);
+            weekdays.addView(t,new LinearLayout.LayoutParams(0,dp(24),1));
+        }
+        add(calendarBody,weekdays,5);
+        int offset=SpendingCalendar.offset(calendarMonth);
+        for(int week=0;week<SpendingCalendar.weeks(calendarMonth);week++){
+            LinearLayout row=horizontal();
+            for(int column=0;column<7;column++){
+                int day=week*7+column-offset+1;
+                View cell=day<1||day>calendarMonth.lengthOfMonth()?new View(this):calendarCell(calendarMonth.atDay(day));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(49),1);
+                lp.setMargins(dp(1),dp(1),dp(1),dp(1));row.addView(cell,lp);
+            }
+            calendarBody.addView(row);
+        }
+        text(calendarBody,"Green = ordered   ·   ₹0 = no orders",10,muted,false);
+        if(selectedDay!=null)renderSelectedDay();
+        else {
+            TextView hint=txt("Tap any date to see its orders",11,muted,false);
+            hint.setPadding(0,dp(6),0,0);calendarBody.addView(hint);
+        }
+    }
+    private View calendarCell(LocalDate day){
+        List<SpendingLedger.Row> orders=calendarModel.orders(day);
+        BigDecimal value=calendarModel.amount(day);
+        boolean has=!orders.isEmpty(),selected=day.equals(selectedDay),future=day.isAfter(today);
+        int green=dark?0xff284b38:0xffdcefdc,greenInk=dark?0xffc6e9c8:0xff225c32;
+        int cellBg=selected?GOLD:has?green:bg,number=selected?0xff30280e:has?greenInk:future?muted:ink;
+        LinearLayout cell=vertical();cell.setGravity(Gravity.CENTER);cell.setPadding(dp(1),0,dp(1),0);
+        cell.setBackground(SettingsStyle.rounded(this,cellBg,8));
+        TextView dayText=txt(String.valueOf(day.getDayOfMonth()),13,number,true);dayText.setGravity(Gravity.CENTER);
+        cell.addView(dayText,new LinearLayout.LayoutParams(-1,-2));
+        String label=value==null?"":SpendingLedger.money(value);
+        if(!label.isEmpty()){
+            TextView price=txt(label,10,selected?0xff30280e:has?greenInk:muted,has);
+            price.setGravity(Gravity.CENTER);price.setSingleLine(true);
+            if(Build.VERSION.SDK_INT>=26)price.setAutoSizeTextTypeUniformWithConfiguration(7,10,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            cell.addView(price,new LinearLayout.LayoutParams(-1,dp(15)));
+        }else cell.addView(new View(this),new LinearLayout.LayoutParams(-1,dp(15)));
+        cell.setContentDescription(day.format(DateTimeFormatter.ofPattern("d MMMM uuuu",Locale.ENGLISH))+", "+(future?"future date":has?orders.size()+" orders, "+SpendingLedger.money(value):value==null?"no history available":"no orders"));
+        if(future)cell.setAlpha(.45f);
+        else click(cell,()->{selectedDay=day;renderCalendar();});
+        return cell;
+    }
+    private void renderSelectedDay(){
+        LinearLayout detail=card(bg,10);
+        text(detail,selectedDay.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.ENGLISH)),14,ink,true);
+        List<SpendingLedger.Row> orders=calendarModel.orders(selectedDay);
+        BigDecimal amount=calendarModel.amount(selectedDay);
+        if(orders.isEmpty())text(detail,amount==null?"No history available for this date":"No orders · ₹0",12,muted,false);
+        else {
+            text(detail,SpendingLedger.money(amount)+" total · "+orders.size()+(orders.size()==1?" order":" orders"),13,ink,true);
+            if(orders.size()>1)for(int i=0;i<orders.size();i++){
+                LinearLayout r=horizontal();TextView label=txt("Order "+(i+1),12,muted,false);weight(r,label);
+                r.addView(txt(SpendingLedger.money(orders.get(i).amount),12,ink,true));add(detail,r,5);
+            }
+        }
+        add(calendarBody,detail,8);
     }
     private final class Trend extends LinearLayout{
         Trend(List<Bucket> buckets){

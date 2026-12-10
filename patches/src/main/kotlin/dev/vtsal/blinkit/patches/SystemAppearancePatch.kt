@@ -26,7 +26,7 @@ private object FollowSystemPreference : Fingerprint(
 val defaultSystemAppearance = patch(
     name = "Default to system appearance",
     description = "Follows the system theme by default. Keeps manual light or dark choices.",
-    default = false
+    default = true
 ) {
     compatibleWith(Compatibility(
         name = "Blinkit", packageName = "com.grofers.customerapp",

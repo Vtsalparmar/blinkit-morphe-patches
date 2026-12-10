@@ -78,10 +78,9 @@ public final class PatchSettingsActivity extends Activity {
         }
         if(installed("hide_district")||installed("spending_dashboard")){
             section("Navigation");
-            if(installed("hide_district"))toggle("Hide District shortcut","hide_district","Hide the bottom promotional shortcut. Reopen Blinkit to apply.");
+            if(installed("hide_district"))toggle("Hide District shortcut","hide_district","Hide District when Insights is off. Reopen Blinkit to apply.");
             if(installed("spending_dashboard")){
-                toggle("Show spending dashboard","spending_dashboard","Replace District with Insights. Reopen Blinkit to apply.");
-                if(RuntimePreferences.showDashboard())addRow("Insights","Open from Blinkit’s bottom navigation",null);
+                toggle("Insights · Spending dashboard","spending_dashboard","Show spending insights in the bottom navigation instead of District. Reopen Blinkit to apply.");
             }
         }
         createCard(24);

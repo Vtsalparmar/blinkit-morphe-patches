@@ -50,7 +50,7 @@ private object CartChange : Fingerprint(
 val liveCartValue = patch(
     name = "Show live cart value",
     description = "Shows the product subtotal in the floating cart bar. Enable it in Patches Settings; checkout charges are excluded.",
-    default = false
+    default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
         apkFileType = ApkFileType.APKM, appIconColor = 0xF8CB46,

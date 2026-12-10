@@ -102,7 +102,7 @@ internal fun installCallback(className: String) {
 val prefer120Hz = patch(
     name = "Force highest refresh rate",
     description = "Requests the highest supported refresh rate up to 120 Hz.",
-    default = false
+    default = true
 ) {
     compatibleWith(target)
     extendWith("extensions/extension.mpe")
@@ -116,7 +116,7 @@ val prefer120Hz = patch(
 val inAppIconPicker = patch(
     name = "In-app patch settings",
     description = "Adds Patches Settings with custom icons and refresh rate and haptic controls.",
-    default = false
+    default = true
 ) {
     compatibleWith(target)
     extendWith("extensions/extension.mpe")

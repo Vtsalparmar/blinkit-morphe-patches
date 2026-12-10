@@ -47,7 +47,7 @@ private object LegacyHistoryResponse : Fingerprint(definingClass = LEGACY_VM, na
 val spendingDashboard = patch(
     name = "Show spending dashboard",
     description = "Adds Insights and foreground automatic native history sync with encrypted local cache. Loaded order values are partial and refunds are not verified.",
-    default = false
+    default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
         apkFileType = ApkFileType.APKM, appIconColor = 0xF8CB46,

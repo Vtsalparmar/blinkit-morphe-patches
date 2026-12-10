@@ -45,7 +45,7 @@ private object NativeTabFragment : Fingerprint(
 val orderAgainHistory = patch(
     name = "Fixed Order Again tab",
     description = "Fixes the Order Again tab with native order history and a grocery search hint.",
-    default = false
+    default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
         apkFileType = ApkFileType.APKM, appIconColor = 0xF8CB46,

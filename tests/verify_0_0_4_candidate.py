@@ -13,7 +13,7 @@ expected = {
 }
 assert set(patches) == expected, set(patches)
 for p in patches.values():
-    assert p["default"] is False, p["name"]
+    assert p["default"] is True, p["name"]
     pkgs = p["compatiblePackages"]
     assert len(pkgs) == 1 and pkgs[0]["packageName"] == "com.grofers.customerapp"
     assert pkgs[0]["apkFileType"] == "APKM"
@@ -49,3 +49,11 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     for name in expected:
         assert name.encode() in dex, name
 print("14 candidate patches, exact compatibility, original icon default, cart, District and Insights UI preview verified.")
+
+settings=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/PatchSettingsActivity.java").read_text()
+runtime=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/RuntimePreferences.java").read_text()
+assert settings.count('"spending_dashboard","Show spending insights')==1
+assert 'addRow("Insights",' not in settings
+assert 'applied.getBoolean(PREFIX+key,false)&&p.getBoolean(key,true)' in runtime
+assert 'p.edit().putBoolean(key,value).apply()' in runtime
+print("All 14 patches default ON; merged Insights toggle and applied-patch runtime defaults verified")

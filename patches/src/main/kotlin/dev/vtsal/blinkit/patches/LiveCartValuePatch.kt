@@ -127,17 +127,31 @@ val liveCartValue = patch(
         check(pillCall.startRegister == 2 && pillCall.registerCount == 6)
         val result = code[pillBackground.index+1]
         check(result.opcode == Opcode.MOVE_RESULT_OBJECT && (result as OneRegisterInstruction).registerA == 2)
+        // Original APK code unit 499: clip(modifier v3, shape v8), result v3.
+        // Insert the drawing modifier OUTSIDE that clip, leaving the stock
+        // clip, background, layout and click chain in place.
+        val pillClip = code.withIndex().single { (_, ins) ->
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            ins.opcode == Opcode.INVOKE_STATIC && ref?.definingClass == "Landroidx/compose/ui/draw/h;" &&
+                ref.name == "b" && ref.parameterTypes.map { it.toString() } ==
+                    listOf("Landroidx/compose/ui/n;", "Landroidx/compose/ui/graphics/u0;") && ref.returnType == "Landroidx/compose/ui/n;"
+        }
+        val clipCall = pillClip.value as FiveRegisterInstruction
+        check(clipCall.registerCount == 2 && clipCall.registerC == 3 && clipCall.registerD == 8)
+        val clipResult = code[pillClip.index+1]
+        check(clipResult.opcode == Opcode.MOVE_RESULT_OBJECT && (clipResult as OneRegisterInstruction).registerA == 3)
+        check(pillClip.index < pillBackground.index)
         val glowHook = """
-            invoke-static/range {v2 .. v2}, Ldev/vtsal/blinkit/extension/CartPillGlow;->composeModifier(Ljava/lang/Object;)Ljava/lang/Object;
-            move-result-object v2
-            check-cast v2, Landroidx/compose/ui/n;
+            invoke-static/range {v3 .. v3}, Ldev/vtsal/blinkit/extension/CartPillGlow;->composeModifier(Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object v3
+            check-cast v3, Landroidx/compose/ui/n;
         """.trimIndent()
         val subtitleHook = """
             invoke-static/range {v22 .. v22}, $HELPER->composeSubtitle(Ljava/lang/Object;)Ljava/lang/Object;
             move-result-object v22
             check-cast v22, $TEXT
         """.trimIndent()
-        listOf(pillBackground.index to glowHook, read.index + 1 to subtitleHook)
+        listOf(pillClip.index to glowHook, read.index + 1 to subtitleHook)
             .sortedByDescending { it.first }.forEach { (index, hook) -> render.addInstructions(index, hook) }
         val change = CartChange.method
         check(change.accessFlags == 17 && change.implementation?.registerCount == 9)

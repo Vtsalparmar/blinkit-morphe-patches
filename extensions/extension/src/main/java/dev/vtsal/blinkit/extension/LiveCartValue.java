@@ -98,6 +98,7 @@ public final class LiveCartValue {
             @Override public void onActivityPaused(Activity a){lastComposeRead=0;}
         });
     }
+    static boolean glowEnabled(){return enabled();}
     private static boolean enabled(){return RuntimePreferences.enabled("cart_value");}
     private static void report(String next){
         if(!next.equals(diagnostic)){diagnostic=next;android.util.Log.i("BlinkitCartValue",next);}
@@ -250,6 +251,7 @@ public final class LiveCartValue {
                 view.addOnAttachStateChangeListener(watch);
             }
             if(view.isAttachedToWindow())watch.attach(view);
+            CartPillGlow.bindLegacy(view);
             update(view,enabled()?read():Snapshot.EMPTY);
             if(enabled())changed();
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
@@ -263,7 +265,10 @@ public final class LiveCartValue {
     private static void refresh(){
         if(!enabled())unwatch();
         Snapshot snapshot=read();
+        Snapshot old=latest;
         latest=snapshot;
+        if(old.amount!=null&&snapshot.amount!=null&&(!old.equals(snapshot)))CartPillGlow.valueChanged();
+        CartPillGlow.refreshLegacy();
         try{
             if(composeState!=null)setState.invoke(composeState,snapshot);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}

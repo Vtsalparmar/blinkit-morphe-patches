@@ -13,6 +13,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -49,7 +50,7 @@ private object CartChange : Fingerprint(
 @Suppress("unused")
 val liveCartValue = patch(
     name = "Show live cart value",
-    description = "Shows the product subtotal in the floating cart bar. Enable it in Patches Settings; checkout charges are excluded.",
+    description = "Shows the product subtotal and subtle border glow in the original floating cart pill. Checkout charges are excluded.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
@@ -113,11 +114,31 @@ val liveCartValue = patch(
         }.single()
         val reg = read.value as TwoRegisterInstruction
         check(reg.registerA == 3 && reg.registerB == 1)
-        render.addInstructions(read.index + 1, """
+        // Original clipped inner pill modifier, NOT outer full-width wrapper.
+        val pillBackground = code.withIndex().single { (_, ins) ->
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            ins.opcode == Opcode.INVOKE_STATIC_RANGE &&
+                ref?.definingClass == "Lcom/blinkit/blink/elements/compose/extensions/d;" && ref.name == "a" &&
+                ref.parameterTypes.map { it.toString() } == listOf("Landroidx/compose/ui/n;",
+                    "Lcom/blinkit/blink/elements/compose/background/models/a;", "Landroidx/compose/foundation/layout/z1;", "Landroidx/compose/runtime/f0;", "I", "I") &&
+                ref.returnType == "Landroidx/compose/ui/n;"
+        }
+        val pillCall = pillBackground.value as RegisterRangeInstruction
+        check(pillCall.startRegister == 2 && pillCall.registerCount == 6)
+        val result = code[pillBackground.index+1]
+        check(result.opcode == Opcode.MOVE_RESULT_OBJECT && (result as OneRegisterInstruction).registerA == 2)
+        val glowHook = """
+            invoke-static/range {v2 .. v2}, Ldev/vtsal/blinkit/extension/CartPillGlow;->composeModifier(Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object v2
+            check-cast v2, Landroidx/compose/ui/n;
+        """.trimIndent()
+        val subtitleHook = """
             invoke-static/range {v22 .. v22}, $HELPER->composeSubtitle(Ljava/lang/Object;)Ljava/lang/Object;
             move-result-object v22
             check-cast v22, $TEXT
-        """.trimIndent())
+        """.trimIndent()
+        listOf(pillBackground.index to glowHook, read.index + 1 to subtitleHook)
+            .sortedByDescending { it.first }.forEach { (index, hook) -> render.addInstructions(index, hook) }
         val change = CartChange.method
         check(change.accessFlags == 17 && change.implementation?.registerCount == 9)
         val returns = checkNotNull(change.implementation).instructions.toList().indices.filter {

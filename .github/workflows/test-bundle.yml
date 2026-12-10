@@ -67,6 +67,8 @@ jobs:
           java -cp /tmp/blinkit-shopping-habits ShoppingHabitsTest
       - name: Verify Insights integration source contracts
         run: python3 tests/verify_insights_integration.py
+      - name: Verify cart glow drawing scope
+        run: python3 tests/verify_cart_glow.py
       - name: Build Blinkit 0.0.4 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -89,7 +91,7 @@ jobs:
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.4-alpha28-mpp
+          name: blinkit-0.0.4-alpha29-mpp
           path: release-staging/patches-0.0.4.mpp
           if-no-files-found: error
           retention-days: 14

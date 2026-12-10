@@ -26,7 +26,7 @@ private object InsightsLegacyBack : Fingerprint(definingClass = "Landroidx/navig
     parameters = emptyList(), returnType = "V")
 private object InsightsCollapse : Fingerprint(definingClass = INSIGHTS_BAR, name = "setCollapseProgress",
     parameters = listOf("F"), returnType = "V")
-private object InsightsIntercept : Fingerprint(definingClass = INSIGHTS_BAR, name = "onInterceptTouchEvent",
+private object InsightsIntercept : Fingerprint(definingClass = INSIGHTS_BAR, name = "dispatchTouchEvent",
     parameters = listOf("Landroid/view/MotionEvent;"), returnType = "Z")
 
 private const val REQUEST_TYPE = "Lcom/blinkit/commons/core/loadingoverlays/ApiRequestType;"
@@ -60,7 +60,7 @@ val spendingDashboard = patch(
         val end = code.indices.filter { code[it].opcode == Opcode.RETURN_VOID }.single()
         val prev = (code[end-1] as? ReferenceInstruction)?.reference as? MethodReference
         check(prev?.definingClass == INSIGHTS_BAR && prev.name == "setStickerUI")
-        bind.addInstructions(end, "invoke-static {p0}, $INSIGHTS_EXT->bind(Landroid/view/ViewGroup;)V")
+        bind.addInstructions(end, "invoke-static {p0, p1}, $INSIGHTS_EXT->bind(Landroid/view/ViewGroup;Landroid/app/Activity;)V")
         bind.addInstructions(0, "invoke-static {p0}, $INSIGHTS_EXT->beforeNativeTab(Landroid/view/ViewGroup;)V")
         // Verified native static click handler and AndroidX back dispatcher.
         val nativeClick = InsightsNativeClick.method
@@ -81,17 +81,17 @@ val spendingDashboard = patch(
         val collapseCode = checkNotNull(collapse.implementation).instructions.toList()
         val collapseEnd = collapseCode.indices.filter { collapseCode[it].opcode == Opcode.RETURN_VOID }.single()
         collapse.addInstructions(collapseEnd, "invoke-static {p0}, $INSIGHTS_EXT->collapse(Landroid/view/ViewGroup;)V")
-        // Exclude only the local child's touch sequence from native long-press
-        // tab preview. v0 is a local register, overwritten by the stock body.
+        // Handle only the local child before the verified stock dispatch shape gate.
+        // v0 is a local register, overwritten by the stock body.
         val touch = InsightsIntercept.method
-        check(touch.accessFlags == 17 && touch.implementation?.registerCount == 10)
+        check(touch.accessFlags == 17 && touch.implementation?.registerCount == 5)
         val touchCode = checkNotNull(touch.implementation).instructions.toList()
         check(touchCode.first().opcode == Opcode.INVOKE_VIRTUAL)
         touch.addInstructions(0, """
-            invoke-static {p0, p1}, $INSIGHTS_EXT->localTouch(Landroid/view/ViewGroup;Landroid/view/MotionEvent;)Z
+            invoke-static {p0, p1}, $INSIGHTS_EXT->dispatchLocal(Landroid/view/ViewGroup;Landroid/view/MotionEvent;)Z
             move-result v0
             if-eqz v0, :stock_intercept
-            const/4 v0, 0x0
+            const/4 v0, 0x1
             return v0
             :stock_intercept
             nop

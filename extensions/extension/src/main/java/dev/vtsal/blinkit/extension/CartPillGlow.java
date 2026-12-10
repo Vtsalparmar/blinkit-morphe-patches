@@ -15,7 +15,12 @@ public final class CartPillGlow {
     private static final String PREFIX="com.blinkit.commons.ui.ui.snippets.cartStrip.";
     private static final WeakHashMap<View,Legacy> legacy=new WeakHashMap<>();
     private static final long PULSE_MS=520;
-    private static final float HALO_DP=8f;
+    private static final float HALO_DP=12f;
+    private static WeakReference<android.content.Context> appContext=new WeakReference<>(null);
+    private static final int[] LIGHT_HALO={0xff00c68c,0xff39c959,0xffc7cf24};
+    private static final int[] DARK_HALO={0xff62ffcf,0xffa0fa8b,0xffffe563};
+    static void install(android.content.Context c){appContext=new WeakReference<>(c.getApplicationContext());}
+    private static boolean dark(){android.content.Context c=appContext.get();return c==null||SettingsStyle.dark(c);}
     // Original cart_strip_v3.xml and cart_strip_3d.xml share this exact inner container.
     private static final int NATIVE_PILL_ID=0x7f0b05aa;
     private static String composeStage="Not bound",legacyStage="Not bound";
@@ -62,7 +67,7 @@ public final class CartPillGlow {
     /** Soft external bloom. Hardware-friendly nested antialiased strokes
      * approximate a Gaussian falloff; no software layer or global overlay.
      * The stock pill interior is excluded from this pass entirely. */
-    private static void outer(Canvas c,float w,float h,float d,float pulse,float opacity){
+    private static void outer(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
         if(!dimensions(w,h,d)||opacity<=0f)return;
         int save=c.save();
         try{
@@ -73,16 +78,20 @@ public final class CartPillGlow {
             c.clipOutPath(interior);
             Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setStyle(Paint.Style.STROKE);
-            p.setShader(new LinearGradient(0,0,w,h,new int[]{0xff55efc3,0xff87ec9b,0xfff5e879},null,Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(0,0,w,h,dark?DARK_HALO:LIGHT_HALO,null,Shader.TileMode.CLAMP));
             RectF edge=new RectF(0,0,w,h);
-            // Outermost layers very faint, stronger close to edge.
-            for(int i=16;i>=1;i--){
-                float r=i/16f;
+            // 24 closely spaced layers (0.5dp radial steps) produce a
+            // stronger soft bloom, tapering to near zero at 12dp.
+            // Saturated light-mode colours remain visible against white.
+            for(int i=24;i>=1;i--){
+                float r=i/24f;
                 p.setStrokeWidth(reach*2*r);
-                p.setAlpha(Math.round(opacity*(1.5f+4f*(1-r)*(1-r))*(1f+.38f*pulse)));
+                float falloff=1f-r;
+                float a=(dark?1.5f:2f)+(dark?12f:15f)*falloff*falloff;
+                p.setAlpha(Math.round(opacity*a*(1f+.30f*pulse)));
                 c.drawRoundRect(edge,h/2,h/2,p);
             }
-            p.setStrokeWidth(2.0f*d);p.setAlpha(Math.round(opacity*(20+8*pulse)));
+            p.setStrokeWidth(2.0f*d);p.setAlpha(Math.round(opacity*((dark?30:36)+10*pulse)));
             c.drawRoundRect(edge,h/2,h/2,p);
         }finally{c.restoreToCount(save);}
     }
@@ -115,7 +124,7 @@ public final class CartPillGlow {
                         Canvas canvas=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(draw)));
                         long now=SystemClock.uptimeMillis();lastComposeDraw=now;
                         float strength=pulse(now);
-                        outer(canvas,w,h,d,strength,1f);
+                        outer(canvas,w,h,d,strength,1f,dark());
                         paint(canvas,w,h,d,strength);
                         composeReport("Border and outer halo drawn");
                         if(animating(now))requestFrame();
@@ -270,7 +279,7 @@ public final class CartPillGlow {
             float d=v.getResources().getDisplayMetrics().density;
             long now=SystemClock.uptimeMillis();
             int save=c.save();
-            try{c.translate(x,y);outer(c,v.getWidth(),v.getHeight(),d,pulse(now),alpha);}
+            try{c.translate(x,y);outer(c,v.getWidth(),v.getHeight(),d,pulse(now),alpha,SettingsStyle.dark(v.getContext()));}
             finally{c.restoreToCount(save);}
             legacyReport("Border and outer halo drawn");
             if(animating(now))invalidateSelf();

@@ -87,6 +87,7 @@ public final class LiveCartValue {
     private LiveCartValue(){}
     public static void install(Application app){
         RuntimePreferences.install(app);
+        CartPillGlow.install(app);
         if(installed)return;
         installed=true;
         app.registerActivityLifecycleCallbacks(new ResumeCallback(){

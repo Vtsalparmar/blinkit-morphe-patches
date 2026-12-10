@@ -27,7 +27,14 @@ assert 'createElement("activity")' not in patch
 print("Insights Activity migration and native navigation source guards passed")
 
 assert 'getMethod("w2").invoke(model)' in nav
-assert 'field(bar,"x")' in nav and "restoreIndicator()" in nav
-assert "beforeDraw" in patch and "afterDraw" in patch
+assert 'field(bar,"x")' in nav and "indicatorCopy.set(rect)" in nav
+assert "beforeDraw" not in patch and "afterDraw" not in patch
+assert "draw.addInstructions" not in patch
+assert "drawImpl.replaceInstruction(indicatorIndex, BuilderInstruction35c(" in patch
+assert "listOf(12, 0, 2, 11, 4)" in patch
+assert "Opcode.INVOKE_STATIC, call.registerCount, call.registerC, call.registerD" in patch
+assert "call.registerE, call.registerF, call.registerG" in patch
+assert "rect==s.nativeIndicator&&paint==s.nativeIndicatorPaint" in nav
+assert "canvas.drawRoundRect(target,rx,ry,paint)" in nav
 assert "animateClose" in nav and "ValueAnimator.areAnimatorsEnabled()" in nav
 assert "InsightsHeader" in nav and "Color.TRANSPARENT" in controller

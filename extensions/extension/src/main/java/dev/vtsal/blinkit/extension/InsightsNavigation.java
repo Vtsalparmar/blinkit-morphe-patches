@@ -160,15 +160,23 @@ public final class InsightsNavigation {
         Session s=active;if(s==null)return;
         finishExit();active=null;exiting=s;s.exit();
     }
-    /** Only substitute the native rectangle during its own drawing pass.
-     * Never change its selection model or the spring animation target. */
-    public static void beforeDraw(ViewGroup bar){
-        Session s=active!=null&&active.bar==bar?active:exiting!=null&&exiting.bar==bar?exiting:null;
-        if(s!=null)s.redirectIndicator();
-    }
-    public static void afterDraw(ViewGroup bar){
-        Session s=active!=null&&active.bar==bar?active:exiting!=null&&exiting.bar==bar?exiting:null;
-        if(s!=null)s.restoreIndicator();
+    /** Typed replacement for Canvas.drawRoundRect at the verified stock
+     * indicator call. No receiver register from BottomNavBar is needed.
+     * Always draw exactly once, using stock geometry unless our own
+     * session owns this exact RectF and Paint pair. */
+    public static void drawIndicator(android.graphics.Canvas canvas,android.graphics.RectF rect,
+            float rx,float ry,android.graphics.Paint paint){
+        Session s=active!=null?active:exiting;
+        android.graphics.RectF target=rect;
+        if(s!=null&&s.indicatorProgress>0f&&rect==s.nativeIndicator&&paint==s.nativeIndicatorPaint&&s.local!=null){
+            try{
+                s.indicatorCopy.set(rect);
+                float center=s.local.getX()+s.local.getWidth()/2f;
+                s.indicatorCopy.offset((center-rect.centerX())*s.indicatorProgress,0);
+                target=s.indicatorCopy;
+            }catch(RuntimeException ignored){target=rect;}
+        }
+        canvas.drawRoundRect(target,rx,ry,paint);
     }
     static boolean returnTo(Activity activity,int index){
         ViewGroup bar=host.get();
@@ -189,7 +197,9 @@ public final class InsightsNavigation {
         boolean statusChanged;
         float indicatorProgress=0f;
         android.animation.ValueAnimator transition;
-        android.graphics.RectF originalIndicator,drawRect;
+        android.graphics.RectF nativeIndicator;
+        android.graphics.Paint nativeIndicatorPaint;
+        final android.graphics.RectF indicatorCopy=new android.graphics.RectF();
         View selectedStock;
         int nativeSelectedText;
         android.graphics.Typeface nativeSelectedFace;
@@ -201,6 +211,12 @@ public final class InsightsNavigation {
             lastOpen="Check native tabs";
             local=bar.findViewWithTag(TAG);if(!(local instanceof LocalTab))return false;
             for(int i=0;i<4;i++){original[i]=bar.getChildAt(i);if(!TAB.equals(original[i].getClass().getName()))return false;}
+            // Capture exact native rect/paint identities once, not per frame.
+            // If absent, fail open to normal native drawing.
+            try{
+                Object r=field(bar,"x"),p=field(bar,"Q0");
+                if(r instanceof android.graphics.RectF&&p instanceof android.graphics.Paint){nativeIndicator=(android.graphics.RectF)r;nativeIndicatorPaint=(android.graphics.Paint)p;}
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             lastOpen="Check dashboard bounds";
             FrameLayout.LayoutParams lp=geometry();if(lp==null)return false;
             // Keep the original native bar in its original hierarchy. Only
@@ -288,18 +304,6 @@ public final class InsightsNavigation {
             for(Map.Entry<View,Object> entry:visualStates.entrySet())if(entry.getKey().getParent()==bar)try{visual(entry.getKey(),entry.getValue());}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             if(local instanceof LocalTab)styleLocal((LocalTab)local,false);
         }
-        void redirectIndicator(){
-            if(indicatorProgress<=0||local==null)return;
-            try{
-                restoreIndicator();Object raw=field(bar,"x");if(!(raw instanceof android.graphics.RectF))return;
-                android.graphics.RectF rect=(android.graphics.RectF)raw;
-                if(rect.isEmpty())return;
-                drawRect=rect;originalIndicator=new android.graphics.RectF(rect);
-                float center=local.getX()+local.getWidth()/2f;
-                rect.offset((center-rect.centerX())*indicatorProgress,0);
-            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-        }
-        void restoreIndicator(){if(drawRect!=null&&originalIndicator!=null)drawRect.set(originalIndicator);drawRect=null;originalIndicator=null;}
         void animate(boolean entering){
             if(transition!=null){transition.removeAllListeners();transition.cancel();transition=null;}
             if(!android.animation.ValueAnimator.areAnimatorsEnabled()){
@@ -323,7 +327,7 @@ public final class InsightsNavigation {
         void detach(){
             if(detached)return;detached=true;
             if(transition!=null){transition.removeAllListeners();transition.cancel();transition=null;}
-            restoreIndicator();restoreVisuals();bar.invalidate();
+            restoreVisuals();bar.invalidate();
             if(statusChanged&&activity.getWindow().getStatusBarColor()==InsightsHeader.topColor(activity,oldStatus))activity.getWindow().setStatusBarColor(oldStatus);
             if(drawRegistered&&content.getViewTreeObserver().isAlive())content.getViewTreeObserver().removeOnPreDrawListener(this);
             if(lifecycleRegistered)activity.getApplication().unregisterActivityLifecycleCallbacks(this);

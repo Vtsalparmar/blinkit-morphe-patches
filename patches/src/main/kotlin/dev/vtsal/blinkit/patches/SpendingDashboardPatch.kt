@@ -10,6 +10,9 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val INSIGHTS_BAR = "Lcom/blinkit/consumerapp/ui/bottomnavbar/BottomNavBar;"
@@ -78,15 +81,45 @@ val spendingDashboard = patch(
             :stock_back
             nop
         """.trimIndent())
-        // Original onDraw uses RectF x and paints Q0/y; redirect only for
-        // its drawing pass, restoring the native rectangle before each return.
+        // Alpha 23 VerifyError: onDraw reuses p0/v11 as a float.
+        // Never inject at its returns, or assume p0 remains a reference.
+        // Replace ONLY the original first five-word Canvas call, preserving
+        // its exact register operands and argument types (receiver becomes
+        // the first static argument). The original draw is done by Java.
         val draw = InsightsDraw.method
         check(draw.accessFlags == 17 && draw.implementation?.registerCount == 13)
-        val drawCode = checkNotNull(draw.implementation).instructions.toList()
-        val drawReturns = drawCode.indices.filter { drawCode[it].opcode == Opcode.RETURN_VOID }
-        check(drawReturns.size == 3)
-        drawReturns.asReversed().forEach { i -> draw.addInstructions(i, "invoke-static {p0}, $INSIGHTS_EXT->afterDraw(Landroid/view/ViewGroup;)V") }
-        draw.addInstructions(0, "invoke-static {p0}, $INSIGHTS_EXT->beforeDraw(Landroid/view/ViewGroup;)V")
+        val drawImpl = checkNotNull(draw.implementation)
+        val drawCode = drawImpl.instructions.toList()
+        val roundRectCalls = drawCode.indices.filter { i ->
+            val insn = drawCode[i]
+            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+            insn.opcode == Opcode.INVOKE_VIRTUAL &&
+                ref?.definingClass == "Landroid/graphics/Canvas;" &&
+                ref.name == "drawRoundRect" && ref.returnType == "V" &&
+                ref.parameterTypes.map { it.toString() } ==
+                    listOf("Landroid/graphics/RectF;", "F", "F", "Landroid/graphics/Paint;")
+        }
+        check(roundRectCalls.size == 3)
+        val indicatorIndex = roundRectCalls.first()
+        val call = drawCode[indicatorIndex] as FiveRegisterInstruction
+        check(call.registerCount == 5 &&
+            listOf(call.registerC, call.registerD, call.registerE, call.registerF, call.registerG) ==
+                listOf(12, 0, 2, 11, 4))
+        // Confirm the exact field-backed indicator branch, not another rect.
+        val indicatorField = drawCode.take(indicatorIndex).any {
+            val ref = (it as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.FieldReference
+            it.opcode == Opcode.IGET_OBJECT && ref?.definingClass == INSIGHTS_BAR &&
+                ref.name == "x" && ref.type == "Landroid/graphics/RectF;"
+        }
+        check(indicatorField)
+        drawImpl.replaceInstruction(indicatorIndex, BuilderInstruction35c(
+            Opcode.INVOKE_STATIC, call.registerCount, call.registerC, call.registerD,
+            call.registerE, call.registerF, call.registerG,
+            ImmutableMethodReference(INSIGHTS_EXT, "drawIndicator",
+                listOf("Landroid/graphics/Canvas;", "Landroid/graphics/RectF;", "F", "F", "Landroid/graphics/Paint;"), "V")
+        ))
+        // Same three-code-unit instruction, no register count changes and
+        // no additional control flow or return-time receiver use.
         val collapse = InsightsCollapse.method
         check(collapse.accessFlags == 17 && collapse.implementation?.registerCount == 14)
         val collapseCode = checkNotNull(collapse.implementation).instructions.toList()

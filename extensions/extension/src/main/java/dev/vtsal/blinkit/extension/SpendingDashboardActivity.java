@@ -103,9 +103,10 @@ final class SpendingDashboardActivity {
         loaded=SpendingLedger.totals(records,null,null);
         monthZero=zero(first,first.plusMonths(1));previousZero=zero(first.minusMonths(1),first);yearZero=zero(today.withDayOfYear(1),today.plusDays(1));
         ink=dark?0xfff5f5f5:0xff242722;muted=dark?0xffaaaab2:0xff71776e;surface=dark?0xff242427:0xffffffff;bg=dark?0xff151517:0xfff4f5f2;
-        LinearLayout root=vertical();root.setBackgroundColor(bg);
+        LinearLayout root=vertical();root.setBackgroundColor(Color.TRANSPARENT);
         root.setClickable(true);root.setFocusable(true);
         mount.removeAllViews();mount.addView(root,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        if(mount.getAlpha()<1f)root.setTranslationX(dp(14)*(1f-mount.getAlpha()));
         LinearLayout toolbar=horizontal();toolbar.setPadding(dp(10),dp(8),dp(12),dp(8));
         DashboardGlyph back=new DashboardGlyph(activity,10,ink);back.setContentDescription("Back");click(back,this::finish);
         toolbar.addView(back,new LinearLayout.LayoutParams(dp(36),dp(36)));

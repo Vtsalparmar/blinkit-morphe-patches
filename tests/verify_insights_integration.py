@@ -25,3 +25,9 @@ assert "original[i].setSelected(" not in nav
 assert 'field(binding,"b")' in nav and 'field(binding,"d")' in nav
 assert 'createElement("activity")' not in patch
 print("Insights Activity migration and native navigation source guards passed")
+
+assert 'getMethod("w2").invoke(model)' in nav
+assert 'field(bar,"x")' in nav and "restoreIndicator()" in nav
+assert "beforeDraw" in patch and "afterDraw" in patch
+assert "animateClose" in nav and "ValueAnimator.areAnimatorsEnabled()" in nav
+assert "InsightsHeader" in nav and "Color.TRANSPARENT" in controller

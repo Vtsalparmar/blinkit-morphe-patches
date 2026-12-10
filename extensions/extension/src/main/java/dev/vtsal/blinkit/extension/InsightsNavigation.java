@@ -33,7 +33,7 @@ public final class InsightsNavigation {
     private static final String TAG="community_local_insights";
     private static final String[] TITLES={"Home","Order Again","Categories","Print"};
     private static WeakReference<ViewGroup> host=new WeakReference<>(null);
-    private static Session active;
+    private static Session active,exiting;
     private static WeakReference<Activity> boundActivity=new WeakReference<>(null);
     private static String lastOpen="Not opened";
     static String diagnostic(){return lastOpen;}
@@ -119,6 +119,7 @@ public final class InsightsNavigation {
     private static void open(ViewGroup bar){
         if(!RuntimePreferences.showDashboard())return;
         if(active!=null){if(active.bar==bar)return;close();}
+        finishExit();
         Activity activity=host.get()==bar?boundActivity.get():null;
         if(activity==null)activity=owner(bar.getContext());
         if(activity==null||activity.isFinishing()||activity.isDestroyed()){lastOpen="Activity unavailable";return;}
@@ -137,25 +138,44 @@ public final class InsightsNavigation {
     private static void failOpen(Activity a,String stage){
         lastOpen=stage;Toast.makeText(a,"Insights: "+stage,Toast.LENGTH_SHORT).show();
     }
-    /** Called before the verified stock tab click and before native rebind. */
+    /** Restore stock tab visuals before the real native click handler. */
     public static void beforeNativeTab(ViewGroup bar){
+        if(active!=null&&active.bar==bar)animateClose();
+    }
+    public static void beforeBind(ViewGroup bar){
         if(active!=null&&active.bar==bar)close();
+        if(exiting!=null&&exiting.bar==bar)finishExit();
     }
     /** Legacy navigation-event dispatch hook. Ignore all other windows. */
     public static boolean consumeBack(){
         Session s=active;
         if(s==null||!s.activity.hasWindowFocus())return false;
-        close();return true;
+        animateClose();return true;
     }
     private static void close(){
         Session s=active;if(s==null)return;active=null;s.detach();
+    }
+    private static void finishExit(){Session s=exiting;if(s==null)return;exiting=null;s.detach();}
+    private static void animateClose(){
+        Session s=active;if(s==null)return;
+        finishExit();active=null;exiting=s;s.exit();
+    }
+    /** Only substitute the native rectangle during its own drawing pass.
+     * Never change its selection model or the spring animation target. */
+    public static void beforeDraw(ViewGroup bar){
+        Session s=active!=null&&active.bar==bar?active:exiting!=null&&exiting.bar==bar?exiting:null;
+        if(s!=null)s.redirectIndicator();
+    }
+    public static void afterDraw(ViewGroup bar){
+        Session s=active!=null&&active.bar==bar?active:exiting!=null&&exiting.bar==bar?exiting:null;
+        if(s!=null)s.restoreIndicator();
     }
     static boolean returnTo(Activity activity,int index){
         ViewGroup bar=host.get();
         if(bar==null||boundActivity.get()!=activity||!bar.isAttachedToWindow()||index<0||index>=4||bar.getChildCount()<4)return false;
         View v=bar.getChildAt(index);
         try{if(!expected(v,index))return false;}catch(ReflectiveOperationException|RuntimeException|LinkageError e){return false;}
-        close();
+        animateClose();
         return v.isAttachedToWindow()&&v.isEnabled()&&v.performClick();
     }
     private static final class Session implements ViewTreeObserver.OnPreDrawListener,Application.ActivityLifecycleCallbacks{
@@ -164,7 +184,15 @@ public final class InsightsNavigation {
         final Map<View,Object> visualStates=new IdentityHashMap<>();
         final Map<View,Integer> accessibility=new IdentityHashMap<>();
         SpendingDashboardActivity dashboard;View local;Object backCallback;
-        boolean lifecycleRegistered,drawRegistered;
+        boolean lifecycleRegistered,drawRegistered,detached,visualsRestored;
+        int statusTop,oldStatus;
+        boolean statusChanged;
+        float indicatorProgress=0f;
+        android.animation.ValueAnimator transition;
+        android.graphics.RectF originalIndicator,drawRect;
+        View selectedStock;
+        int nativeSelectedText;
+        android.graphics.Typeface nativeSelectedFace;
         Session(Activity activity,FrameLayout content,ViewGroup bar){
             this.activity=activity;this.content=content;this.bar=bar;mount=new FrameLayout(activity);
             mount.setClickable(true);mount.setFocusable(true);
@@ -181,19 +209,30 @@ public final class InsightsNavigation {
             mount.setElevation(z+1f);
             hideUnderlying();
             content.addView(mount,lp);
-            // The native setSelected override changes TabData itself. Do not
-            // call it. Apply only the unselected visual state, and restore it
-            // before stock navigation. If this is unsupported, keep stock art.
+            // setData DEX: u2 is selected, w2 is unselected. Use the
+            // stock private visual binder only; never change model selection.
             for(View v:original)try{
                 Object model=field(v,"c");
-                if(model!=null&&Boolean.TRUE.equals(model.getClass().getMethod("l").invoke(model))){
-                    Object previous=field(v,"f"),normal=model.getClass().getMethod("u2").invoke(model);
+                if(model!=null&&(v.isSelected()||Boolean.TRUE.equals(model.getClass().getMethod("l").invoke(model)))){
+                    selectedStock=v;
+                    Object title=field(field(v,"b"),"b");
+                    if(title instanceof TextView){nativeSelectedText=((TextView)title).getCurrentTextColor();nativeSelectedFace=((TextView)title).getTypeface();}
+                    Object previous=field(v,"f"),normal=model.getClass().getMethod("w2").invoke(model);
                     if(previous!=null&&normal!=null){visualStates.put(v,previous);visual(v,normal);}
                 }
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-            styleLocal((LocalTab)local,true);
+            LocalTab tab=(LocalTab)local;tab.activeText=nativeSelectedText;tab.activeFace=nativeSelectedFace;
+            styleLocal(tab,true);
+            oldStatus=activity.getWindow().getStatusBarColor();
+            // Use the existing opaque status colour if available; otherwise
+            // edge-to-edge header draws behind the system status area.
+            int topColor=InsightsHeader.topColor(activity,oldStatus);
+            mount.setBackground(new InsightsHeader(activity,topColor));
+            if(statusTop==0&&android.graphics.Color.alpha(oldStatus)==255){activity.getWindow().setStatusBarColor(topColor);statusChanged=true;}
+            mount.setPadding(0,statusTop,0,0);
             lastOpen="Render dashboard";
-            dashboard=new SpendingDashboardActivity(activity,mount,InsightsNavigation::close);dashboard.attach();
+            dashboard=new SpendingDashboardActivity(activity,mount,InsightsNavigation::animateClose);dashboard.attach();
+            animate(true);
             content.getViewTreeObserver().addOnPreDrawListener(this);drawRegistered=true;
             activity.getApplication().registerActivityLifecycleCallbacks(this);lifecycleRegistered=true;
             if(Build.VERSION.SDK_INT>=33)try{backCallback=Back33.register(activity);}catch(RuntimeException|LinkageError ignored){}
@@ -215,8 +254,9 @@ public final class InsightsNavigation {
             int end=bottom[1]-root[1];
             end=Math.min(end,content.getHeight());
             if(end<=top+SettingsStyle.dp(activity,80))return null;
+            statusTop=top;
             FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);
-            lp.topMargin=top;lp.bottomMargin=content.getHeight()-end;return lp;
+            lp.topMargin=0;lp.bottomMargin=content.getHeight()-end;return lp;
         }
         void hideUnderlying(){
             // Hide sibling content from accessibility without hiding the
@@ -231,28 +271,69 @@ public final class InsightsNavigation {
             }
         }
         @Override public boolean onPreDraw(){
-            if(active!=this)return true;
+            if(active!=this&&exiting!=this)return true;
             try{
-                if(!RuntimePreferences.showDashboard()||bar.findViewWithTag(TAG)!=local||activity.isFinishing()||activity.isDestroyed()){close();return true;}
-                FrameLayout.LayoutParams next=geometry();if(next==null){close();return true;}
-                for(int i=0;i<4;i++)if(bar.getChildAt(i)!=original[i]){close();return true;}
+                if(!RuntimePreferences.showDashboard()||bar.findViewWithTag(TAG)!=local||activity.isFinishing()||activity.isDestroyed()){abort();return true;}
+                FrameLayout.LayoutParams next=geometry();if(next==null){abort();return true;}
+                for(int i=0;i<4;i++)if(bar.getChildAt(i)!=original[i]){abort();return true;}
                 FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)mount.getLayoutParams();
+                if(mount.getPaddingTop()!=statusTop)mount.setPadding(0,statusTop,0,0);
                 if(lp.topMargin!=next.topMargin||lp.bottomMargin!=next.bottomMargin){mount.setLayoutParams(next);return false;}
-            }catch(RuntimeException|LinkageError e){close();}
+            }catch(RuntimeException|LinkageError e){abort();}
             return true;
         }
+        void abort(){if(active==this)close();else if(exiting==this)finishExit();}
+        void restoreVisuals(){
+            if(visualsRestored)return;visualsRestored=true;
+            for(Map.Entry<View,Object> entry:visualStates.entrySet())if(entry.getKey().getParent()==bar)try{visual(entry.getKey(),entry.getValue());}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+            if(local instanceof LocalTab)styleLocal((LocalTab)local,false);
+        }
+        void redirectIndicator(){
+            if(indicatorProgress<=0||local==null)return;
+            try{
+                restoreIndicator();Object raw=field(bar,"x");if(!(raw instanceof android.graphics.RectF))return;
+                android.graphics.RectF rect=(android.graphics.RectF)raw;
+                if(rect.isEmpty())return;
+                drawRect=rect;originalIndicator=new android.graphics.RectF(rect);
+                float center=local.getX()+local.getWidth()/2f;
+                rect.offset((center-rect.centerX())*indicatorProgress,0);
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+        }
+        void restoreIndicator(){if(drawRect!=null&&originalIndicator!=null)drawRect.set(originalIndicator);drawRect=null;originalIndicator=null;}
+        void animate(boolean entering){
+            if(transition!=null){transition.removeAllListeners();transition.cancel();transition=null;}
+            if(!android.animation.ValueAnimator.areAnimatorsEnabled()){
+                indicatorProgress=entering?1f:0f;mount.setAlpha(indicatorProgress);mount.setTranslationX(0);bar.invalidate();if(!entering)finishExit();return;
+            }
+            final float start=entering?0f:indicatorProgress,end=entering?1f:0f;
+            mount.setAlpha(entering?0f:mount.getAlpha());
+            transition=android.animation.ValueAnimator.ofFloat(start,end);
+            transition.setDuration(entering?240:190);
+            transition.setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f));
+            transition.addUpdateListener(anim->{
+                indicatorProgress=(Float)anim.getAnimatedValue();
+                mount.setAlpha(indicatorProgress);
+                if(mount.getChildCount()>0)mount.getChildAt(0).setTranslationX(SettingsStyle.dp(activity,14)*(1f-indicatorProgress));
+                bar.invalidate();
+            });
+            transition.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator animation){if(!entering&&exiting==Session.this)finishExit();}});
+            transition.start();
+        }
+        void exit(){restoreVisuals();animate(false);}
         void detach(){
+            if(detached)return;detached=true;
+            if(transition!=null){transition.removeAllListeners();transition.cancel();transition=null;}
+            restoreIndicator();restoreVisuals();bar.invalidate();
+            if(statusChanged&&activity.getWindow().getStatusBarColor()==InsightsHeader.topColor(activity,oldStatus))activity.getWindow().setStatusBarColor(oldStatus);
             if(drawRegistered&&content.getViewTreeObserver().isAlive())content.getViewTreeObserver().removeOnPreDrawListener(this);
             if(lifecycleRegistered)activity.getApplication().unregisterActivityLifecycleCallbacks(this);
             if(Build.VERSION.SDK_INT>=33&&backCallback!=null)try{Back33.unregister(activity,backCallback);}catch(RuntimeException ignored){}
             if(dashboard!=null)dashboard.dispose();
             if(mount.getParent()==content)content.removeView(mount);
             for(Map.Entry<View,Integer> entry:accessibility.entrySet())entry.getKey().setImportantForAccessibility(entry.getValue());
-            for(Map.Entry<View,Object> entry:visualStates.entrySet())if(entry.getKey().getParent()==bar)try{visual(entry.getKey(),entry.getValue());}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-            if(local instanceof LocalTab)styleLocal((LocalTab)local,false);
         }
-        @Override public void onActivityPaused(Activity a){if(a==activity&&active==this)close();}
-        @Override public void onActivityDestroyed(Activity a){if(a==activity&&active==this)close();}
+        @Override public void onActivityPaused(Activity a){if(a==activity)abort();}
+        @Override public void onActivityDestroyed(Activity a){if(a==activity)abort();}
         @Override public void onActivityCreated(Activity a,Bundle b){}
         @Override public void onActivityStarted(Activity a){}
         @Override public void onActivityResumed(Activity a){}
@@ -261,7 +342,7 @@ public final class InsightsNavigation {
     }
     private static final class Back33{
         static Object register(Activity activity){
-            OnBackInvokedCallback callback=InsightsNavigation::close;
+            OnBackInvokedCallback callback=InsightsNavigation::animateClose;
             activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY,callback);
             return callback;
         }
@@ -279,10 +360,11 @@ public final class InsightsNavigation {
         final ViewGroup bar;
         final TextView label;
         DashboardGlyph icon;
-        int iconW,iconH,iconY,labelH,labelY,inkColor;
+        int iconW,iconH,iconY,labelH,labelY,inkColor,activeText;
+        android.graphics.Typeface activeFace;
         float textPx;
         android.graphics.Typeface face;
-        boolean fontPadding=true,initialized;
+        boolean fontPadding=true,initialized,wasSelected;
         LocalTab(Context c,ViewGroup bar){
             super(c);this.bar=bar;
             int color=SettingsStyle.secondary(c);
@@ -309,12 +391,12 @@ public final class InsightsNavigation {
                 nativeIcon.getLocationInWindow(pos);int iy=pos[1]-base[1];
                 nativeTitle.getLocationInWindow(pos);int ly=pos[1]-base[1];
                 int iw=nativeIcon.getWidth(),ih=nativeIcon.getHeight(),lh=nativeTitle.getHeight();
-                int color=isSelected()?(SettingsStyle.dark(getContext())?0xffe4c265:0xff328042):nativeTitle.getCurrentTextColor();
-                android.graphics.Typeface tf=nativeTitle.getTypeface();
+                int color=isSelected()&&activeText!=0?activeText:nativeTitle.getCurrentTextColor();
+                android.graphics.Typeface tf=isSelected()&&activeFace!=null?activeFace:nativeTitle.getTypeface();
                 float size=nativeTitle.getTextSize();boolean fp=nativeTitle.getIncludeFontPadding();
-                if(initialized&&iw==iconW&&ih==iconH&&iy==iconY&&lh==labelH&&ly==labelY&&color==inkColor&&tf==face&&size==textPx&&fp==fontPadding)return;
-                initialized=true;iconW=iw;iconH=ih;iconY=iy;labelH=lh;labelY=ly;inkColor=color;face=tf;textPx=size;fontPadding=fp;
-                removeView(icon);icon=new DashboardGlyph(getContext(),4,color);addView(icon,0,new FrameLayout.LayoutParams(iw,ih));
+                if(initialized&&wasSelected==isSelected()&&iw==iconW&&ih==iconH&&iy==iconY&&lh==labelH&&ly==labelY&&color==inkColor&&tf==face&&size==textPx&&fp==fontPadding)return;
+                initialized=true;wasSelected=isSelected();iconW=iw;iconH=ih;iconY=iy;labelH=lh;labelY=ly;inkColor=color;face=tf;textPx=size;fontPadding=fp;
+                removeView(icon);icon=new DashboardGlyph(getContext(),4,isSelected()?0xffffca19:color);addView(icon,0,new FrameLayout.LayoutParams(iw,ih));
                 label.setTextColor(color);label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);label.setTypeface(tf);label.setIncludeFontPadding(fp);
                 FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,lh);label.setLayoutParams(lp);requestLayout();
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}

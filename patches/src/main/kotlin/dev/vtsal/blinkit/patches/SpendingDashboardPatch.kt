@@ -24,6 +24,8 @@ private object InsightsNativeClick : Fingerprint(definingClass = INSIGHTS_BAR, n
         "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigData\$BottomNavBarData\$TabData;","Z","I"))
 private object InsightsLegacyBack : Fingerprint(definingClass = "Landroidx/navigationevent/g;", name = "a",
     parameters = emptyList(), returnType = "V")
+private object InsightsDraw : Fingerprint(definingClass = INSIGHTS_BAR, name = "onDraw",
+    parameters = listOf("Landroid/graphics/Canvas;"), returnType = "V")
 private object InsightsCollapse : Fingerprint(definingClass = INSIGHTS_BAR, name = "setCollapseProgress",
     parameters = listOf("F"), returnType = "V")
 private object InsightsIntercept : Fingerprint(definingClass = INSIGHTS_BAR, name = "dispatchTouchEvent",
@@ -61,7 +63,7 @@ val spendingDashboard = patch(
         val prev = (code[end-1] as? ReferenceInstruction)?.reference as? MethodReference
         check(prev?.definingClass == INSIGHTS_BAR && prev.name == "setStickerUI")
         bind.addInstructions(end, "invoke-static {p0, p1}, $INSIGHTS_EXT->bind(Landroid/view/ViewGroup;Landroid/app/Activity;)V")
-        bind.addInstructions(0, "invoke-static {p0}, $INSIGHTS_EXT->beforeNativeTab(Landroid/view/ViewGroup;)V")
+        bind.addInstructions(0, "invoke-static {p0}, $INSIGHTS_EXT->beforeBind(Landroid/view/ViewGroup;)V")
         // Verified native static click handler and AndroidX back dispatcher.
         val nativeClick = InsightsNativeClick.method
         check(nativeClick.accessFlags == 9 && nativeClick.implementation?.registerCount == 13)
@@ -76,6 +78,15 @@ val spendingDashboard = patch(
             :stock_back
             nop
         """.trimIndent())
+        // Original onDraw uses RectF x and paints Q0/y; redirect only for
+        // its drawing pass, restoring the native rectangle before each return.
+        val draw = InsightsDraw.method
+        check(draw.accessFlags == 17 && draw.implementation?.registerCount == 13)
+        val drawCode = checkNotNull(draw.implementation).instructions.toList()
+        val drawReturns = drawCode.indices.filter { drawCode[it].opcode == Opcode.RETURN_VOID }
+        check(drawReturns.size == 3)
+        drawReturns.asReversed().forEach { i -> draw.addInstructions(i, "invoke-static {p0}, $INSIGHTS_EXT->afterDraw(Landroid/view/ViewGroup;)V") }
+        draw.addInstructions(0, "invoke-static {p0}, $INSIGHTS_EXT->beforeDraw(Landroid/view/ViewGroup;)V")
         val collapse = InsightsCollapse.method
         check(collapse.accessFlags == 17 && collapse.implementation?.registerCount == 14)
         val collapseCode = checkNotNull(collapse.implementation).instructions.toList()

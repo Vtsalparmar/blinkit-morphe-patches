@@ -92,11 +92,12 @@ public final class LiveCartValue {
         installed=true;
         app.registerActivityLifecycleCallbacks(new ResumeCallback(){
             @Override public void onActivityResumed(Activity a){
+                CartPillGlow.resumed(a);
                 if(!enabled())return;
                 lastComposeRead=0;
                 changed();
             }
-            @Override public void onActivityPaused(Activity a){lastComposeRead=0;}
+            @Override public void onActivityPaused(Activity a){lastComposeRead=0;CartPillGlow.paused(a);}
         });
     }
     static boolean glowEnabled(){return enabled();}

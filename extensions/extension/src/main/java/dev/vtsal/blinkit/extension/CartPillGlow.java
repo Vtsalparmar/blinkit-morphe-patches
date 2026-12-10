@@ -16,7 +16,22 @@ public final class CartPillGlow {
     private static final WeakHashMap<View,Legacy> legacy=new WeakHashMap<>();
     private static final long PULSE_MS=520;
     private static final float HALO_DP=18f;
-    private static final android.util.LruCache<String,Bitmap> BLOOMS=new android.util.LruCache<String,Bitmap>(2*1024*1024){
+    private static final long FLOW_MS=6400L;
+    private static final int FLOW_FRAMES=16;
+    private static final long FRAME_DELAY_MS=24L;
+    private static WeakReference<android.app.Activity> foreground=new WeakReference<>(null);
+    static void resumed(android.app.Activity a){
+        foreground=new WeakReference<>(a);
+        for(Legacy l:new ArrayList<>(legacy.values()))if(l!=null&&l.visible())l.bloom.invalidateSelf();
+        if(frameState!=null)try{stateSet.invoke(frameState,SystemClock.uptimeMillis());}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+    }
+    static void paused(android.app.Activity a){
+        if(foreground.get()!=a)return;
+        foreground=new WeakReference<>(null);
+        for(Legacy l:new ArrayList<>(legacy.values()))if(l!=null)l.bloom.stopFrames();
+    }
+    private static boolean flowEnabled(){return foreground.get()!=null&&LiveCartValue.glowEnabled()&&ValueAnimator.areAnimatorsEnabled();}
+    private static final android.util.LruCache<String,Bitmap> BLOOMS=new android.util.LruCache<String,Bitmap>(4*1024*1024){
         @Override protected int sizeOf(String key,Bitmap value){return value.getAllocationByteCount();}
     };
     private static final Paint BLOOM_PAINT=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -42,7 +57,7 @@ public final class CartPillGlow {
         if(frameState!=null&&lastComposeDraw>0&&changedAt-lastComposeDraw<150)
             try{stateSet.invoke(frameState,changedAt);}catch(ReflectiveOperationException|RuntimeException ignored){}
     }
-    private static boolean animating(long now){return changedAt>0&&now>=changedAt&&now-changedAt<PULSE_MS&&ValueAnimator.areAnimatorsEnabled();}
+    private static boolean animating(long now){return changedAt>0&&now>=changedAt&&now-changedAt<PULSE_MS&&flowEnabled();}
     private static float pulse(long now){return animating(now)?(float)Math.sin(Math.PI*(now-changedAt)/PULSE_MS):0f;}
     private static boolean dimensions(float w,float h,float d){
         return d>0&&Float.isFinite(w)&&Float.isFinite(h)&&h>=24*d&&h<=104*d&&w>=h*1.65f;
@@ -72,13 +87,30 @@ public final class CartPillGlow {
      * transparent bitmap at density-independent resolution, with Gaussian
      * alpha based on signed distance from the exact capsule. Cache it and
      * use ordinary GPU bitmap drawing, independent of mask-filter support. */
-    private static Bitmap bloomBitmap(int w,int h,boolean dark){
-        String key=w+"x"+h+":"+dark;
+    // Arc-length coordinate around the capsule, clockwise from top-left.
+    // Unlike a diagonal gradient, the moving highlight travels along both
+    // long edges and rounded ends at a nearly constant apparent speed.
+    private static double perimeter(float x,float y,float w,float h){
+        double r=h/2.0,straight=w-h,length=2*straight+2*Math.PI*r,s;
+        if(x>w-r){s=straight+r*(Math.atan2(y-r,x-(w-r))+Math.PI/2);}
+        else if(x<r){double a=Math.atan2(y-r,x-r);if(a<0)a+=2*Math.PI;s=2*straight+Math.PI*r+r*(a-Math.PI/2);}
+        else if(y<r){s=x-r;}else{s=straight+Math.PI*r+w-r-x;}
+        return s/length;
+    }
+    private static double wrap(double x){return x-Math.floor(x);}
+    private static double wave(double x,int power){return Math.pow(.5+.5*Math.cos(2*Math.PI*x),power);}
+    private static double flowWeight(double s,double phase){
+        // Unequal lobes, with deliberately different width and intensity.
+        return Math.min(1.0,wave(s-phase,5)+.38*wave(s-phase-.43,9));
+    }
+    private static Bitmap bloomBitmap(int w,int h,boolean dark,int frame){
+        String key=w+"x"+h+":"+dark+":"+frame;
         Bitmap cached=BLOOMS.get(key);if(cached!=null)return cached;
         int pad=(int)HALO_DP,bw=w+2*pad,bh=h+2*pad;
         if(w<1||h<1||bw>1024||bh>256)return null;
         int[] pixels=new int[bw*bh],colors=dark?DARK_HALO:LIGHT_HALO;
         float radius=h/2f,left=radius,right=w-radius;
+        double phase=frame/(double)FLOW_FRAMES;
         for(int y=0;y<bh;y++)for(int x=0;x<bw;x++){
             float px=x+.5f-pad,py=y+.5f-pad;
             double dx=px-Math.max(left,Math.min(right,px)),dy=py-radius;
@@ -86,10 +118,15 @@ public final class CartPillGlow {
             if(dist<=0||dist>=pad)continue; // no light inside the native pill
             double falloff=Math.exp(-.5*dist*dist/49.0);
             double taper=Math.min(1.0,(pad-dist)/4.0);
-            int alpha=(int)Math.round((dark?192:163)*falloff*taper);
+            double s=perimeter(px,py,w,h);
+            double weight=frame<0?1.0:flowWeight(s,phase);
+            int alpha=(int)Math.round((dark?192:163)*falloff*taper*weight);
             float u=Math.max(0f,Math.min(1f,(px/w*.78f+py/h*.22f)));
-            int i=u<.5f?0:1;float q=u*2-i;
-            int a=colors[i],b=colors[i+1];
+            // The stable ambient texture uses the original palette. Moving
+            // lobes carry a seamless mint/green/gold gradient around the rim.
+            double colorPos=frame<0?u*2:wrap(s-phase+.22)*3;
+            int i=Math.min(2,(int)colorPos);float q=(float)(colorPos-i);
+            int a=colors[i],b=colors[(i+1)%3];
             int red=Math.round(Color.red(a)+(Color.red(b)-Color.red(a))*q);
             int green=Math.round(Color.green(a)+(Color.green(b)-Color.green(a))*q);
             int blue=Math.round(Color.blue(a)+(Color.blue(b)-Color.blue(a))*q);
@@ -100,8 +137,16 @@ public final class CartPillGlow {
     }
     private static void outer(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
         if(!dimensions(w,h,d)||opacity<=0f)return;
-        Bitmap bitmap=bloomBitmap(Math.round(w/d),Math.round(h/d),dark);
+        int bw=Math.round(w/d),bh=Math.round(h/d);
+        Bitmap bitmap=bloomBitmap(bw,bh,dark,-1);
         if(bitmap==null)return;
+        long now=SystemClock.uptimeMillis();
+        double phase=flowEnabled()?(now%FLOW_MS)/(double)FLOW_MS:.18;
+        double framePosition=phase*FLOW_FRAMES;
+        int first=(int)framePosition,next=(first+1)%FLOW_FRAMES;
+        float fraction=(float)(framePosition-first);
+        Bitmap movingA=bloomBitmap(bw,bh,dark,first),movingB=bloomBitmap(bw,bh,dark,next);
+        float breathing=(float)(.94+.06*Math.sin(2*Math.PI*phase));
         float reach=HALO_DP*d;
         int save=c.save();
         try{
@@ -109,8 +154,19 @@ public final class CartPillGlow {
             Path interior=new Path();
             interior.addRoundRect(new RectF(0,0,w,h),h/2,h/2,Path.Direction.CW);
             c.clipOutPath(interior);
-            BLOOM_PAINT.setAlpha(Math.min(255,Math.round(220*opacity*(1f+.15f*pulse))));
-            c.drawBitmap(bitmap,null,new RectF(-reach,-reach,w+reach,h+reach),BLOOM_PAINT);
+            RectF area=new RectF(-reach,-reach,w+reach,h+reach);
+            // A faint steady base plus cross-faded moving light textures.
+            // No per-frame bitmap allocation once the size/theme cache warms.
+            float boost=opacity*(1f+.15f*pulse);
+            BLOOM_PAINT.setAlpha(Math.min(255,Math.round(70*boost)));
+            c.drawBitmap(bitmap,null,area,BLOOM_PAINT);
+            if(movingA!=null&&movingB!=null){
+                float strength=220*boost*breathing;
+                BLOOM_PAINT.setAlpha(Math.min(255,Math.round(strength*(1-fraction))));
+                c.drawBitmap(movingA,null,area,BLOOM_PAINT);
+                BLOOM_PAINT.setAlpha(Math.min(255,Math.round(strength*fraction)));
+                c.drawBitmap(movingB,null,area,BLOOM_PAINT);
+            }
         }finally{c.restoreToCount(save);}
     }
     private static void prepareCompose()throws ReflectiveOperationException{
@@ -171,7 +227,7 @@ public final class CartPillGlow {
                         long now=SystemClock.uptimeMillis();lastComposeDraw=now;
                         outer(c,w,h,d,pulse(now),1f,dark());
                         composeReport("External halo drawn");
-                        if(animating(now))requestFrame();
+                        if(flowEnabled())requestFrame();
                     }catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Outer draw failed: "+e.getClass().getSimpleName());}
                     return unit;
                 case "hashCode":return System.identityHashCode(proxy);
@@ -192,13 +248,13 @@ public final class CartPillGlow {
         catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Modifier failed: "+e.getClass().getSimpleName());return stock;}
     }
     private static void requestFrame(){
-        if(framePending)return;framePending=true;
-        android.view.Choreographer.getInstance().postFrameCallback(t->{
+        if(framePending||!flowEnabled())return;framePending=true;
+        android.view.Choreographer.getInstance().postFrameCallbackDelayed(t->{
             framePending=false;
             long now=SystemClock.uptimeMillis();
-            if(now-lastComposeDraw>90||!LiveCartValue.glowEnabled())return;
+            if(now-lastComposeDraw>90||!flowEnabled())return;
             try{stateSet.invoke(frameState,now);}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-        });
+        },FRAME_DELAY_MS);
     }
     private static Object field(Object o,String name)throws ReflectiveOperationException{
         Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);
@@ -281,6 +337,7 @@ public final class CartPillGlow {
             return full!=null?full:best;
         }
         void removeBloom(){
+            bloom.stopFrames();
             View h=haloHost.get();if(h!=null)h.getOverlay().remove(bloom);
             haloHost=new WeakReference<>(null);
         }
@@ -321,7 +378,12 @@ public final class CartPillGlow {
     }
     private static final class OuterHalo extends Drawable{
         final Legacy watch;
+        private final Runnable tick=()->{
+            if(flowEnabled()&&watchVisible())invalidateSelf();
+        };
         OuterHalo(Legacy watch){this.watch=watch;}
+        private boolean watchVisible(){View h=watch.haloHost.get();return h!=null&&h.isAttachedToWindow()&&watch.visible();}
+        void stopFrames(){unscheduleSelf(tick);}
         @Override public void draw(Canvas c){
             View v=watch.pill.get(),h=watch.haloHost.get();
             if(v==null||h==null||!h.isAttachedToWindow()||!watch.visible())return;
@@ -338,7 +400,8 @@ public final class CartPillGlow {
             try{c.translate(x,y);outer(c,v.getWidth(),v.getHeight(),d,pulse(now),alpha,SettingsStyle.dark(v.getContext()));}
             finally{c.restoreToCount(save);}
             legacyReport("Border and outer halo drawn");
-            if(animating(now))invalidateSelf();
+            stopFrames();
+            if(flowEnabled()&&watchVisible())scheduleSelf(tick,now+FRAME_DELAY_MS);
         }
         @Override public void setAlpha(int a){}
         @Override public void setColorFilter(ColorFilter f){}

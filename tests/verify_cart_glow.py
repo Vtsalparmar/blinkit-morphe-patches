@@ -57,3 +57,24 @@ for peak in (192,163):
     assert alpha(4)>alpha(8)>alpha(12)>alpha(17)>alpha(18)==0
     assert alpha(-1)==0
 print("External continuous Gaussian alpha profile passed")
+
+# Flow geometry and the lifecycle-bound scheduler retain the confirmed outer renderer.
+assert "FLOW_MS=6400L" in glow and "FLOW_FRAMES=16" in glow
+assert "flowWeight(s,phase)" in glow and "perimeter(px,py,w,h)" in glow
+assert "c.drawBitmap(movingA" in glow and "c.drawBitmap(movingB" in glow
+assert "postFrameCallbackDelayed" in glow and "FRAME_DELAY_MS=24L" in glow
+assert "now-lastComposeDraw>90||!flowEnabled()" in glow
+assert "scheduleSelf(tick,now+FRAME_DELAY_MS)" in glow and "bloom.stopFrames()" in glow
+assert "CartPillGlow.resumed(a)" in cart and "CartPillGlow.paused(a)" in cart
+assert "foreground.get()!=null&&LiveCartValue.glowEnabled()&&ValueAnimator.areAnimatorsEnabled()" in glow
+# Asymmetric highlights travel around the perimeter, wrap without a seam,
+# and never change the Gaussian distance mask or pill interior.
+def wave(x,power): return (.5+.5*math.cos(2*math.pi*x))**power
+def weight(s,phase): return min(1,wave(s-phase,5)+.38*wave(s-phase-.43,9))
+for phase in (0,.15,.5,.85):
+    assert weight(phase,phase)>.95
+    assert .3<weight(phase+.43,phase)<.5
+    assert weight(phase+.72,phase)<.1
+    assert abs(weight(.17,phase)-weight(.17,phase+1))<1e-10
+assert weight(.1,.1)>weight(.1,.6)
+print("Asymmetric flowing glow, seamless cycle and visibility scheduling guards passed")

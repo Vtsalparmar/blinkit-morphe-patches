@@ -38,6 +38,7 @@ public final class InsightsNavigation {
     private static String lastOpen="Not opened";
     static String diagnostic(){Session s=active;return lastOpen+(s==null?"":s.indicatorView==null?" · Indicator view missing":s.nativePath==null?" · Indicator path missing":s.indicatorDrawn?" · Indicator rendered":" · Indicator waiting");}
     private InsightsNavigation(){}
+    static boolean coveringStockCart(){return active!=null||exiting!=null;}
     private static Object field(Object obj,String name)throws ReflectiveOperationException{
         Field f=obj.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(obj);
     }
@@ -208,6 +209,7 @@ public final class InsightsNavigation {
         final Map<View,Object> visualStates=new IdentityHashMap<>();
         final Map<View,Integer> accessibility=new IdentityHashMap<>();
         SpendingDashboardActivity dashboard;View local;Object backCallback;
+        LocalCartStrip.Binding localCart;
         boolean lifecycleRegistered,drawRegistered,detached,visualsRestored;
         int statusTop,oldStatus;
         boolean statusChanged;
@@ -274,6 +276,7 @@ public final class InsightsNavigation {
             mount.setPadding(0,statusTop,0,0);
             lastOpen="Render dashboard";
             dashboard=new SpendingDashboardActivity(activity,mount,InsightsNavigation::animateClose);dashboard.attach();
+            localCart=LocalCartStrip.attachInsights(activity,mount,bar,()->active==this);
             animate(true);
             content.getViewTreeObserver().addOnPreDrawListener(this);drawRegistered=true;
             activity.getApplication().registerActivityLifecycleCallbacks(this);lifecycleRegistered=true;
@@ -349,7 +352,7 @@ public final class InsightsNavigation {
             transition.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator animation){if(!entering&&exiting==Session.this)finishExit();}});
             transition.start();
         }
-        void exit(){restoreVisuals();animate(false);}
+        void exit(){if(localCart!=null){localCart.dispose();localCart=null;}restoreVisuals();animate(false);}
         void detach(){
             if(detached)return;detached=true;
             if(transition!=null){transition.removeAllListeners();transition.cancel();transition=null;}
@@ -358,6 +361,7 @@ public final class InsightsNavigation {
             if(drawRegistered&&content.getViewTreeObserver().isAlive())content.getViewTreeObserver().removeOnPreDrawListener(this);
             if(lifecycleRegistered)activity.getApplication().unregisterActivityLifecycleCallbacks(this);
             if(Build.VERSION.SDK_INT>=33&&backCallback!=null)try{Back33.unregister(activity,backCallback);}catch(RuntimeException ignored){}
+            if(localCart!=null){localCart.dispose();localCart=null;}
             if(dashboard!=null)dashboard.dispose();
             if(mount.getParent()==content)content.removeView(mount);
             for(Map.Entry<View,Integer> entry:accessibility.entrySet())entry.getKey().setImportantForAccessibility(entry.getValue());

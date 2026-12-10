@@ -50,7 +50,7 @@ private object CartChange : Fingerprint(
 @Suppress("unused")
 val liveCartValue = patch(
     name = "Show live cart value",
-    description = "Shows the product subtotal and subtle border glow in the original floating cart pill. Checkout charges are excluded.",
+    description = "Shows the product subtotal and soft flowing glow in the floating cart pill, including Order Again and Insights. Checkout charges are excluded.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
@@ -154,11 +154,6 @@ val liveCartValue = patch(
         }
         val pillClip = clipCandidates.single()
         check(pillClip.index < pillBackground.index)
-        val glowHook = """
-            invoke-static/range {v3 .. v3}, Ldev/vtsal/blinkit/extension/CartPillGlow;->composeModifier(Ljava/lang/Object;)Ljava/lang/Object;
-            move-result-object v3
-            check-cast v3, Landroidx/compose/ui/n;
-        """.trimIndent()
         val subtitleHook = """
             invoke-static/range {v22 .. v22}, $HELPER->composeSubtitle(Ljava/lang/Object;)Ljava/lang/Object;
             move-result-object v22
@@ -181,7 +176,7 @@ val liveCartValue = patch(
         }
         // Optional exterior enhancement: a missing/ambiguous parent must
         // not break the already device-tested live subtotal and border.
-        val hooks = mutableListOf(pillClip.index to glowHook, read.index + 1 to subtitleHook)
+        val hooks = mutableListOf(read.index + 1 to subtitleHook)
         parentCandidates.singleOrNull()?.let { parent ->
             hooks.add(parent.index + 2 to """
                 invoke-static/range {v17 .. v17}, Ldev/vtsal/blinkit/extension/CartPillGlow;->composeOuterModifier(Ljava/lang/Object;)Ljava/lang/Object;

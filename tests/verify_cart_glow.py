@@ -4,7 +4,8 @@ glow=(base/"CartPillGlow.java").read_text()
 cart=(base/"LiveCartValue.java").read_text()
 patch=Path("patches/src/main/kotlin/dev/vtsal/blinkit/patches/LiveCartValuePatch.kt").read_text()
 assert "pillCall.startRegister == 2 && pillCall.registerCount == 6" in patch
-assert "pillClip.index to glowHook" in patch
+assert "pillClip.index to glowHook" not in patch
+assert "composeModifier" not in patch
 assert "clipCall.registerC == 3 && clipCall.registerD == 8" in patch
 assert "val clipCandidates = code.withIndex().filter" in patch
 assert "index < pillBackground.index" in patch
@@ -13,18 +14,18 @@ assert "check(clipCandidates.size == 1)" in patch
 assert "val pillClip = clipCandidates.single()" in patch
 assert "val pillClip = code.withIndex().single" not in patch
 assert "pillClip.index < pillBackground.index" in patch
-assert glow.count("drawContent.invoke(draw)")==2
+assert glow.count("drawContent.invoke(draw)")==1
 assert 'getField("a").get(null)' in glow
-assert "Paint.Style.STROKE" in glow and "Paint.Style.FILL" not in glow
-assert "canvas.clipRect(0,0,w,h)" in glow
-assert "v.getOverlay().remove(halo)" in glow
+assert "Paint.Style.STROKE" not in glow and "paint(canvas,w,h" not in glow
+assert "dist/1.6" in glow and "edge=edge*edge*(3-2*edge)" in glow
+assert "v.getOverlay().remove(halo)" not in glow
 assert "now-lastComposeDraw>90" in glow
 assert "ValueAnimator.areAnimatorsEnabled()" in glow
 assert "CartPillGlow.bindLegacy(view)" in cart
 assert "snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot)" in cart
 assert "NATIVE_PILL_ID=0x7f0b05aa" in glow and "owner.findViewById(NATIVE_PILL_ID)" in glow
 assert 'pill="r"' not in glow and 'pill="d"' not in glow
-assert "Border and outer halo drawn" in glow and "Modifier failed:" in glow
+assert "Outer halo drawn" in glow and "Outer modifier failed:" in glow
 assert "HALO_DP=18f" in glow and "c.clipOutPath(interior)" in glow
 assert "dark?DARK_HALO:LIGHT_HALO" in glow and "Math.exp(-.5*dist*dist/49.0)" in glow
 assert "c.drawBitmap(bitmap" in glow and "if(dist<=0||dist>=pad)continue" in glow
@@ -34,7 +35,7 @@ assert "parentCandidates.singleOrNull()" in patch and "composeOuterModifier" in 
 assert "call.registerC == 4 && call.registerD == 3" in patch
 assert "return full!=null?full:best" in glow
 assert "h.getOverlay().add(bloom)" in glow and "h.getOverlay().remove(bloom)" in glow
-assert "tree=null;removeBloom()" in glow and "if(!show){removeBloom()" in glow
+assert "tree=null;removeBloom()" in glow and "if(!show){if(haloHost.get()!=null){removeBloom()" in glow
 assert "a!=v.getRootView()&&a.getId()!=android.R.id.content" in glow
 assert "setClipChildren(" not in glow and "setClipToPadding(" not in glow
 assert all(x not in glow for x in ["getDecorView","WindowManager","setBackground(","setPadding(","setLayoutParams("])
@@ -78,3 +79,18 @@ for phase in (0,.15,.5,.85):
     assert abs(weight(.17,phase)-weight(.17,phase+1))<1e-10
 assert weight(.1,.1)>weight(.1,.6)
 print("Asymmetric flowing glow, seamless cycle and visibility scheduling guards passed")
+
+local=(base/"LocalCartStrip.java").read_text()
+nav=(base/"InsightsNavigation.java").read_text()
+history=(base/"EmbeddedHistoryInsets.java").read_text()
+assert "LocalCartStrip.attachHistory(host,view)" in history
+assert "LocalCartStrip.attachInsights(activity,mount,bar,()->active==this)" in nav
+assert "localCart.dispose()" in nav and "InsightsNavigation.coveringStockCart()" in glow
+assert "stockOrderSelected(bar)" in local and "if(visible(stock))allowed=false" in local
+assert "LiveCartValue.localLabel()" in local and "LiveCartValue.localImages()" in local
+assert "if(label==null)" in local and "LocalCartStrip.paused(a)" in cart
+assert "grofers://cart" in local and 'getMethod("e",Context.class,action)' in local
+assert 'getMethod("v").invoke(row)' in cart and 'getMethod("I",ImageView.class)' in local
+assert "CartPillGlow.drawLocal(c,pill)" in local and "clearImages()" in local
+assert "onViewDetachedFromWindow" in local and "removeView(old)" in local
+print("No crisp glow stroke; scoped missing-tab cart rendering and native checkout contracts passed")

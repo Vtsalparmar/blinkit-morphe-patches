@@ -97,10 +97,12 @@ public final class LiveCartValue {
                 lastComposeRead=0;
                 changed();
             }
-            @Override public void onActivityPaused(Activity a){lastComposeRead=0;CartPillGlow.paused(a);}
+            @Override public void onActivityPaused(Activity a){lastComposeRead=0;CartPillGlow.paused(a);LocalCartStrip.paused(a);}
         });
     }
     static boolean glowEnabled(){return enabled();}
+    static String localLabel(){Snapshot s=latest;return enabled()&&s.amount!=null&&s.quantity>0?CartValuePolicy.label(s.quantity+(s.quantity==1?" item":" items"),s.amount):null;}
+    static List<String> localImages(){return enabled()?latest.images:java.util.Collections.emptyList();}
     private static boolean enabled(){return RuntimePreferences.enabled("cart_value");}
     private static void report(String next){
         if(!next.equals(diagnostic)){diagnostic=next;android.util.Log.i("BlinkitCartValue",next);}
@@ -110,7 +112,9 @@ public final class LiveCartValue {
         static final Snapshot EMPTY=new Snapshot(null,0,0);
         final BigDecimal amount;
         final long quantity, distinct;
-        Snapshot(BigDecimal amount,long quantity,long distinct){this.amount=amount;this.quantity=quantity;this.distinct=distinct;}
+        final List<String> images;
+        Snapshot(BigDecimal amount,long quantity,long distinct){this(amount,quantity,distinct,java.util.Collections.emptyList());}
+        Snapshot(BigDecimal amount,long quantity,long distinct,List<String> images){this.amount=amount;this.quantity=quantity;this.distinct=distinct;this.images=java.util.Collections.unmodifiableList(new ArrayList<>(images));}
         BigDecimal forCount(int count){return count>0&&(count==quantity||count==distinct)?amount:null;}
         @Override public boolean equals(Object o){
             if(!(o instanceof Snapshot))return false;
@@ -139,6 +143,7 @@ public final class LiveCartValue {
         Snapshot sum(Object rows,boolean local) throws ReflectiveOperationException {
             if(!(rows instanceof List))return Snapshot.EMPTY;
             BigDecimal total=BigDecimal.ZERO;long count=0,distinct=0;
+            List<String> images=new ArrayList<>();
             for(Object raw:new ArrayList<>((List<?>)rows)){
                 Object line=local&&db.isInstance(raw)?convert.invoke(raw):raw;
                 if(!item.isInstance(line))return Snapshot.EMPTY;
@@ -154,8 +159,13 @@ public final class LiveCartValue {
                 total=CartValuePolicy.line(total,((Number)value).doubleValue());
                 if(total==null)return Snapshot.EMPTY;
                 count+=n;distinct++;
+                // APK CartItemUiData.v() returns the native imageUrl field.
+                if(images.size()<3)try{
+                    Object image=row.getClass().getMethod("v").invoke(row);
+                    if(image instanceof String&&((String)image).startsWith("https://")&&!images.contains(image))images.add((String)image);
+                }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             }
-            return count>0?new Snapshot(total,count,distinct):Snapshot.EMPTY;
+            return count>0?new Snapshot(total,count,distinct,images):Snapshot.EMPTY;
         }
         Snapshot active() throws ReflectiveOperationException {
             Object c=active.invoke(null);
@@ -273,6 +283,7 @@ public final class LiveCartValue {
         // the same snapshot do not restart the pulse.
         if(snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot))CartPillGlow.valueChanged();
         CartPillGlow.refreshLegacy();
+        LocalCartStrip.refresh();
         try{
             if(composeState!=null)setState.invoke(composeState,snapshot);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}

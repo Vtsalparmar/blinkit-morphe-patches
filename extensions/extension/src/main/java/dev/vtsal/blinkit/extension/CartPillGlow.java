@@ -47,7 +47,7 @@ public final class CartPillGlow {
     private static void composeReport(String stage){if(!stage.equals(composeStage)){composeStage=stage;android.util.Log.i("BlinkitCartGlow","Compose: "+stage);}}
     private static void legacyReport(String stage){if(!stage.equals(legacyStage)){legacyStage=stage;android.util.Log.i("BlinkitCartGlow","Views: "+stage);}}
     private static long changedAt,lastComposeDraw;
-    private static Object frameState,drawCallback,outerCallback,unit;
+    private static Object frameState,outerCallback,unit;
     private static Method modifierFactory,drawContent,scopeSize,density,drawContext,canvasGetter,nativeCanvas,stateGet,stateSet;
     private static boolean framePending;
     private CartPillGlow(){}
@@ -61,27 +61,6 @@ public final class CartPillGlow {
     private static float pulse(long now){return animating(now)?(float)Math.sin(Math.PI*(now-changedAt)/PULSE_MS):0f;}
     private static boolean dimensions(float w,float h,float d){
         return d>0&&Float.isFinite(w)&&Float.isFinite(h)&&h>=24*d&&h<=104*d&&w>=h*1.65f;
-    }
-    // All strokes are confined to approximately the outermost 3dp inside the pill.
-    // Preserve original background, layout, clip, thumbnails and hit target.
-    private static void paint(Canvas canvas,float w,float h,float d,float pulse){
-        if(!dimensions(w,h,d))return;
-        int save=canvas.save();
-        try{
-            canvas.clipRect(0,0,w,h);
-            Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setStyle(Paint.Style.STROKE);
-            p.setShader(new LinearGradient(0,0,w,h,new int[]{0xff65f5c2,0xff9df6aa,0xffffef9f},null,Shader.TileMode.CLAMP));
-            RectF r=new RectF();
-            for(int i=3;i>=1;i--){
-                float inset=(.45f+i*.55f)*d;
-                r.set(inset,inset,w-inset,h-inset);
-                p.setStrokeWidth((.65f+i*.40f)*d);p.setAlpha(Math.round(16+(3-i)*9+pulse*18));
-                canvas.drawRoundRect(r,r.height()/2,r.height()/2,p);
-            }
-            float inset=.9f*d;r.set(inset,inset,w-inset,h-inset);
-            p.setStrokeWidth(1.35f*d);p.setAlpha(Math.round(185+pulse*65));
-            canvas.drawRoundRect(r,r.height()/2,r.height()/2,p);
-        }finally{canvas.restoreToCount(save);}
     }
     /** Actual continuous exterior light, not stacked outlines. Generate a
      * transparent bitmap at density-independent resolution, with Gaussian
@@ -120,7 +99,9 @@ public final class CartPillGlow {
             double taper=Math.min(1.0,(pad-dist)/4.0);
             double s=perimeter(px,py,w,h);
             double weight=frame<0?1.0:flowWeight(s,phase);
-            int alpha=(int)Math.round((dark?192:163)*falloff*taper*weight);
+            // Fade in over the first 1.6dp: no sharp luminous rim.
+            double edge=Math.min(1.0,dist/1.6);edge=edge*edge*(3-2*edge);
+            int alpha=(int)Math.round((dark?192:163)*falloff*taper*weight*edge);
             float u=Math.max(0f,Math.min(1f,(px/w*.78f+py/h*.22f)));
             // The stable ambient texture uses the original palette. Moving
             // lobes carry a seamless mint/green/gold gradient around the rim.
@@ -170,7 +151,7 @@ public final class CartPillGlow {
         }finally{c.restoreToCount(save);}
     }
     private static void prepareCompose()throws ReflectiveOperationException{
-        if(drawCallback!=null&&outerCallback!=null)return;
+        if(outerCallback!=null)return;
         Class<?> modifier=Class.forName("androidx.compose.ui.n"),fn=Class.forName("kotlin.jvm.functions.Function1");
         Class<?> scope=Class.forName("androidx.compose.ui.node.d0");
         modifierFactory=Class.forName("androidx.compose.ui.draw.h").getMethod("f",modifier,fn);
@@ -182,33 +163,6 @@ public final class CartPillGlow {
         frameState=Class.forName("androidx.compose.runtime.g").getMethod("v",Object.class).invoke(null,0L);
         stateGet=Class.forName("androidx.compose.runtime.q2").getMethod("getValue");
         stateSet=Class.forName("androidx.compose.runtime.c1").getMethod("setValue",Object.class);
-        drawCallback=Proxy.newProxyInstance(fn.getClassLoader(),new Class<?>[]{fn},(proxy,method,args)->{
-            switch(method.getName()){
-                case "invoke":
-                    Object draw=args[0];
-                    // Preserve stock content exactly once before decoration.
-                    drawContent.invoke(draw);
-                    try{
-                        if(!LiveCartValue.glowEnabled())return unit;
-                        stateGet.invoke(frameState);
-                        long packed=((Number)scopeSize.invoke(draw)).longValue();
-                        float w=Float.intBitsToFloat((int)(packed>>>32)),h=Float.intBitsToFloat((int)packed);
-                        float d=((Number)density.invoke(draw)).floatValue();
-                        if(!dimensions(w,h,d)){composeReport("Unsupported pill bounds");return unit;}
-                        Canvas canvas=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(draw)));
-                        long now=SystemClock.uptimeMillis();lastComposeDraw=now;
-                        float strength=pulse(now);
-                        paint(canvas,w,h,d,strength);
-                        if(!"External halo drawn".equals(composeStage))composeReport("Inner border drawn");
-                        if(animating(now))requestFrame();
-                    }catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Draw failed: "+e.getClass().getSimpleName());}
-                    return unit;
-                case "hashCode":return System.identityHashCode(proxy);
-                case "equals":return args!=null&&args.length==1&&proxy==args[0];
-                case "toString":return "CartPillGlow";
-                default:return null;
-            }
-        });
         // Separate parent draw pass outside the native shadow and graphics
         // layers. No new layout node, padding, click target or global overlay.
         outerCallback=Proxy.newProxyInstance(fn.getClassLoader(),new Class<?>[]{fn},(proxy,method,args)->{
@@ -217,7 +171,7 @@ public final class CartPillGlow {
                     Object draw=args[0];
                     drawContent.invoke(draw);
                     try{
-                        if(!LiveCartValue.glowEnabled())return unit;
+                        if(!LiveCartValue.glowEnabled()||InsightsNavigation.coveringStockCart())return unit;
                         stateGet.invoke(frameState);
                         long packed=((Number)scopeSize.invoke(draw)).longValue();
                         float w=Float.intBitsToFloat((int)(packed>>>32)),h=Float.intBitsToFloat((int)packed);
@@ -241,11 +195,6 @@ public final class CartPillGlow {
         if(stock==null)return stock;
         try{prepareCompose();return modifierFactory.invoke(null,stock,outerCallback);}
         catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Outer modifier failed: "+e.getClass().getSimpleName());return stock;}
-    }
-    public static Object composeModifier(Object stock){
-        if(stock==null)return stock;
-        try{prepareCompose();Object modified=modifierFactory.invoke(null,stock,drawCallback);if(!"External halo drawn".equals(composeStage)&&!"Inner border drawn".equals(composeStage))composeReport("Modifier attached");return modified;}
-        catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Modifier failed: "+e.getClass().getSimpleName());return stock;}
     }
     private static void requestFrame(){
         if(framePending||!flowEnabled())return;framePending=true;
@@ -292,17 +241,15 @@ public final class CartPillGlow {
         final WeakReference<View> pill;
         WeakReference<View> label;
         ViewTreeObserver tree;
-        final Halo halo;
         final OuterHalo bloom;
         final Rect visibleRect=new Rect();
         final int[] pillPos=new int[2],hostPos=new int[2];
         WeakReference<View> haloHost=new WeakReference<>(null);
-        boolean added;
-        Legacy(View v,View l){pill=new WeakReference<>(v);label=new WeakReference<>(l);halo=new Halo(this);bloom=new OuterHalo(this);}
+        Legacy(View v,View l){pill=new WeakReference<>(v);label=new WeakReference<>(l);bloom=new OuterHalo(this);}
         void attach(View v){if(tree!=null&&tree.isAlive())return;tree=v.getViewTreeObserver();tree.addOnPreDrawListener(this);}
         boolean visible(){
             View v=pill.get(),l=label.get();
-            if(v==null||l==null||!LiveCartValue.glowEnabled()||!v.isAttachedToWindow()||!l.isShown()||!v.isShown()||v.getWindowVisibility()!=View.VISIBLE||!v.getGlobalVisibleRect(visibleRect))return false;
+            if(v==null||l==null||!LiveCartValue.glowEnabled()||InsightsNavigation.coveringStockCart()||!v.isAttachedToWindow()||!l.isShown()||!v.isShown()||v.getWindowVisibility()!=View.VISIBLE||!v.getGlobalVisibleRect(visibleRect))return false;
             if(!dimensions(v.getWidth(),v.getHeight(),v.getResources().getDisplayMetrics().density))return false;
             for(View a=v;a!=null;a=a.getParent() instanceof View?(View)a.getParent():null)if(a.getAlpha()<.03f)return false;
             try{Object text=l.getClass().getMethod("getText").invoke(l);return text instanceof CharSequence&&CartValuePolicy.count(text.toString())>0;}
@@ -360,20 +307,15 @@ public final class CartPillGlow {
             View v=pill.get();if(v==null){removeBloom();return;}
             try{
                 boolean show=visible();
-                if(show&&!added){v.getOverlay().add(halo);added=true;legacyReport("Border attached");}
-                if(!show){removeBloom();if(added){v.getOverlay().remove(halo);added=false;legacyReport("Pill hidden");}}
-                if(show){
-                    updateBloom(v);
-                    if(halo.getBounds().width()!=v.getWidth()||halo.getBounds().height()!=v.getHeight())halo.setBounds(0,0,v.getWidth(),v.getHeight());
-                    if(animating(SystemClock.uptimeMillis())){halo.invalidateSelf();v.postInvalidateOnAnimation();}
-                }
+                if(!show){if(haloHost.get()!=null){removeBloom();legacyReport("Pill hidden");}}
+                else updateBloom(v);
             }catch(RuntimeException ignored){}
         }
         @Override public boolean onPreDraw(){update();return true;}
         @Override public void onViewAttachedToWindow(View v){attach(v);update();}
         @Override public void onViewDetachedFromWindow(View v){
             if(tree!=null&&tree.isAlive())tree.removeOnPreDrawListener(this);
-            tree=null;removeBloom();if(added){v.getOverlay().remove(halo);added=false;}
+            tree=null;removeBloom();
         }
     }
     private static final class OuterHalo extends Drawable{
@@ -399,7 +341,7 @@ public final class CartPillGlow {
             int save=c.save();
             try{c.translate(x,y);outer(c,v.getWidth(),v.getHeight(),d,pulse(now),alpha,SettingsStyle.dark(v.getContext()));}
             finally{c.restoreToCount(save);}
-            legacyReport("Border and outer halo drawn");
+            legacyReport("Outer halo drawn");
             stopFrames();
             if(flowEnabled()&&watchVisible())scheduleSelf(tick,now+FRAME_DELAY_MS);
         }
@@ -407,18 +349,11 @@ public final class CartPillGlow {
         @Override public void setColorFilter(ColorFilter f){}
         @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
     }
-    private static final class Halo extends Drawable{
-        final Legacy watch;
-        Halo(Legacy watch){this.watch=watch;}
-        @Override public void draw(Canvas c){
-            View v=watch.pill.get();if(v==null||!watch.visible())return;
-            long now=SystemClock.uptimeMillis();
-            paint(c,getBounds().width(),getBounds().height(),v.getResources().getDisplayMetrics().density,pulse(now));
-            if(watch.haloHost.get()==null)legacyReport("Border drawn; no halo host");
-            if(animating(now))v.postInvalidateOnAnimation();
-        }
-        @Override public void setAlpha(int a){}
-        @Override public void setColorFilter(ColorFilter f){}
-        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    // The two local tab instances share exactly the same exterior renderer.
+    static void drawLocal(Canvas c,View pill){
+        if(pill==null||!pill.isShown()||!LiveCartValue.glowEnabled())return;
+        outer(c,pill.getWidth(),pill.getHeight(),pill.getResources().getDisplayMetrics().density,
+            pulse(SystemClock.uptimeMillis()),1f,SettingsStyle.dark(pill.getContext()));
     }
+    static boolean localMotion(android.app.Activity a){return foreground.get()==a&&flowEnabled();}
 }

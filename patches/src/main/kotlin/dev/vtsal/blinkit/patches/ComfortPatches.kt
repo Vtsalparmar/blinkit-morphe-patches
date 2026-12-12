@@ -2,25 +2,13 @@ package dev.vtsal.blinkit.patches
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.ApkFileType
-import app.morphe.patcher.patch.AppTarget
-import app.morphe.patcher.patch.Compatibility
-import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
-private val target = Compatibility(
-    name = "Blinkit",
-    packageName = "com.grofers.customerapp",
-    apkFileType = ApkFileType.APKM,
-    appIconColor = 0xF8CB46,
-    targets = listOf(AppTarget(version = "18.44.0",
-        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440),
-        isExperimental = false))
-)
+private val target = blinkitCompatibility()
 
 private object Haptic : Fingerprint(
     definingClass = "Lcom/blinkit/base/core/utils/haptic/a;",

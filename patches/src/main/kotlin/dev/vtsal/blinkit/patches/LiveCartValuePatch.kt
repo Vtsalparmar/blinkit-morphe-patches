@@ -2,10 +2,6 @@ package dev.vtsal.blinkit.patches
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.ApkFileType
-import app.morphe.patcher.patch.AppTarget
-import app.morphe.patcher.patch.Compatibility
-import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
@@ -53,10 +49,7 @@ val liveCartValue = patch(
     description = "Shows the cart subtotal and an animated glow on the View cart button across the bottom tabs. Excludes checkout charges.",
     default = true
 ) {
-    compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
-        apkFileType = ApkFileType.APKM, appIconColor = 0xF8CB46,
-        targets = listOf(AppTarget(version = "18.44.0",
-            versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = false))))
+    compatibleWith(blinkitCompatibility())
     dependsOn(inAppIconPicker)
     extendWith("extensions/extension.mpe")
     execute {

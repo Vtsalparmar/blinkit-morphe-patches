@@ -2,10 +2,6 @@ package dev.vtsal.blinkit.patches
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.ApkFileType
-import app.morphe.patcher.patch.AppTarget
-import app.morphe.patcher.patch.Compatibility
-import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
@@ -87,11 +83,7 @@ private object ProfileEntryAssets {
     }
 }
 private const val PKG = "com.grofers.customerapp"
-private val target = Compatibility(
-    name = "Blinkit", packageName = PKG, apkFileType = ApkFileType.APKM,
-    appIconColor = 0xF8CB46, targets = listOf(AppTarget(version = "18.44.0",
-        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = false))
-)
+private val target = blinkitCompatibility()
 private object ApplicationCreate : Fingerprint(definingClass = APP, name = "onCreate", parameters = emptyList(), returnType = "V")
 private const val PROFILE = "Lcom/blinkit/consumerapp/ui/screens/profile/views/"
 private object LegacyProfile : Fingerprint(definingClass = PROFILE + "ProfileActivity;", name = "E0",

@@ -1,20 +1,11 @@
 package dev.vtsal.blinkit.patches
 
-import app.morphe.patcher.patch.ApkFileType
-import app.morphe.patcher.patch.AppTarget
-import app.morphe.patcher.patch.Compatibility
-import app.morphe.patcher.patch.SupportedAbi
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import org.w3c.dom.Element
 
 private const val NS = "http://schemas.android.com/apk/res/android"
-private val target = Compatibility(
-    name = "Blinkit", packageName = "com.grofers.customerapp",
-    apkFileType = ApkFileType.APKM, appIconColor = 0xF8CB46,
-    targets = listOf(AppTarget(version = "18.44.0",
-        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = false))
-)
+private val target = blinkitCompatibility()
 // All icon choices are made in the in-app gallery. Never recolor or replace
 // official launcher resources at patch time.
 @Suppress("unused")

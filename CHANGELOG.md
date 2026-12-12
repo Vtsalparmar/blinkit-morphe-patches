@@ -1,3 +1,9 @@
+## [0.0.4](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.0.3...v0.0.4)
+
+- Added spending insights and spending calendar.
+- Added live cart subtotal and animated glow across bottom tabs.
+- Added the Hide District shortcut patch and improved Settings.
+
 ## [0.0.3](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.0.2...v0.0.3)
 
 - Rename patches to Force highest refresh rate and Fixed Order Again tab.

@@ -3,14 +3,14 @@ updates:
   - package-ecosystem: github-actions
     labels: []
     directory: /
-    target-branch: dev
+    target-branch: blinkit-development
     schedule:
       interval: monthly
 
   - package-ecosystem: npm
     labels: []
     directory: /
-    target-branch: dev
+    target-branch: blinkit-development
     schedule:
       interval: monthly
     ignore:
@@ -25,6 +25,6 @@ updates:
   - package-ecosystem: gradle
     labels: []
     directory: /
-    target-branch: dev
+    target-branch: blinkit-development
     schedule:
       interval: monthly

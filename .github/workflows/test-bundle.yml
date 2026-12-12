@@ -18,6 +18,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Read candidate version
+        shell: bash
+        run: |
+          version="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' gradle.properties)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Test scoped order history hint policy
         run: |
           mkdir -p /tmp/blinkit-hint-test
@@ -69,7 +75,7 @@ jobs:
         run: python3 tests/verify_insights_integration.py
       - name: Verify cart glow drawing scope
         run: python3 tests/verify_cart_glow.py
-      - name: Build Blinkit 0.0.4 test bundle
+      - name: Build Blinkit development bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
@@ -78,25 +84,25 @@ jobs:
       - name: Preserve Android-ready bundle before metadata generation
         run: |
           mkdir -p release-staging
-          cp patches/build/libs/patches-0.0.4.mpp release-staging/patches-0.0.4.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.4.mpp 0.0.4
+          cp patches/build/libs/patches-${VERSION}.mpp release-staging/patches-${VERSION}.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-${VERSION}.mpp "$VERSION"
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
       - name: Verify supported target in generated metadata
-        run: python3 tests/verify_0_0_4_candidate.py release-staging/patches-0.0.4.mpp
+        run: python3 tests/verify_0_0_4_candidate.py release-staging/patches-${VERSION}.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.4.mpp 0.0.4
+        run: python3 tests/verify_android_bundle.py release-staging/patches-${VERSION}.mpp "$VERSION"
       - name: Verify final release descriptions and compatibility
         run: |
           python3 tests/verify_compatibility.py
-          python3 tests/verify_release_descriptions.py --development release-staging/patches-0.0.4.mpp
+          python3 tests/verify_release_descriptions.py --development release-staging/patches-${VERSION}.mpp
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
       - name: Upload test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-development-unreleased-mpp
-          path: release-staging/patches-0.0.4.mpp
+          name: blinkit-${{ env.VERSION }}-development-${{ github.sha }}
+          path: release-staging/patches-${{ env.VERSION }}.mpp
           if-no-files-found: error
           retention-days: 14

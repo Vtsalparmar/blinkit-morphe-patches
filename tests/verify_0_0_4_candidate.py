@@ -2,7 +2,8 @@ import json, sys, zipfile
 from pathlib import Path
 
 metadata = json.loads(Path("patches-list.json").read_text())
-assert metadata["version"] == "0.0.4", metadata["version"]
+expected_version = next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.split("=", 1)[0].strip() == "version")
+assert metadata["version"] == expected_version, metadata["version"]
 patches = {p["name"]: p for p in metadata["patches"]}
 expected = {
     "AppsFlyer advertising identifier opt-out", "Complete themed app icon support",

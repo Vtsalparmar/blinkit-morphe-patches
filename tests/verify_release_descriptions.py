@@ -114,7 +114,8 @@ else:
 if len(sys.argv) > 1:
     metadata = json.loads(Path("patches-list.json").read_text())
     actual = {patch["name"]: patch["description"] for patch in metadata["patches"]}
-    assert metadata["version"] == "0.0.4" and len(metadata["patches"]) == 14
+    expected_version = next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.split("=", 1)[0].strip() == "version") if development else "0.0.4"
+    assert metadata["version"] == expected_version and len(metadata["patches"]) == 14
     assert actual == expected, actual
     with zipfile.ZipFile(sys.argv[1]) as bundle:
         dex = bundle.read("classes.dex")
@@ -122,7 +123,10 @@ if len(sys.argv) > 1:
             assert name.encode() in dex, name
             assert description.encode() in dex, description
         ext = bundle.read("extensions/extension.mpe")
-        for marker in (b"Alpha 37", b"Ldev/vtsal/blinkit/extension/CartPillGlow;", b"Ldev/vtsal/blinkit/extension/LocalCartStrip;"):
+        markers = (b"Ldev/vtsal/blinkit/extension/CartPillGlow;", b"Ldev/vtsal/blinkit/extension/LocalCartStrip;")
+        if not development:
+            markers += (b"Alpha 37",)
+        for marker in markers:
             assert marker in ext, marker
     print("All 14 names and descriptions match MPP and metadata.")
 print("Development metadata verified; runtime changes allowed only in development checks." if development else "Alpha 37 runtime source frozen; only patch description changes.")

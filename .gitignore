@@ -119,6 +119,10 @@ gradle-app.setting
 
 # Potentially copyrighted test APK
 *.apk
+*.apkm
+*.xapk
+*.aab
+*.apks
 
 # Ignore vscode config
 .vscode/

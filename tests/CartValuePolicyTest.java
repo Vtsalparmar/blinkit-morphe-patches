@@ -30,6 +30,11 @@ public final class CartValuePolicyTest {
         equal(CartValuePolicy.label("5 items",new BigDecimal("299")),"5 items · ₹299");
         equal(CartValuePolicy.label("5 items · ₹341",new BigDecimal("299")),"5 items · ₹299");
         equal(CartValuePolicy.label("5 items · ₹341",null),"5 items");
+        if(!CartValuePolicy.sourcesAgree(2,2,new java.math.BigDecimal("100.00"),2,2,new java.math.BigDecimal("100")))throw new AssertionError("equal native cart");
+        if(CartValuePolicy.sourcesAgree(2,2,new java.math.BigDecimal("100"),2,2,new java.math.BigDecimal("350")))throw new AssertionError("same count, different amount");
+        if(CartValuePolicy.sourcesAgree(0,0,java.math.BigDecimal.ZERO,2,2,new java.math.BigDecimal("350")))throw new AssertionError("known empty cart");
+        if(CartValuePolicy.sourcesAgree(2,1,new java.math.BigDecimal("100"),2,2,new java.math.BigDecimal("100")))throw new AssertionError("different distinct count");
+        if(CartValuePolicy.sourcesAgree(0,0,null,0,0,java.math.BigDecimal.ZERO))throw new AssertionError("unknown is not empty");
         System.out.println("21 live cart value policy cases passed");
     }
 }

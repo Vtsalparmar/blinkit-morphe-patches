@@ -110,6 +110,7 @@ public final class LiveCartValue {
     public static String status(){return enabled()?diagnostic:"Disabled";}
     private static final class Snapshot {
         static final Snapshot EMPTY=new Snapshot(null,0,0);
+        static final Snapshot ZERO=new Snapshot(BigDecimal.ZERO,0,0);
         final BigDecimal amount;
         final long quantity, distinct;
         final List<String> images;
@@ -119,9 +120,9 @@ public final class LiveCartValue {
         @Override public boolean equals(Object o){
             if(!(o instanceof Snapshot))return false;
             Snapshot x=(Snapshot)o;
-            return quantity==x.quantity&&distinct==x.distinct&&java.util.Objects.equals(amount,x.amount);
+            return quantity==x.quantity&&distinct==x.distinct&&java.util.Objects.equals(amount,x.amount)&&images.equals(x.images);
         }
-        @Override public int hashCode(){return java.util.Objects.hash(amount,quantity,distinct);}
+        @Override public int hashCode(){return java.util.Objects.hash(amount,quantity,distinct,images);}
     }
     private static boolean validPrice(Object value){
         if(!(value instanceof Number))return false;
@@ -165,7 +166,7 @@ public final class LiveCartValue {
                     if(image instanceof String&&((String)image).startsWith("https://")&&!images.contains(image))images.add((String)image);
                 }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             }
-            return count>0?new Snapshot(total,count,distinct,images):Snapshot.EMPTY;
+            return count>0?new Snapshot(total,count,distinct,images):Snapshot.ZERO;
         }
         Snapshot active() throws ReflectiveOperationException {
             Object c=active.invoke(null);
@@ -221,14 +222,19 @@ public final class LiveCartValue {
             try{active=reader.active();}catch(ReflectiveOperationException|RuntimeException e){active=Snapshot.EMPTY;}
             Snapshot local;
             try{local=reader.local();}catch(ReflectiveOperationException|RuntimeException e){local=Snapshot.EMPTY;}
-            // The checkout store can be absent or lag behind browsing. Native
-            // local rows are the same source used for stock cart_value tracking.
-            // Prefer the richer active model when quantity agrees; otherwise use
-            // the current local native rows and verify against the displayed count.
-            if(active.amount!=null&&(local.amount==null||active.quantity==local.quantity&&active.distinct==local.distinct)){
-                report("Native cart ready");return active;
+            // Both native sources can be temporarily out of step. Equal item
+            // counts are not evidence of equal money values. Never display an
+            // arbitrary choice when two readable sources disagree. A known
+            // empty source is different from an unavailable source.
+            if(active.amount!=null&&local.amount!=null){
+                if(!CartValuePolicy.sourcesAgree(active.quantity,active.distinct,active.amount,local.quantity,local.distinct,local.amount)){
+                    report("Native cart sources updating");return Snapshot.EMPTY;
+                }
+                if(active.quantity==0)return Snapshot.ZERO;
+                report("Native cart sources agree");return local.images.isEmpty()?active:local;
             }
             if(local.amount!=null){report("Live cart repository ready");return local;}
+            if(active.amount!=null){report("Native cart ready");return active;}
             report("Waiting for cart data");
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){report("Cart model unavailable");}
         return Snapshot.EMPTY;

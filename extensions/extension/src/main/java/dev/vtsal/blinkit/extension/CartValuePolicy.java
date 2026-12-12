@@ -24,6 +24,10 @@ public final class CartValuePolicy {
         if(total==null || Double.isNaN(amount) || Double.isInfinite(amount) || amount<0) return null;
         return total.add(BigDecimal.valueOf(amount));
     }
+    /** Compare two known native cart totals; do not equate same count with same value. */
+    public static boolean sourcesAgree(long quantityA,long distinctA,BigDecimal amountA,long quantityB,long distinctB,BigDecimal amountB){
+        return amountA!=null&&amountB!=null&&quantityA==quantityB&&distinctA==distinctB&&amountA.compareTo(amountB)==0;
+    }
     public static String label(String original, BigDecimal amount) {
         if(count(original)<0) return original;
         String base=stock(original);

@@ -52,3 +52,9 @@ assert "reveal(hero,0)" in controller and "updateFilters(firstReveal)" in contro
 assert "barHeight*progress" in controller and "growth.cancel()" in controller
 assert "calendarBody.animate().alpha(1f)" in controller
 assert "active&&i==1" in sources["InsightsTabGlyph.java"]
+
+assert "mount.postDelayed(pendingRender,400)" in controller and "mount.removeCallbacks(pendingRender)" in controller
+assert "LEDGER.size()+parsed.rows.size()>HistorySyncPolicy.MAX_ROWS" in sources["SpendingHistoryCapture.java"]
+assert "pages>=HistorySyncPolicy.MAX_PAGES" in sources["SpendingHistoryCapture.java"]
+assert "setAccessibilityHeading(true)" in settings
+print("Bounded history, coalesced dashboard refresh and settings accessibility guards passed")

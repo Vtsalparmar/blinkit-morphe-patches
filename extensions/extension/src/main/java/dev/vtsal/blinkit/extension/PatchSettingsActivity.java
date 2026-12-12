@@ -61,6 +61,7 @@ public final class PatchSettingsActivity extends Activity {
         back.setOnClickListener(v->finish());
         TextView heading=SettingsStyle.text(this,"Patches Settings",19,SettingsStyle.ink(this),true);
         heading.setIncludeFontPadding(false);
+        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
         toolbar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(56)));
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
@@ -93,6 +94,7 @@ public final class PatchSettingsActivity extends Activity {
     }
     private void section(String title){
         TextView t=SettingsStyle.text(this,title,16,SettingsStyle.ink(this),true);
+        if(Build.VERSION.SDK_INT>=28)t.setAccessibilityHeading(true);
         t.setPadding(dp(3),dp(12),0,dp(8));content.addView(t);
         createCard(0);
     }
@@ -130,7 +132,7 @@ public final class PatchSettingsActivity extends Activity {
     }
     private void addRow(String title,String sub,Runnable action){
         divider();LinearLayout r=SettingsStyle.row(this,title,sub,action!=null);
-        if(action!=null)r.setOnClickListener(v->action.run());card.addView(r);
+        if(action!=null){r.setFocusable(true);r.setOnClickListener(v->action.run());}card.addView(r);
     }
     private void toggle(String title,String key){toggle(title,key,null);}
     private void toggle(String title,String key,String subtitle){

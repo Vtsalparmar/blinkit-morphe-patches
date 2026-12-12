@@ -51,7 +51,13 @@ final class SpendingDashboardActivity {
     private SpendingCalendar calendarModel;
     private SpendingLedger.Totals month,previous,year,loaded;
     private LocalDate today;
-    private final Runnable syncListener=()->{if(!disposed)render();};
+    private boolean renderQueued;
+    private final Runnable pendingRender=()->{renderQueued=false;if(!disposed)render();};
+    private final Runnable syncListener=this::queueRender;
+    private void queueRender(){
+        if(disposed||renderQueued)return;
+        renderQueued=mount.postDelayed(pendingRender,400);
+    }
     private TextView[] filters;
     private Dialog periodDialog;
     SpendingDashboardActivity(Activity activity,android.widget.FrameLayout mount,Runnable onClose){
@@ -60,6 +66,7 @@ final class SpendingDashboardActivity {
     void attach(){dark=SettingsStyle.dark(activity);render();NativeHistorySync.addListener(syncListener);NativeHistorySync.onInsightsOpened();}
     void dispose(){
         if(disposed)return;disposed=true;NativeHistorySync.removeListener(syncListener);
+        mount.removeCallbacks(pendingRender);renderQueued=false;
         if(periodDialog!=null)periodDialog.dismiss();
         if(auxDialog!=null)auxDialog.dismiss();
         if(main!=null)cancelReveals(main);

@@ -118,3 +118,9 @@ assert "new Snapshot(null,local.quantity,local.distinct,local.images)" in cart
 assert "enabled()&&s.quantity>0?CartValuePolicy.label" in cart
 assert "CartValuePolicy.sourcesAgree(" in cart
 print("Ambiguous subtotal suppression retains native local cart count")
+
+# Cart observer and refresh work is scoped to the visible app, with a single queued request.
+assert "if(!foreground||!requestQueued.compareAndSet(false,true))return;" in cart
+assert "foreground=false;" in cart and "unwatch();lastBurst=0;lastComposeRead=0;" in cart
+assert "if(!foreground)return;" in cart
+print("Foreground-only cart refresh and observer cleanup guards passed")

@@ -137,6 +137,7 @@ public final class ProfileIconPicker {
     private static int dp(Context c,int n){return SettingsStyle.dp(c,n);}
     public static void choose(Activity a) { choose(a,null); }
     public static void choose(Activity a,Runnable onApplied) {
+        if(!customIconInstalled(a))return;
         if(Build.VERSION.SDK_INT<33){Toast.makeText(a,"Requires Android 13 or later",Toast.LENGTH_SHORT).show();return;}
         final List<Choice> options;
         try{options=choices(a);}catch(RuntimeException e){Toast.makeText(a,"Icon gallery unavailable",Toast.LENGTH_SHORT).show();return;}
@@ -176,6 +177,7 @@ public final class ProfileIconPicker {
                 bg.setStroke(dp(a,chosen?2:1),chosen?SettingsStyle.green(a):SettingsStyle.line(a));
                 cards[i].setBackground(bg);cards[i].setSelected(chosen);
                 ticks[i].setText(chosen?"✓ Selected":"");
+                cards[i].setContentDescription(options.get(i).label+(chosen?", selected":""));
             }
         };
         int communityCount=0;
@@ -198,6 +200,7 @@ public final class ProfileIconPicker {
                 cell.setPadding(dp(a,8),dp(a,10),dp(a,8),dp(a,8));
                 ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 image.setImageDrawable(preview(a,item.alias));
+                image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 cell.addView(image,new LinearLayout.LayoutParams(dp(a,84),dp(a,84)));
                 TextView name=SettingsStyle.text(a,item.label,13,SettingsStyle.ink(a),true);
                 name.setGravity(Gravity.CENTER);name.setPadding(0,dp(a,8),0,0);cell.addView(name);

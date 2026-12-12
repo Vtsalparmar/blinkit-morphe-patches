@@ -111,6 +111,7 @@ public final class SpendingLedger {
     }
     private final Set<String> conflicts=new HashSet<>();
     public void clear(){rows.clear();conflicts.clear();}
+    int size(){return rows.size()+conflicts.size();}
     /** For a single paginated scan only: conflicting copies must not silently
      * change spending. Exclude ambiguous IDs until a fresh scan resolves them. */
     public int mergeScan(Collection<Row> records){

@@ -25,7 +25,10 @@ public final class LiveCartValue {
     private static final WeakHashMap<View,LabelWatch> LABELS=new WeakHashMap<>();
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final Runnable REFRESH=LiveCartValue::refresh;
-    private static final Runnable REQUEST=LiveCartValue::schedule;
+    private static final java.util.concurrent.atomic.AtomicBoolean requestQueued=new java.util.concurrent.atomic.AtomicBoolean();
+    private static final Runnable REQUEST=()->{requestQueued.set(false);schedule();};
+    private static volatile boolean foreground;
+    private static int startedActivities;
     private static long lastBurst, lastComposeRead;
     private static int lastComposeCount=-1;
     private static boolean installed;
@@ -91,6 +94,14 @@ public final class LiveCartValue {
         if(installed)return;
         installed=true;
         app.registerActivityLifecycleCallbacks(new ResumeCallback(){
+            @Override public void onActivityStarted(Activity a){startedActivities++;foreground=true;}
+            @Override public void onActivityStopped(Activity a){
+                startedActivities=Math.max(0,startedActivities-1);
+                if(startedActivities!=0)return;
+                foreground=false;
+                MAIN.removeCallbacks(REFRESH);MAIN.removeCallbacks(REQUEST);requestQueued.set(false);
+                unwatch();lastBurst=0;lastComposeRead=0;
+            }
             @Override public void onActivityResumed(Activity a){
                 CartPillGlow.resumed(a);
                 if(!enabled())return;
@@ -214,7 +225,7 @@ public final class LiveCartValue {
         observer=null;liveData=null;
     }
     private static Snapshot read(){
-        if(!enabled())return Snapshot.EMPTY;
+        if(!enabled()||!foreground)return Snapshot.EMPTY;
         watch();
         try{
             if(reader==null)reader=new Reader();
@@ -283,6 +294,7 @@ public final class LiveCartValue {
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
     private static void refresh(){
+        if(!foreground)return;
         if(!enabled())unwatch();
         Snapshot snapshot=read();
         Snapshot old=latest;
@@ -303,18 +315,19 @@ public final class LiveCartValue {
         // report the same change. Do not let rapid notifications postpone every
         // refresh indefinitely; coalesce requests on the main thread.
         try{
-            MAIN.removeCallbacks(REQUEST);
-            MAIN.post(REQUEST);
+            if(!foreground||!requestQueued.compareAndSet(false,true))return;
+            if(!MAIN.post(REQUEST))requestQueued.set(false);
         }catch(RuntimeException|LinkageError ignored){}
     }
     private static void schedule(){
+        if(!foreground)return;
         if(!enabled()){
             MAIN.removeCallbacks(REFRESH);
             refresh();
             return;
         }
         long now=SystemClock.uptimeMillis();
-        if(now-lastBurst<120){
+        if(lastBurst!=0&&now-lastBurst<120){
             // Keep the already-scheduled refresh and retry sequence alive.
             return;
         }

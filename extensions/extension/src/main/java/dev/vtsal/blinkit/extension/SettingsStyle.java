@@ -14,14 +14,21 @@ import android.widget.TextView;
 
 final class SettingsStyle {
     private SettingsStyle(){}
+    private static final class AppearanceMethods {
+        static final java.lang.reflect.Method FOLLOW=find("b0"),DARK=find("a0");
+        private static java.lang.reflect.Method find(String name){
+            try{return Class.forName("org.chromium.support_lib_boundary.util.b").getMethod(name);}
+            catch(ReflectiveOperationException|RuntimeException|LinkageError e){return null;}
+        }
+    }
     // Read the verified Blinkit preference helpers without changing the user's theme.
     // For System Default use system configuration; explicit choices use the app preference.
     static boolean dark(Context c){
         try {
-            Class<?> appearance=Class.forName("org.chromium.support_lib_boundary.util.b");
-            boolean follow=Boolean.TRUE.equals(appearance.getMethod("b0").invoke(null));
+            if(AppearanceMethods.FOLLOW==null||AppearanceMethods.DARK==null)throw new ReflectiveOperationException();
+            boolean follow=Boolean.TRUE.equals(AppearanceMethods.FOLLOW.invoke(null));
             if(follow)return (Resources.getSystem().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-            return Boolean.TRUE.equals(appearance.getMethod("a0").invoke(null));
+            return Boolean.TRUE.equals(AppearanceMethods.DARK.invoke(null));
         }catch(ReflectiveOperationException | RuntimeException | LinkageError ignored){
             return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         }

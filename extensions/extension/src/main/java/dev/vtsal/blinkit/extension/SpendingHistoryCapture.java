@@ -80,13 +80,16 @@ public final class SpendingHistoryCapture {
             Object items=call(response,compose?"d":"q");
             if(!(items instanceof List))return;
             if(next&&owner.get()!=vm)return; // never append unanchored pages
+            if(next&&pages>=HistorySyncPolicy.MAX_PAGES){diagnostic="History display limit reached · partial history";return;}
             if(!next){clear();owner=new WeakReference<>(vm);}
             ParsedPage parsed=parsePage(page);if(parsed==null)return;
             int source=parsed.kind;
             if(next&&source!=0&&sourceKind!=0&&source!=sourceKind){diagnostic="Order data format changed; reload history";LEDGER.clear();owner=new WeakReference<>(null);sourceKind=0;return;}
             if(!next)sourceKind=source;
             else if(sourceKind==0)sourceKind=source;
-            LEDGER.merge(parsed.rows);pages++;recognized+=parsed.rows.size();unsupported+=parsed.unknown;
+            // Bound passive in-memory history as well as automatic sync.
+            if(LEDGER.size()+parsed.rows.size()>HistorySyncPolicy.MAX_ROWS){diagnostic="History display limit reached · partial history";return;}
+            unsupported+=LEDGER.mergeScan(parsed.rows);pages++;recognized+=parsed.rows.size();unsupported+=parsed.unknown;
             Object pagination=parsed.pagination;
             lastPage=pagination==null||(field(pagination,"nextApiParams")==null&&field(pagination,"nextUrl")==null);
             shapes.addAll(parsed.shapes);while(shapes.size()>48)shapes.pollLast();

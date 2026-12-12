@@ -71,3 +71,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert b"community_profile_" in z.read("extensions/extension.mpe")
     assert b"ProfileEntryAssets" in z.read("classes.dex")
 print("Local profile entry artwork and native/legacy wiring verified")
+
+# Themed support adds a monochrome layer after both independently selected patches execute.
+assert 'finalize {' in branding and 'dev.vtsal.blinkit.patch.icon' in branding
+assert 'res/drawable-anydpi-v26/community_icon_$name.xml' in branding
+assert 'dependsOn(customAppIcon)' not in branding
+assert 'ic_launcher_monochrome' in branding
+print("Conditional themed gallery fallback and independent patch selection guards passed")

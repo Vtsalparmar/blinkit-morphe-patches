@@ -54,3 +54,5 @@ Device checklist:
 - Check light/dark appearance, app navigation, checkout without payment, large fonts, TalkBack, and low-end device performance. Do not record private user data.
 
 Full-year inference, account-switch UI handling and unknown-versus-zero display policy are unchanged by project decision. Actual device, network, battery and memory profiling remain pending.
+
+Themed icon expectation: when both Custom app icon and Complete themed app icon support are selected, themed launchers use the original Blinkit monochrome glyph for the four custom artwork variants; normal-color launchers retain the exact approved artwork. Check all four custom choices in normal and themed modes, plus the themed-only and custom-only patch combinations. No new custom monochrome artwork was inferred from opaque images.

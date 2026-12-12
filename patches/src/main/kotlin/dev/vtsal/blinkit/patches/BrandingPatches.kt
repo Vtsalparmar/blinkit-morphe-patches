@@ -2,6 +2,7 @@ package dev.vtsal.blinkit.patches
 
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceFile
 import org.w3c.dom.Element
 
 private const val NS = "http://schemas.android.com/apk/res/android"
@@ -42,4 +43,32 @@ val themedAppIcon = patch(
             }
         }
     }
+    finalize {
+        // All execute blocks have run, so selection is known independently of order.
+        // Do not pull Custom app icon or Settings in as a dependency.
+        val custom = document("AndroidManifest.xml").use { doc ->
+            val metadata = doc.getElementsByTagName("meta-data")
+            (0 until metadata.length).any {
+                val node = metadata.item(it) as Element
+                node.getAttributeNS(NS, "name") == "dev.vtsal.blinkit.patch.icon" &&
+                    node.getAttributeNS(NS, "value") == "true"
+            }
+        }
+        if (custom) {
+            // Approved custom artwork is fully opaque and is not a usable alpha mask.
+            // Use the stock Blinkit monochrome glyph only on themed launchers.
+            // Normal-color foreground/background and all original previews remain unchanged.
+            listOf("midnight", "grocery", "rose", "festive").forEach { name ->
+                val file = resourceFile("res/drawable-anydpi-v26/community_icon_$name.xml", copy = false)
+                check(file.isFile) { "Missing gallery icon resource: $name" }
+                val xml = file.readText(Charsets.UTF_8)
+                if (!xml.contains("<monochrome")) {
+                    check(xml.split("</adaptive-icon>").size == 2)
+                    file.writeText(xml.replace("</adaptive-icon>",
+                        "    <monochrome android:drawable=\"@drawable/ic_launcher_monochrome\" />\n</adaptive-icon>"), Charsets.UTF_8)
+                }
+            }
+        }
+    }
+
 }

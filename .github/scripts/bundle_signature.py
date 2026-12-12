@@ -57,14 +57,14 @@ def public_key(seed):
 def split_zip(raw):
     # ZIP EOCD and its comment must end at the physical end of the archive.
     for offset in range(len(raw) - 22, max(-1, len(raw) - 22 - 65535 - 1), -1):
-        if raw[offset:offset+4] != b"PK\\x05\\x06":
+        if raw[offset:offset+4] != b"PK\x05\x06":
             continue
         size = struct.unpack_from("<H", raw, offset + 20)[0]
         if offset + 22 + size == len(raw):
             with zipfile.ZipFile(io.BytesIO(raw)) as archive:
                 if archive.testzip() is not None:
                     raise ValueError("Corrupt ZIP entry")
-            return raw[:offset+20] + b"\\0\\0", raw[offset+22:]
+            return raw[:offset+20] + b"\0\0", raw[offset+22:]
     raise ValueError("Not a complete ZIP archive")
 
 
@@ -199,4 +199,6 @@ if __name__ == "__main__":
     try:
         main()
     except (KeyError, ValueError, OSError, subprocess.CalledProcessError, zipfile.BadZipFile):
+        if len(os.sys.argv)>1 and os.sys.argv[1]=="self-test":
+            raise  # only public test-vector material is used here
         raise SystemExit("Bundle signing or verification failed; check key configuration and archive integrity")

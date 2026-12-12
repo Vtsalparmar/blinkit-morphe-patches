@@ -21,6 +21,13 @@ public final class HistoryFailureTest{
         ok(HistoryFailure.httpStatus(new retrofit2.HttpException(999))==0);
         ok(HistoryFailure.httpStatus(cause)==0);
         ok(HistoryFailure.httpStatus(null)==0);
-        System.out.println("History failure privacy and exception-chain tests passed");
+        for(int code:new int[]{408,500,502,503,504})ok(HistoryFailure.retryable(new InvocationTargetException(new retrofit2.HttpException(code))));
+        for(int code:new int[]{400,401,403,404,429,501})ok(!HistoryFailure.retryable(new retrofit2.HttpException(code)));
+        ok(HistoryFailure.retryable(new InvocationTargetException(new java.net.SocketTimeoutException())));
+        ok(HistoryFailure.retryable(new java.net.UnknownHostException()));
+        ok(!HistoryFailure.retryable(new javax.net.ssl.SSLHandshakeException("certificate")));
+        ok(!HistoryFailure.retryable(cause));
+        ok(HistoryFailure.retryDelay(0)==2000&&HistoryFailure.retryDelay(1)==5000&&HistoryFailure.retryDelay(2)==12000&&HistoryFailure.retryDelay(3)==-1);
+        System.out.println("History failure privacy, exception-chain and bounded retry tests passed");
     }
 }

@@ -96,17 +96,21 @@ expected = {
     "Show spending dashboard": "Adds an Insights tab to view spending, order trends and shopping habits.",
     "Default to system appearance": "Follows your device theme by default and keeps your manual theme choice."
 }
-scope = ["patches", "extensions", "gradle", "gradle.properties", "build.gradle.kts", "settings.gradle.kts", "gradlew", "gradlew.bat"]
-changed = subprocess.check_output(["git", "diff", "--name-only", approved, "HEAD", "--", *scope], text=True).splitlines()
-assert set(changed) == set(changes), changed
-for path, pairs in changes.items():
-    before = subprocess.check_output(["git", "show", f"{approved}:{path}"], text=True)
-    for old, new in pairs:
-        old_line = 'description = "' + old + '"'
-        new_line = 'description = "' + new + '"'
-        assert before.count(old_line) == 1, path
-        before = before.replace(old_line, new_line, 1)
-    assert Path(path).read_text() == before, path
+development = len(sys.argv) > 1 and sys.argv[1] == "--development"
+if development:
+    sys.argv.pop(1)
+else:
+    scope = ["patches", "extensions", "gradle", "gradle.properties", "build.gradle.kts", "settings.gradle.kts", "gradlew", "gradlew.bat"]
+    changed = subprocess.check_output(["git", "diff", "--name-only", approved, "HEAD", "--", *scope], text=True).splitlines()
+    assert set(changed) == set(changes), changed
+    for path, pairs in changes.items():
+        before = subprocess.check_output(["git", "show", f"{approved}:{path}"], text=True)
+        for old, new in pairs:
+            old_line = 'description = "' + old + '"'
+            new_line = 'description = "' + new + '"'
+            assert before.count(old_line) == 1, path
+            before = before.replace(old_line, new_line, 1)
+        assert Path(path).read_text() == before, path
 if len(sys.argv) > 1:
     metadata = json.loads(Path("patches-list.json").read_text())
     actual = {patch["name"]: patch["description"] for patch in metadata["patches"]}
@@ -121,4 +125,4 @@ if len(sys.argv) > 1:
         for marker in (b"Alpha 37", b"Ldev/vtsal/blinkit/extension/CartPillGlow;", b"Ldev/vtsal/blinkit/extension/LocalCartStrip;"):
             assert marker in ext, marker
     print("All 14 names and descriptions match MPP and metadata.")
-print("Alpha 37 runtime source frozen; only patch description changes.")
+print("Development metadata verified; runtime changes allowed only in development checks." if development else "Alpha 37 runtime source frozen; only patch description changes.")

@@ -48,6 +48,22 @@ public final class HistoryFailure {
         }
         return 0;
     }
+    /** Retry only transient transport failures and safe server errors. No auth or rate-limit retry. */
+    public static boolean retryable(Throwable error){
+        int status=httpStatus(error);
+        if(status!=0)return status==408||status==500||status==502||status==503||status==504;
+        Set<Throwable> seen=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(int depth=0;error!=null&&depth<8&&seen.add(error);depth++){
+            if(error instanceof javax.net.ssl.SSLException)return false;
+            if(error instanceof java.net.SocketTimeoutException||error instanceof java.net.ConnectException||
+               error instanceof java.net.UnknownHostException||error instanceof java.net.SocketException)return true;
+            error=error instanceof InvocationTargetException?((InvocationTargetException)error).getTargetException():error.getCause();
+        }
+        return false;
+    }
+    public static long retryDelay(int attempts){
+        switch(attempts){case 0:return 2000L;case 1:return 5000L;case 2:return 12000L;default:return -1L;}
+    }
     private static String safe(String name){
         if(name==null||name.length()>180||!name.matches("[A-Za-z0-9_.$<>-]+"))return "Unknown";
         return name;

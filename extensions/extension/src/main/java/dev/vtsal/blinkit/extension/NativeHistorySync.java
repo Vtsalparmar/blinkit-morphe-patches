@@ -61,7 +61,7 @@ public final class NativeHistorySync{
             @Override public void onActivityPaused(Activity a){}
             @Override public void onActivityStopped(Activity a){
                 started=Math.max(0,started-1);
-                if(started==0){foreground=false;MAIN.removeCallbacks(START);if(running)stop("Sync paused · reopen Blinkit to refresh");}
+                if(started==0){foreground=false;MAIN.removeCallbacks(START);if(running){stop("Sync paused · reopen Blinkit to refresh");lastStart=0;}}
             }
             @Override public void onActivitySaveInstanceState(Activity a,Bundle b){}
             @Override public void onActivityDestroyed(Activity a){}
@@ -114,6 +114,7 @@ public final class NativeHistorySync{
         Run r=current;
         if(r!=null){
             if(r.timeout!=null)MAIN.removeCallbacks(r.timeout);
+            if(r.retry!=null)MAIN.removeCallbacks(r.retry);
             if(r.task!=null&&!r.task.isDone())r.task.cancel(true);
         }
     }
@@ -152,7 +153,9 @@ public final class NativeHistorySync{
         if(!same(id,visibleAccount)){invalidate(false);visibleAccount=id;}
         long now=SystemClock.elapsedRealtime();
         // One fresh pass per foreground opening, coalesce rapid re-entry; explicit retry bypasses cooldown.
-        if(!explicit&&lastStart!=0&&now-lastStart<30000)return;
+        if(!explicit&&lastStart!=0&&now-lastStart<30000){
+            MAIN.removeCallbacks(START);MAIN.postDelayed(START,30000-(now-lastStart));return;
+        }
         lastStart=now;running=true;pages=unknown=0;shapes.clear();requestStage="Resolve native history";methodKind="Not inspected";responseKind="None";failure="None";httpStatus=0;modelKind="None";pathKind="Not inspected";message="Syncing order history…";
         Run run=new Run(++generation,id);current=run;notifyUI();
         IO.execute(()->{
@@ -182,7 +185,8 @@ public final class NativeHistorySync{
     private static final class Run{
         final long generation;final byte[] account;final HistorySyncPolicy guard=new HistorySyncPolicy();
         final SpendingLedger ledger=new SpendingLedger();final Set<String> ids=new HashSet<>();
-        Object repo;int kind,unknown,pages;boolean scanComplete,legacy;
+        Object repo;int kind,unknown,pages,retries;boolean scanComplete,legacy;
+        String pageFingerprint; Runnable retry;
         Future<?> task;Runnable timeout;
         volatile String workerStage="Not started";
         Run(long g,byte[] a){generation=g;account=a.clone();}
@@ -197,7 +201,8 @@ public final class NativeHistorySync{
             }
         });
     }
-    private static void fetch(Run run,Object params){
+    private static void fetch(Run run,Object params){fetch(run,params,false);}
+    private static void fetch(Run run,Object params,boolean retrying){
         if(!valid(run)){if(run==current)stop("Sync paused");return;}
         try{
             if(params==null||!PARAM.equals(params.getClass().getName())){stop("Unsupported history page");return;}
@@ -226,9 +231,12 @@ public final class NativeHistorySync{
             requestStage="Prepare native repository request";
             // No raw URL, cursor, parameters or server content retained in diagnostics.
             byte[] digest=MessageDigest.getInstance("SHA-256").digest(nativeParams.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            if(!run.guard.accept(android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP))){
+            String fingerprint=android.util.Base64.encodeToString(digest,android.util.Base64.NO_WRAP);
+            if(retrying?!fingerprint.equals(run.pageFingerprint):!run.guard.accept(fingerprint)){
                 stop("History sync stopped at page safety limit or repeated cursor");return;
             }
+            run.pageFingerprint=fingerprint;
+            if(!retrying)run.retries=0;
             // APK classes4.dex: b0.D(Function2) delegates to b0.E with
             // EmptyCoroutineContext. E installs its event loop, creates a
             // native blocking coroutine/Job, starts the suspend function and
@@ -256,7 +264,7 @@ public final class NativeHistorySync{
                 if(done.compareAndSet(false,true)&&valid(run)){
                     requestStage=run.workerStage;
                     failure="Timeout";
-                    stop("History request timed out · retry sync");
+                    retryPage(run,params,true,"History request timed out · retry sync");
                 }
             };
             run.timeout=timeout;MAIN.postDelayed(timeout,30000);
@@ -268,7 +276,7 @@ public final class NativeHistorySync{
                     if(done.compareAndSet(false,true))MAIN.post(()->{
                         MAIN.removeCallbacks(timeout);
                         if(run==current){run.task=null;run.timeout=null;}
-                        if(valid(run))received(run,result);
+                        if(valid(run))received(run,result,params);
                         else if(run==current)stop("Sync paused");
                     });
                 }catch(Exception|LinkageError e){
@@ -278,7 +286,7 @@ public final class NativeHistorySync{
                         if(valid(run)){
                             requestStage=run.workerStage;
                             recordFailure(e);
-                            stop(failureMessage());
+                            retryPage(run,params,HistoryFailure.retryable(e),failureMessage());
                         }else if(run==current)stop("Sync paused");
                     });
                 }
@@ -296,7 +304,17 @@ public final class NativeHistorySync{
         return "Native history request failed · tap sync details";
     }
 
-    private static void received(Run run,Object result){
+    private static void retryPage(Run run,Object params,boolean transientFailure,String why){
+        if(!valid(run)){if(run==current)stop("Sync paused");return;}
+        long delay=HistoryFailure.retryDelay(run.retries);
+        if(!transientFailure||delay<0){stop(why);return;}
+        cancelCurrent();run.timeout=null;run.task=null;run.retries++;
+        message="Connection interrupted · retry "+run.retries+" of 3";notifyUI();
+        run.retry=()->{run.retry=null;if(valid(run))fetch(run,params,true);};
+        MAIN.postDelayed(run.retry,delay);
+    }
+
+    private static void received(Run run,Object result,Object params){
         if(!valid(run))return;
         try{
             requestStage="Parse native response";
@@ -309,7 +327,7 @@ public final class NativeHistorySync{
             if("kotlin.Result$Failure".equals(cls)){
                 Object error=field(result,"exception");
                 if(error instanceof Throwable)recordFailure((Throwable)error);
-                stop(failureMessage());return;
+                retryPage(run,params,error instanceof Throwable&&HistoryFailure.retryable((Throwable)error),failureMessage());return;
             }
             SpendingHistoryCapture.ParsedPage page=SpendingHistoryCapture.parsePage(result);
             if(page==null){stop("History response unsupported or unsuccessful · "+responseKind);return;}
@@ -338,7 +356,12 @@ public final class NativeHistorySync{
                     // or masquerade as a certified zero lifetime spend.
                     if(snapshot!=null&&snapshot.timestamp==0)snapshot=null;
                     requestStage="Native pagination reached end";
-                    stop("History scanned · no supported delivered orders");return;
+                    stop(snapshot!=null?"No delivered orders returned · showing saved orders":"History scanned · no supported delivered orders");return;
+                }
+                if(unknown>0){
+                    // Do not replace a previous complete snapshot with an unparsed scan.
+                    if(snapshot==null||snapshot.timestamp==0)snapshot=new HistoryCache.Saved(loaded,0,pages,unknown);
+                    stop("History incomplete · saved orders retained · retry sync");return;
                 }
                 HistoryCache.Saved saved=new HistoryCache.Saved(loaded,System.currentTimeMillis(),pages,unknown);
                 snapshot=saved;byte[] id=run.account.clone();

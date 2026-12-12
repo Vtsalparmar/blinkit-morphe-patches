@@ -112,3 +112,9 @@ assert 'return "Order Again".equalsIgnoreCase(name)' in local
 assert "historyBindings" in local and "if(existing!=null)existing.dispose()" in local
 assert "Cart pill mounted" in local and "Waiting for visible selected history tab" in local
 print("Seamless edge feather and native controller-based Order Again cart guards passed")
+
+# A subtotal disagreement must not remove the synthetic checkout entry point.
+assert "new Snapshot(null,local.quantity,local.distinct,local.images)" in cart
+assert "enabled()&&s.quantity>0?CartValuePolicy.label" in cart
+assert "CartValuePolicy.sourcesAgree(" in cart
+print("Ambiguous subtotal suppression retains native local cart count")

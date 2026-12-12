@@ -40,3 +40,17 @@ User approved a naming-only follow-up release. Two patch titles and the bundle a
 ## Blinkit 0.0.4
 
 Device-approved candidate: Alpha 37, commit `b09593a5459ed544947ad533bc9e2e3cc1f89a88`, workflow run 48633678195. Device tester confirmed the final glow and Order Again cart fixes. Candidate MPP SHA-256: `48dd6b78579fa3eec6ac2cd5eabd628b1ae81f894ff2e56a11a5794d6660fa03`. Candidate verified byte-for-byte against the downloaded artifact, including both DEX checksums and signatures. Stable preparation changes only patch descriptions, release tests, release configuration and documentation; runtime implementation remains frozen. The rebuilt release candidate may have a different hash and is not separately device-tested. Missing years are inferred from order sequence; available history may be incomplete. Independent cross-device, battery, performance and payment testing has not been performed. See candidate notes for technical details.
+
+## Blinkit 0.0.5 development candidate (unreleased)
+
+Changes are on the development branch only. Do not publish until the exact final MPP has passed device testing. Use the artifact matching the final commit and record its SHA-256 and successful CI run ID; the manual release workflow publishes that exact artifact, not a rebuild.
+
+Device checklist:
+- Sync on startup, interrupted network, retry, reopen, and multiple history pages; confirm old complete totals survive incomplete refresh.
+- Compare order totals, dates and duplicate handling against native order history, including cancellation and available yearless cards.
+- Same item count with different products/prices, rapid add/remove, offers and return from checkout; confirm subtotal agrees with native cart and that Order Again/Insights still have a working cart entry while sources update.
+- Patch all 14, then settings without Custom app icon; confirm gallery and native icon behavior follow selection. Test original icon and approved choices with themed launchers.
+- Refresh ON/OFF, foreground switching and native behavior restoration on 60/90/120 Hz displays.
+- Check light/dark appearance, app navigation, checkout without payment, large fonts, TalkBack, and low-end device performance. Do not record private user data.
+
+Full-year inference, account-switch UI handling and unknown-versus-zero display policy are unchanged by project decision. Actual device, network, battery and memory profiling remain pending.

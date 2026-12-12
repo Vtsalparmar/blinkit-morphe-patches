@@ -85,6 +85,9 @@ public final class SpendingLedgerTest{
         if(scan.mergeScan(java.util.Collections.singletonList(conflictingCopy))!=1||!scan.delivered().isEmpty())throw new AssertionError("conflicting scan");
         scan.mergeScan(java.util.Collections.singletonList(first));if(!scan.delivered().isEmpty())throw new AssertionError("quarantined conflict");
         scan.clear();scan.mergeScan(java.util.Collections.singletonList(first));if(scan.delivered().size()!=1)throw new AssertionError("fresh scan");
+        scan.clear();
+        scan.mergeScan(Collections.singletonList(SpendingLedger.yearless("scan-1",java.time.MonthDay.of(1,1),"₹100.00")));
+        check(scan.mergeScan(Collections.singletonList(first))==0&&scan.delivered().get(0).date.equals(first.date));
         System.out.println("Spending ledger, multi-year rollover, same-day orders, cache and anchor tests passed");
     }
 }

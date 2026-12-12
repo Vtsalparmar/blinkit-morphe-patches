@@ -119,11 +119,20 @@ public final class SpendingLedger {
             if(r==null||conflicts.contains(r.id))continue;
             Row old=rows.get(r.id);
             if(old==null){rows.put(r.id,r);continue;}
-            boolean same=Objects.equals(old.date,r.date)&&Objects.equals(old.monthDay,r.monthDay)&&
-                (old.amount==null?r.amount==null:r.amount!=null&&old.amount.compareTo(r.amount)==0);
-            if(!same){rows.remove(r.id);conflicts.add(r.id);count++;}
+            Row merged=reconcile(old,r);
+            if(merged==null){rows.remove(r.id);conflicts.add(r.id);count++;}
+            else rows.put(r.id,merged);
         }
         return count;
+    }
+    /** Reconcile compatible copies of the same explicitly identified order.
+     * A matching exact date is stronger evidence than a yearless date. */
+    static Row reconcile(Row a,Row b){
+        if(!a.id.equals(b.id))return null;
+        if(a.amount==null||b.amount==null)return a.amount==null&&b.amount==null?a:null;
+        if(a.amount.compareTo(b.amount)!=0||!Objects.equals(a.monthDay,b.monthDay))return null;
+        if(a.date!=null&&b.date!=null&&!a.date.equals(b.date))return null;
+        return a.date!=null?a:b;
     }
     public void merge(Collection<Row> records){for(Row r:records){if(r!=null)rows.put(r.id,r);}}
     public List<Row> delivered(){

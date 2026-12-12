@@ -125,14 +125,14 @@ public final class SpendingHistoryCapture {
         Map<String,SpendingLedger.Row> unique=new LinkedHashMap<>();
         Set<String> conflicts=new HashSet<>();
         for(SpendingLedger.Row row:input){
-            SpendingLedger.Row old=unique.put(row.id,row);
-            if(old!=null&&(!Objects.equals(old.monthDay,row.monthDay)||!Objects.equals(old.date,row.date)||!sameAmount(old.amount,row.amount)))conflicts.add(row.id);
+            if(conflicts.contains(row.id))continue;
+            SpendingLedger.Row old=unique.get(row.id);
+            SpendingLedger.Row merged=old==null?row:SpendingLedger.reconcile(old,row);
+            if(merged==null){unique.remove(row.id);conflicts.add(row.id);}
+            else unique.put(row.id,merged);
         }
         for(String id:conflicts)unique.remove(id);
         return new ParsedPage(new ArrayList<>(unique.values()),source,scan.unknown+conflicts.size()+(scan.truncated?1:0),scan.shapes,call(page,"S4"));
-    }
-    private static boolean sameAmount(java.math.BigDecimal a,java.math.BigDecimal b){
-        return a==null?b==null:b!=null&&a.compareTo(b)==0;
     }
     private static SpendingLedger.Row structured(Object id,Object date,Object amount,Object status){
         OrderCardPolicy.Evidence e=new OrderCardPolicy.Evidence();
@@ -162,7 +162,7 @@ public final class SpendingHistoryCapture {
                 if(id!=null&&(date!=null||amount!=null||status!=null)){
                     SpendingLedger.Row r=structured(id,date,amount,status);
                     if(r!=null)maps.add(r);else unknown++;
-                    shapes.add("Structured order map: id/date/amount present");
+                    shapes.add("Structured order map: explicit order fields");
                 }
                 // Map keys may contain arbitrary user data. Never log or display keys.
                 for(Object key:new String[]{"data","children","items","components","snippets","orders","order","common_attributes","widget_meta","commonAttributes","widgetMeta"})

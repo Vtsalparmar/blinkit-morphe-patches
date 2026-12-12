@@ -101,7 +101,7 @@ public final class LiveCartValue {
         });
     }
     static boolean glowEnabled(){return enabled();}
-    static String localLabel(){Snapshot s=latest;return enabled()&&s.amount!=null&&s.quantity>0?CartValuePolicy.label(s.quantity+(s.quantity==1?" item":" items"),s.amount):null;}
+    static String localLabel(){Snapshot s=latest;return enabled()&&s.quantity>0?CartValuePolicy.label(s.quantity+(s.quantity==1?" item":" items"),s.amount):null;}
     static List<String> localImages(){return enabled()?latest.images:java.util.Collections.emptyList();}
     private static boolean enabled(){return RuntimePreferences.enabled("cart_value");}
     private static void report(String next){
@@ -228,7 +228,9 @@ public final class LiveCartValue {
             // empty source is different from an unavailable source.
             if(active.amount!=null&&local.amount!=null){
                 if(!CartValuePolicy.sourcesAgree(active.quantity,active.distinct,active.amount,local.quantity,local.distinct,local.amount)){
-                    report("Native cart sources updating");return Snapshot.EMPTY;
+                    report("Native cart sources updating");
+                    // Preserve the native local cart count and checkout entry point; only suppress unverified money.
+                    return new Snapshot(null,local.quantity,local.distinct,local.images);
                 }
                 if(active.quantity==0)return Snapshot.ZERO;
                 report("Native cart sources agree");return local.images.isEmpty()?active:local;

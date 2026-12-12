@@ -40,6 +40,9 @@ public final class OrderCardReaderTest {
         var nativeCard=OrderCardReader.read(order);
         ok(nativeCard.row!=null&&nativeCard.row.date==null&&nativeCard.row.monthDay.equals(java.time.MonthDay.of(11,10)));
         ok(nativeCard.row.amount.compareTo(new java.math.BigDecimal("341"))==0);
+        header.leftUnderlinedSubtitleData=null;tracking.commonAttributes.put("order_amount","₹341");
+        ok(OrderCardReader.read(order).row!=null);
+        tracking.commonAttributes.put("orderTotal","₹342");ok(OrderCardReader.read(order).row==null);
         System.out.println("Native-shaped nested card fixtures and observed yearless format passed");
     }
 }

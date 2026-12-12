@@ -53,6 +53,9 @@ public final class OrderCardPolicyTest{
         ok(card("Delivered","10 Nov","11 Nov 2025","₹341").row()==null);
         ok(card("Delivered","10 Nov","10 Nov 2025","₹341").row().date.equals(LocalDate.of(2025,11,10)));
         ok(card("Cancelled","10 Nov, 12:10 PM","₹341").row().amount==null);
+        var explicit=card("Delivered","10 Nov 2025");explicit.explicitAmount("Order total: INR 341.00");ok(explicit.row()!=null);
+        explicit.explicitAmount("₹342");ok(explicit.row()==null);
+        var numeric=card("Delivered","10 Nov 2025");numeric.explicitAmount(341);ok(numeric.row()==null);
         System.out.println("Scoped card policy, yearless native dates and redaction cases passed");
     }
 }

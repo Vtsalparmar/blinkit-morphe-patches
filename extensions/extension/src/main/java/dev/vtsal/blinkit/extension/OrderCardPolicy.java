@@ -106,6 +106,13 @@ public final class OrderCardPolicy {
             MonthDay md=partialDate(raw);if(md==null)return false;
             missingYear=true;partialDates.add(md);return true;
         }
+        public void explicitAmount(Object raw){
+            if(!(raw instanceof String))return;
+            String s=clean((String)raw);
+            Matcher prefix=AMOUNT_PREFIX.matcher(s);
+            BigDecimal value=SpendingLedger.amount(prefix.matches()?prefix.group(1):s);
+            if(value!=null)amounts.add(value.stripTrailingZeros());
+        }
         public void explicitStatus(Object raw){
             if(raw instanceof String){
                 String s=clean((String)raw).replace('_',' ').replaceAll("\\s+"," ");

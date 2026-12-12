@@ -129,22 +129,28 @@ public final class SpendingHistoryCapture {
             if(old!=null&&(!Objects.equals(old.monthDay,row.monthDay)||!Objects.equals(old.date,row.date)||!sameAmount(old.amount,row.amount)))conflicts.add(row.id);
         }
         for(String id:conflicts)unique.remove(id);
-        return new ParsedPage(new ArrayList<>(unique.values()),source,scan.unknown+conflicts.size(),scan.shapes,call(page,"S4"));
+        return new ParsedPage(new ArrayList<>(unique.values()),source,scan.unknown+conflicts.size()+(scan.truncated?1:0),scan.shapes,call(page,"S4"));
     }
     private static boolean sameAmount(java.math.BigDecimal a,java.math.BigDecimal b){
         return a==null?b==null:b!=null&&a.compareTo(b)==0;
+    }
+    private static SpendingLedger.Row structured(Object id,Object date,Object amount,Object status){
+        OrderCardPolicy.Evidence e=new OrderCardPolicy.Evidence();
+        e.id(id);e.explicitDate(date);e.explicitAmount(amount);e.explicitStatus(status);
+        return e.row();
     }
     private static final class Scan{
         final List<SpendingLedger.Row> typed=new ArrayList<>(),maps=new ArrayList<>(),cards=new ArrayList<>();
         final Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<>());
         final TreeSet<String> shapes=new TreeSet<>();
-        int unknown,nodes;
+        int unknown,nodes;boolean truncated;
         private Object first(Map<?,?> m,String a,String b){return m.containsKey(a)?m.get(a):m.get(b);}
         void visit(Object o,int depth){
-            if(o==null||depth>12||nodes>=12000||o instanceof CharSequence||o instanceof Number||o instanceof Boolean||o instanceof Enum)return;
+            if(o==null||o instanceof CharSequence||o instanceof Number||o instanceof Boolean||o instanceof Enum)return;
+            if(depth>12||nodes>=12000){truncated=true;return;}
             if(!seen.add(o))return;nodes++;
             if(o instanceof List){
-                for(Object child:(List<?>)o){if(nodes>=12000)break;visit(child,depth+1);}return;
+                for(Object child:(List<?>)o){if(nodes>=12000){truncated=true;break;}visit(child,depth+1);}return;
             }
             if(o instanceof Map){
                 Map<?,?> m=(Map<?,?>)o;
@@ -153,8 +159,8 @@ public final class SpendingHistoryCapture {
                 if(status instanceof Map)status=((Map<?,?>)status).get("status");
                 // Only explicit fields on the same order record. Never pair
                 // arbitrary money text with a separate date or status.
-                if(id!=null&&date!=null&&amount!=null){
-                    SpendingLedger.Row r=SpendingLedger.parse(id,date,amount,status);
+                if(id!=null&&(date!=null||amount!=null||status!=null)){
+                    SpendingLedger.Row r=structured(id,date,amount,status);
                     if(r!=null)maps.add(r);else unknown++;
                     shapes.add("Structured order map: id/date/amount present");
                 }
@@ -177,7 +183,7 @@ public final class SpendingHistoryCapture {
             }
             if(TYPED.equals(cls)){
                 Object status=field(o,"status");
-                SpendingLedger.Row r=SpendingLedger.parse(field(o,"id"),field(o,"checkoutTime"),field(o,"orderAmount"),field(status,"b"));
+                SpendingLedger.Row r=structured(field(o,"id"),field(o,"checkoutTime"),field(o,"orderAmount"),status instanceof String?status:field(status,"b"));
                 if(r!=null)typed.add(r);else unknown++;
                 shapes.add("BType87Data");return;
             }

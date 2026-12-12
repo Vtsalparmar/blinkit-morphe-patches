@@ -78,6 +78,13 @@ public final class SpendingLedgerTest{
         check(anchored.get(0).date.equals(exact.date)&&anchored.get(1).date.equals(LocalDate.of(2024,12,31)));
         var conflict=SpendingLedger.estimateDates(Arrays.asList(exact,after,SpendingLedger.parse("z","2025-02-01","₹40","Delivered")),LocalDate.of(2026,12,10));
         check(conflict.get(1).date==null&&conflict.get(2).date.equals(LocalDate.of(2025,2,1)));
+        SpendingLedger scan=new SpendingLedger();
+        var first=SpendingLedger.parse("scan-1","2025-01-01","₹100","Delivered");
+        var conflict=SpendingLedger.parse("scan-1","2025-01-01","₹200","Delivered");
+        if(scan.mergeScan(java.util.Collections.singletonList(first))!=0||scan.mergeScan(java.util.Collections.singletonList(first))!=0||scan.delivered().size()!=1)throw new AssertionError("duplicate scan");
+        if(scan.mergeScan(java.util.Collections.singletonList(conflict))!=1||!scan.delivered().isEmpty())throw new AssertionError("conflicting scan");
+        scan.mergeScan(java.util.Collections.singletonList(first));if(!scan.delivered().isEmpty())throw new AssertionError("quarantined conflict");
+        scan.clear();scan.mergeScan(java.util.Collections.singletonList(first));if(scan.delivered().size()!=1)throw new AssertionError("fresh scan");
         System.out.println("Spending ledger, multi-year rollover, same-day orders, cache and anchor tests passed");
     }
 }

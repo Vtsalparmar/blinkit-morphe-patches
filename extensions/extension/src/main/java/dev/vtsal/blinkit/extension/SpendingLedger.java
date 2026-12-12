@@ -109,7 +109,22 @@ public final class SpendingLedger {
         }
         return out;
     }
-    public void clear(){rows.clear();}
+    private final Set<String> conflicts=new HashSet<>();
+    public void clear(){rows.clear();conflicts.clear();}
+    /** For a single paginated scan only: conflicting copies must not silently
+     * change spending. Exclude ambiguous IDs until a fresh scan resolves them. */
+    public int mergeScan(Collection<Row> records){
+        int count=0;
+        for(Row r:records){
+            if(r==null||conflicts.contains(r.id))continue;
+            Row old=rows.get(r.id);
+            if(old==null){rows.put(r.id,r);continue;}
+            boolean same=Objects.equals(old.date,r.date)&&Objects.equals(old.monthDay,r.monthDay)&&
+                (old.amount==null?r.amount==null:r.amount!=null&&old.amount.compareTo(r.amount)==0);
+            if(!same){rows.remove(r.id);conflicts.add(r.id);count++;}
+        }
+        return count;
+    }
     public void merge(Collection<Row> records){for(Row r:records){if(r!=null)rows.put(r.id,r);}}
     public List<Row> delivered(){
         List<Row> out=new ArrayList<>();for(Row r:rows.values())if(r.amount!=null)out.add(r);

@@ -125,6 +125,9 @@ final class OrderCardReader {
                     for(String key:new String[]{"checkout_time","checkoutTime","order_date","orderDate"}){
                         Object v=m.get(key);if(v instanceof String){e.explicitDate(v);if(fields.size()<16)fields.add("Field metadata."+key+": "+OrderCardPolicy.template(v));}
                     }
+                    for(String key:new String[]{"order_amount","orderAmount","order_total","orderTotal"}){
+                        Object v=m.get(key);if(v instanceof String){e.explicitAmount(v);if(fields.size()<16)fields.add("Field metadata."+key+": "+OrderCardPolicy.template(v));}
+                    }
                     for(String key:new String[]{"order_status","orderStatus"}){
                         Object v=m.get(key);if(v instanceof String){e.explicitStatus(v);if(fields.size()<16)fields.add("Field metadata."+key+": "+OrderCardPolicy.template(v));}
                     }

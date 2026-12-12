@@ -335,7 +335,7 @@ public final class NativeHistorySync{
             if(run.kind==0)run.kind=page.kind;
             for(SpendingLedger.Row row:page.rows)run.ids.add(row.id);
             if(run.ids.size()>HistorySyncPolicy.MAX_ROWS){stop("History row safety limit reached");return;}
-            run.ledger.merge(page.rows);run.pages++;run.unknown+=page.unknown;
+            run.unknown+=run.ledger.mergeScan(page.rows);run.pages++;run.unknown+=page.unknown;
             pages=run.pages;unknown=run.unknown;shapes.addAll(page.shapes);while(shapes.size()>48)shapes.pollLast();
             List<SpendingLedger.Row> loaded=run.ledger.delivered();
             // Keep the last completed scan visible during refresh. For the first

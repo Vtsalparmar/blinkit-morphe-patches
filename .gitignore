@@ -1,6 +1,9 @@
 ### Morphe
 # Private key that signs the patches file
 morphe-signing.key
+*.mpp
+release-staging/
+__pycache__/
 
 ### Java template
 # Compiled class file

@@ -45,11 +45,11 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test -s "docs/releases/$version.md"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
-          jq -e --arg repo "$GITHUB_REPOSITORY" '.conclusion=="success" and .head_branch=="blinkit-development" and .path==".github/workflows/test-bundle.yml" and .head_repository.full_name==$repo' "$RUNNER_TEMP/run.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.conclusion=="success" and (.event=="push" or .event=="workflow_dispatch") and .head_branch=="blinkit-development" and .path==".github/workflows/test-bundle.yml" and .head_repository.full_name==$repo' "$RUNNER_TEMP/run.json"
           head="$(jq -er .head_sha "$RUNNER_TEMP/run.json")"
           [[ "$head" =~ ^[0-9a-f]{40}$ ]]
           git fetch origin "$head"
-          git diff --exit-code "$head" "$GITHUB_SHA" -- patches extensions gradle gradle.properties build.gradle.kts settings.gradle.kts gradlew gradlew.bat tests .github/workflows/test-bundle.yml
+          git diff --exit-code "$head" "$GITHUB_SHA" -- patches extensions gradle gradle.properties build.gradle.kts settings.gradle.kts gradlew gradlew.bat tests .github/workflows/test-bundle.yml .github/scripts/bundle_signature.py morphe-signing.pub
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "CANDIDATE_SHA=$head" >> "$GITHUB_ENV"
       - name: Download exact approved Android bundle
@@ -69,6 +69,11 @@ jobs:
           python3 tests/verify_0_0_4_candidate.py "release-staging/$filename"
           python3 tests/verify_compatibility.py
           python3 tests/verify_release_descriptions.py --development "release-staging/$filename"
+          if [[ -f morphe-signing.pub ]]; then
+            python3 .github/scripts/bundle_signature.py verify "release-staging/$filename" --public morphe-signing.pub
+          else
+            python3 .github/scripts/bundle_signature.py verify "release-staging/$filename"
+          fi
       - name: Publish approved artifact without rebuilding or overwriting
         shell: bash
         run: |
@@ -112,6 +117,9 @@ jobs:
           version=sys.argv[2]
           notes=Path(f"docs/releases/{version}.md").read_text()
           metadata={"created_at":release["publishedAt"].removesuffix("Z"),"description":notes,"download_url":release["assets"][0]["url"],"signature_download_url":"","version":version}
+          public_key=Path("morphe-signing.pub")
+          if public_key.is_file():
+              metadata["public_key"]=public_key.read_text().strip()
           Path("patches-bundle.json").write_text(json.dumps(metadata,indent=2)+"\n")
           readme=Path("README.md")
           text=readme.read_text()

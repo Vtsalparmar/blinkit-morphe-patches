@@ -80,9 +80,9 @@ public final class SpendingLedgerTest{
         check(conflict.get(1).date==null&&conflict.get(2).date.equals(LocalDate.of(2025,2,1)));
         SpendingLedger scan=new SpendingLedger();
         var first=SpendingLedger.parse("scan-1","2025-01-01","₹100","Delivered");
-        var conflict=SpendingLedger.parse("scan-1","2025-01-01","₹200","Delivered");
+        var conflictingCopy=SpendingLedger.parse("scan-1","2025-01-01","₹200","Delivered");
         if(scan.mergeScan(java.util.Collections.singletonList(first))!=0||scan.mergeScan(java.util.Collections.singletonList(first))!=0||scan.delivered().size()!=1)throw new AssertionError("duplicate scan");
-        if(scan.mergeScan(java.util.Collections.singletonList(conflict))!=1||!scan.delivered().isEmpty())throw new AssertionError("conflicting scan");
+        if(scan.mergeScan(java.util.Collections.singletonList(conflictingCopy))!=1||!scan.delivered().isEmpty())throw new AssertionError("conflicting scan");
         scan.mergeScan(java.util.Collections.singletonList(first));if(!scan.delivered().isEmpty())throw new AssertionError("quarantined conflict");
         scan.clear();scan.mergeScan(java.util.Collections.singletonList(first));if(scan.delivered().size()!=1)throw new AssertionError("fresh scan");
         System.out.println("Spending ledger, multi-year rollover, same-day orders, cache and anchor tests passed");

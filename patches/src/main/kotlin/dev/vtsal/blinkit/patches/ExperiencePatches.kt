@@ -238,8 +238,8 @@ val inAppIconPicker = patch(
                 app.appendChild(alias)
             }
         }
-        // Prevent the two verified stock icon-management routines from undoing an explicit user choice.
-        // When no manual choice is stored, preserve original behavior.
+        // Preserve the original-by-default icon policy only when Custom app icon was applied.
+        // The settings dependency by itself leaves native icon management active.
         val guard = """
             invoke-static {p0}, ${EXT}ProfileIconPicker;->hasManualChoice(Landroid/content/Context;)Z
             move-result v0

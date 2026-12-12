@@ -49,9 +49,17 @@ public final class ProfileIconPicker {
         int n=p.getInt("choice",0);
         return n>=0&&n<LEGACY.length?LEGACY[n]:"DEFAULT";
     }
+    public static boolean customIconInstalled(Context c){
+        if(c==null)return false;
+        try{
+            android.os.Bundle data=c.getPackageManager().getApplicationInfo(c.getPackageName(),PackageManager.GET_META_DATA).metaData;
+            return data!=null&&data.getBoolean("dev.vtsal.blinkit.patch.icon",false);
+        }catch(PackageManager.NameNotFoundException|RuntimeException ignored){return false;}
+    }
+    /** Preserve original icon by default only when Custom app icon was selected.
+     * The settings dependency alone must never suppress native icon changes. */
     public static boolean hasManualChoice(Context c){
-        try{return Build.VERSION.SDK_INT>=33&&c!=null;}
-        catch(RuntimeException ignored){return false;}
+        return Build.VERSION.SDK_INT>=33&&customIconInstalled(c);
     }
     private static ComponentName component(Context c,String alias){
         return new ComponentName(c.getPackageName(),c.getPackageName()+"."+alias);
@@ -248,7 +256,7 @@ public final class ProfileIconPicker {
         return v;
     }
     private static boolean apply(Activity a,String alias){
-        if(Build.VERSION.SDK_INT<33||alias==null)return false;
+        if(Build.VERSION.SDK_INT<33||alias==null||!customIconInstalled(a))return false;
         SharedPreferences p=prefs(a);
         String prior=p.getString("alias",null);
         try{

@@ -11,6 +11,11 @@ on:
         description: SHA-256 of the exact MPP approved on a device
         required: true
         type: string
+      publish:
+        description: Publish after verification (false only validates the approved artifact)
+        required: true
+        type: boolean
+        default: false
 
 concurrency:
   group: blinkit-release
@@ -21,7 +26,7 @@ permissions:
 
 jobs:
   release:
-    if: github.ref_name == 'main'
+    if: github.ref_name == 'main' || (github.ref_name == 'blinkit-development' && !inputs.publish)
     permissions:
       contents: write
       actions: read
@@ -52,6 +57,19 @@ jobs:
           git diff --exit-code "$head" "$GITHUB_SHA" -- patches extensions gradle gradle.properties build.gradle.kts settings.gradle.kts gradlew gradlew.bat tests .github/workflows/test-bundle.yml .github/scripts/bundle_signature.py morphe-signing.pub
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "CANDIDATE_SHA=$head" >> "$GITHUB_ENV"
+          # Never remove or silently rotate the key already trusted by released sources.
+          gh api "repos/$GITHUB_REPOSITORY/contents/patches-bundle.json?ref=main" --jq .content | base64 -d > "$RUNNER_TEMP/previous-bundle.json"
+          python3 - "$RUNNER_TEMP/previous-bundle.json" "$version" <<'PY'
+          import json, sys
+          from pathlib import Path
+          previous=json.load(open(sys.argv[1]))
+          old=previous.get("public_key")
+          key=Path("morphe-signing.pub")
+          if old and (not key.is_file() or key.read_text().strip()!=old):
+              raise SystemExit("Previously published signing key must be retained")
+          if tuple(map(int,sys.argv[2].split("."))) < tuple(map(int,previous["version"].split("."))):
+              raise SystemExit("Release version must not go backwards")
+          PY
       - name: Download exact approved Android bundle
         shell: bash
         run: |
@@ -73,8 +91,16 @@ jobs:
             python3 .github/scripts/bundle_signature.py verify "release-staging/$filename" --public morphe-signing.pub
           else
             python3 .github/scripts/bundle_signature.py verify "release-staging/$filename"
+            python3 - "release-staging/$filename" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as bundle:
+              assert not bundle.comment, "Signed bundle requires the committed publisher key"
+          PY
           fi
+      - name: Verification result
+        run: echo "Approved MPP verified, without rebuilding. Publish requested = ${{ inputs.publish }}"
       - name: Publish approved artifact without rebuilding or overwriting
+        if: inputs.publish && github.ref_name == 'main'
         shell: bash
         run: |
           set -euo pipefail
@@ -89,8 +115,8 @@ jobs:
             printf '\n**Bundle SHA-256:** `%s`\n' "$APPROVED_SHA" >> "$RUNNER_TEMP/release-notes.md"
             gh release create "$tag" "$staged" --target "$GITHUB_SHA" --title "Blinkit $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" --draft
           fi
-          gh release view "$tag" --json body,assets,isDraft,tagName > "$RUNNER_TEMP/release-info.json"
-          jq -e --arg tag "$tag" --arg file "$filename" --arg digest "sha256:$APPROVED_SHA" '.tagName==$tag and (.assets|length)==1 and .assets[0].name==$file and .assets[0].digest==$digest' "$RUNNER_TEMP/release-info.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/release-info.json"
+          jq -e --arg tag "$tag" --arg file "$filename" --arg digest "sha256:$APPROVED_SHA" --arg url "$url" '.tag_name==$tag and (.assets|length)==1 and .assets[0].name==$file and .assets[0].digest==$digest and .assets[0].browser_download_url==$url' "$RUNNER_TEMP/release-info.json"
           if git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null; then
             git fetch origin "refs/tags/$tag:refs/tags/$tag"
             git diff --exit-code "refs/tags/$tag^{commit}" "$GITHUB_SHA" -- patches extensions gradle gradle.properties build.gradle.kts settings.gradle.kts gradlew gradlew.bat
@@ -98,15 +124,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release-check"
           gh release download "$tag" --pattern "$filename" --dir "$RUNNER_TEMP/release-check"
           echo "$APPROVED_SHA  $RUNNER_TEMP/release-check/$filename" | sha256sum -c -
-          if jq -e '.isDraft' "$RUNNER_TEMP/release-info.json" >/dev/null; then
+          if jq -e '.draft' "$RUNNER_TEMP/release-info.json" >/dev/null; then
             test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
             gh release edit "$tag" --draft=false --prerelease=false --latest
           fi
           curl --fail --location --retry 3 --silent --show-error "$url" -o "$RUNNER_TEMP/public-$filename"
           echo "$APPROVED_SHA  $RUNNER_TEMP/public-$filename" | sha256sum -c -
-          gh release view "$tag" --json name,tagName,isDraft,isPrerelease,assets,url,publishedAt > "$RUNNER_TEMP/published.json"
-          jq -e --arg tag "$tag" '.tagName==$tag and (.isDraft|not) and (.isPrerelease|not)' "$RUNNER_TEMP/published.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/published.json"
+          jq -e --arg tag "$tag" --arg digest "sha256:$APPROVED_SHA" --arg url "$url" '.tag_name==$tag and (.draft|not) and (.prerelease|not) and .published_at!=null and (.assets|length)==1 and .assets[0].digest==$digest and .assets[0].browser_download_url==$url' "$RUNNER_TEMP/published.json"
       - name: Publish matching source metadata
+        if: inputs.publish && github.ref_name == 'main'
         shell: bash
         run: |
           set -euo pipefail
@@ -116,7 +143,7 @@ jobs:
           release=json.load(open(sys.argv[1]))
           version=sys.argv[2]
           notes=Path(f"docs/releases/{version}.md").read_text()
-          metadata={"created_at":release["publishedAt"].removesuffix("Z"),"description":notes,"download_url":release["assets"][0]["url"],"signature_download_url":"","version":version}
+          metadata={"created_at":release["published_at"].removesuffix("Z"),"description":notes,"download_url":release["assets"][0]["browser_download_url"],"signature_download_url":"","version":version}
           public_key=Path("morphe-signing.pub")
           if public_key.is_file():
               metadata["public_key"]=public_key.read_text().strip()
@@ -139,3 +166,7 @@ jobs:
             git commit -m "chore: publish Blinkit $VERSION source metadata [skip ci]"
             git push origin HEAD:main
           fi
+          # Confirm the source consumed by Morphe matches the public release,
+          # rather than reporting success before the source metadata is updated.
+          gh api "repos/$GITHUB_REPOSITORY/contents/patches-bundle.json?ref=main" --jq .content | base64 -d > "$RUNNER_TEMP/live-bundle.json"
+          cmp patches-bundle.json "$RUNNER_TEMP/live-bundle.json"

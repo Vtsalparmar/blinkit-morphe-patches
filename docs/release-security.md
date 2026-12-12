@@ -2,7 +2,7 @@
 
 ## Candidate verification
 
-Development CI builds Android DEX, verifies all 14 patches and exact APKM target, checks artwork and regression tests, and uploads the MPP plus generated metadata and SHA256SUMS. Download the actual MPP, not the outer ZIP. Verify its SHA-256 and record the workflow run ID before device tests. A release uses the exact candidate bytes and requires explicit device approval. The release workflow is manual and runs on main.
+Development CI builds Android DEX, verifies all 14 patches and exact APKM target, checks artwork and regression tests, and uploads the MPP plus generated metadata and SHA256SUMS. Download the actual MPP, not the outer ZIP. Verify its SHA-256 and record the workflow run ID before device tests. A release uses the exact candidate bytes and requires explicit device approval. The release workflow is manual. It defaults to verification-only on main or blinkit-development; actual publishing requires main and the publish checkbox. Publication uses the REST asset digest and browser download URL, checks the previous signing key and version, and verifies the live source metadata after the push.
 
 ## Optional publisher signing (MorpheSig1)
 

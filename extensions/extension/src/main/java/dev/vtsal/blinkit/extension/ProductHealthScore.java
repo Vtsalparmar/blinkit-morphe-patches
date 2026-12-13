@@ -77,7 +77,11 @@ public final class ProductHealthScore {
      * the native transformation pipeline. Pre-delivery hook remains useful
      * for details actions stripped by the transformer. */
     public static void receiveRendered(Object fragment,Object mode,Object response){
-        if(!exact(fragment,FRAGMENT)||!fullRequest(mode))return;
+        if(!fullRequest(mode))return;
+        if(!exact(fragment,FRAGMENT)){
+            if(inherits(fragment,"com.blinkit.commonwidgetized.ui.ui.view.dialog.fragment.CwFragmentForDialog"))receiveNativeDetails(fragment,response);
+            return;
+        }
         try{
             Object vm=fragment.getClass().getMethod("w5").invoke(fragment);
             if(!exact(vm,VM))return;
@@ -90,6 +94,40 @@ public final class ProductHealthScore {
                 if(s.info==null||s.info.result==null||!s.info.result.rated()||rendered.result.rated())s.info=rendered;
                 responseStatus=s.info.result!=null&&s.info.result.rated()?"Complete 100 g label":s.info.detailsStatus;
                 s.schedule();
+            });
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+    }
+    private static android.app.Activity activity(Context c){
+        for(int i=0;i<12&&c!=null;i++){
+            if(c instanceof android.app.Activity)return (android.app.Activity)c;
+            if(!(c instanceof android.content.ContextWrapper))return null;
+            Context next=((android.content.ContextWrapper)c).getBaseContext();if(next==c)return null;c=next;
+        }
+        return null;
+    }
+    /** Fallback for details loaded lazily by Blinkit itself. Never open or fetch
+     * a sheet on the user's behalf. Match one existing visible food PDP, in
+     * the same activity, by exact product header text and current price row. */
+    private static void receiveNativeDetails(Object fragment,Object response){
+        try{
+            HealthScorePolicy.Result result=HealthDetailsReader.fromResponse(response);
+            if(result==null||!result.rated())return;
+            Set<String> names=HealthDetailsReader.headerNames(response);if(names.isEmpty())return;
+            Field bindingField=Class.forName("com.blinkit.commons.ui.base.ui.fragment.ViewBindingFragment").getDeclaredField("J1");
+            bindingField.setAccessible(true);
+            Object binding=bindingField.get(fragment),root=HealthScoreReader.field(binding,"a");
+            if(!(root instanceof View))return;
+            final android.app.Activity owner=activity(((View)root).getContext());if(owner==null)return;
+            main(()->{
+                State match=null;
+                for(State s:STATES.values()){
+                    ViewGroup l=s.list.get();View row=s.targetRow.get();
+                    if(l==null||row==null||!l.isAttachedToWindow()||!l.isShown()||activity(l.getContext())!=owner||
+                        !s.knownFood&&(s.info==null||!s.info.food)||s.knownTop<0||s.priceText.isEmpty()||!s.matchesPrimary(names))continue;
+                    if(match!=null)return;match=s;
+                }
+                if(match!=null){match.detailResult=result;match.detailPrice=match.priceText;
+                    responseStatus="Native details table read";match.schedule();}
             });
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
@@ -289,7 +327,8 @@ public final class ProductHealthScore {
         WeakReference<ViewGroup> root=new WeakReference<>(null),list=new WeakReference<>(null),targetRv=new WeakReference<>(null);
         WeakReference<View> targetRow=new WeakReference<>(null);
         HealthScoreReader.PageInfo info;
-        HealthScorePolicy.Result displayResult;
+        HealthScorePolicy.Result displayResult,detailResult;
+        String detailPrice="";
         View card;Ring ring;ValueAnimator ringAnimator;int cardHeight,baseBottom,targetPosition=-1,knownTop=-1;
         String priceText="",shown="";
         boolean queued,registered,knownFood;
@@ -321,13 +360,27 @@ public final class ProductHealthScore {
             if(l==null||queued)return;
             queued=true;if(!l.post(update))queued=false;
         }
-        void resetProduct(){knownFood=false;knownTop=-1;remove();}
+        void resetProduct(){knownFood=false;knownTop=-1;detailResult=null;detailPrice="";remove();}
         void remove(){
             ViewGroup rv=targetRv.get();
             if(rv!=null&&DECORATIONS.get(rv)==this)DECORATIONS.remove(rv);
             if(ringAnimator!=null){ringAnimator.cancel();ringAnimator=null;}
             ring=null;targetRv.clear();targetRow.clear();card=null;displayResult=null;cardHeight=0;baseBottom=0;targetPosition=-1;priceText="";shown="";
             dirty(rv);
+        }
+        boolean matchesPrimary(Set<String> names){
+            ViewGroup l=list.get();if(l==null)return false;
+            for(int i=0;i<l.getChildCount();i++){
+                View child=l.getChildAt(i);int p=position(child);if(p<0||p>knownTop)continue;
+                if(matchesText(child,names,0,new int[]{220}))return true;
+            }
+            return false;
+        }
+        boolean matchesText(View v,Set<String> names,int depth,int[] budget){
+            if(v==null||depth>12||--budget[0]<0||!visible(v))return false;
+            if(names.contains(HealthScorePolicy.clean(text(v))))return true;
+            if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(matchesText(g.getChildAt(i),names,depth+1,budget))return true;}
+            return false;
         }
         void render(){
             ViewGroup l=list.get(),r=root.get();
@@ -348,7 +401,8 @@ public final class ProductHealthScore {
             knownTop=t.top;
             // A visible food attribute may establish eligibility even when the
             // response reader cannot recognize it; it does not invent nutrition.
-            HealthScorePolicy.Result result=info!=null&&info.result!=null?info.result:HealthScorePolicy.unavailable();
+            if(detailResult!=null&&!detailPrice.equals(scan.matchedPrice)){detailResult=null;detailPrice="";}
+            HealthScorePolicy.Result result=detailResult!=null?detailResult:info!=null&&info.result!=null?info.result:HealthScorePolicy.unavailable();
             String sig=result.signature()+":"+SettingsStyle.dark(t.rv.getContext())+":"+t.row.getWidth()+":"+scan.matchedPrice;
             if(targetRv.get()==t.rv&&targetRow.get()==t.row&&targetPosition==t.pos&&sig.equals(shown))return;
             remove();

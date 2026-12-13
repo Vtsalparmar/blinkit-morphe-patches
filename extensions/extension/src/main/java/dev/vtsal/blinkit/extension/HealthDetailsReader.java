@@ -119,6 +119,28 @@ final class HealthDetailsReader {
         }
         return new Outcome(result,result==null?"Details found; 100 g table not recognized":"Native details: 100 g table read");
     }
+    // Product name candidates from the first two native details header rows.
+    // Never use recommendation content or a generic section label as identity.
+    static Set<String> headerNames(Object x){
+        Object r=response(x);Set<String> names=new LinkedHashSet<>();
+        if(r==null)return names;
+        List<?> rows=list(get(r,"snippets"));
+        Walker guard=new Walker();
+        for(int i=0;i<Math.min(2,rows.size());i++)headerNames(rows.get(i),names,guard,0);
+        if(guard.overflow||names.size()>16)return Collections.emptySet();
+        return names;
+    }
+    private static void headerNames(Object x,Set<String> names,Walker guard,int depth){
+        if(depth>6||!guard.enter(x,depth)||boundary(x))return;
+        if(x instanceof List){for(Object y:list(x))headerNames(y,names,guard,depth+1);return;}
+        for(String f:new String[]{"title","titleData","leftTitle","leftTitleData","text"}){
+            String s=str(get(x,f));
+            if(s.length()>=10&&s.length()<=180&&s.matches(".*\\p{L}.*")&&!heading(s)&&
+                !s.matches(".*(?:all details|key information|key features|ingredients|description|nutrition|view details|per 100|serving|similar products).*")&&
+                !s.startsWith("₹"))names.add(s);
+        }
+        for(String f:new String[]{"data","items","headerData","topContainerData","header"})headerNames(get(x,f),names,guard,depth+1);
+    }
     private static Object response(Object x){
         for(int i=0;i<4&&x!=null;i++){
             if(get(x,"snippets") instanceof List)return x;

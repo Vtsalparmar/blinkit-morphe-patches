@@ -113,25 +113,91 @@ public final class ProductHealthScore {
      * the same activity, by exact product header text and current price row. */
     private static void receiveNativeDetails(Object fragment,Object response){
         try{
-            HealthScorePolicy.Result result=HealthDetailsReader.fromResponse(response);
-            if(result==null||!result.rated())return;
-            Set<String> names=HealthDetailsReader.headerNames(response);if(names.isEmpty())return;
             Field bindingField=Class.forName("com.blinkit.commons.ui.base.ui.fragment.ViewBindingFragment").getDeclaredField("J1");
             bindingField.setAccessible(true);
             Object binding=bindingField.get(fragment),root=HealthScoreReader.field(binding,"a");
-            if(!(root instanceof View))return;
-            final android.app.Activity owner=activity(((View)root).getContext());if(owner==null)return;
-            main(()->{
-                State match=null;
-                for(State s:STATES.values()){
-                    ViewGroup l=s.list.get();View row=s.targetRow.get();
-                    if(l==null||!l.isAttachedToWindow()||!l.isShown()||activity(l.getContext())!=owner||!s.matchesPrimary(names))continue;
-                    if(match!=null)return;match=s;
-                }
-                if(match!=null){match.knownFood=true;match.detailResult=result;match.detailPrice=match.priceText;
-                    responseStatus="Native details table read";match.schedule();}
-            });
+            if(!(root instanceof ViewGroup))return;
+            final ViewGroup view=(ViewGroup)root;
+            final android.app.Activity owner=activity(view.getContext());if(owner==null)return;
+            HealthScorePolicy.Result result=HealthDetailsReader.fromResponse(response);
+            Set<String> names=HealthDetailsReader.headerNames(response);
+            if(result!=null&&result.rated()&&!names.isEmpty())main(()->acceptDetails(owner,names,result));
+            // Last-resort native view binding path: only on the actual nutrition
+            // sheet, after its renderer binds the selected 100 g toggle.
+            if(inherits(fragment,"com.blinkit.quickdelivery.ui.screens.nutritionalInfo.NutritionalInfoSheetPageFragment")){
+                main(()->watchDetails(view,owner));
+            }
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+    }
+    private static void acceptDetails(android.app.Activity owner,Set<String> names,HealthScorePolicy.Result result){
+        State match=null;
+        for(State s:STATES.values()){
+            ViewGroup l=s.list.get();
+            if(l==null||!l.isAttachedToWindow()||!l.isShown()||activity(l.getContext())!=owner||!s.matchesPrimary(names))continue;
+            if(match!=null)return;match=s;
+        }
+        if(match!=null){match.knownFood=true;match.detailResult=result;match.detailPrice=match.priceText;
+            responseStatus="Native details table read";match.schedule();}
+    }
+    private static final WeakHashMap<ViewGroup,DetailsWatch> WATCHES=new WeakHashMap<>();
+    private static void watchDetails(ViewGroup root,android.app.Activity owner){
+        DetailsWatch previous=WATCHES.get(root);
+        if(previous!=null)return;
+        DetailsWatch w=new DetailsWatch(root,owner);WATCHES.put(root,w);
+        if(root.getViewTreeObserver().isAlive())root.getViewTreeObserver().addOnGlobalLayoutListener(w);
+        root.post(w);root.postDelayed(w,250);root.postDelayed(w,900);
+        root.postDelayed(w::close,12000);
+    }
+    private static final class DetailsWatch implements ViewTreeObserver.OnGlobalLayoutListener,Runnable{
+        final WeakReference<ViewGroup> root;final WeakReference<android.app.Activity> owner;
+        boolean closed,queued;
+        DetailsWatch(ViewGroup root,android.app.Activity owner){this.root=new WeakReference<>(root);this.owner=new WeakReference<>(owner);}
+        @Override public void onGlobalLayout(){ViewGroup r=root.get();if(r!=null&&!closed&&!queued){queued=true;r.post(this);}}
+        @Override public void run(){
+            queued=false;ViewGroup r=root.get();android.app.Activity a=owner.get();
+            if(closed||r==null||a==null||!r.isAttachedToWindow()){close();return;}
+            VisibleNutrition n=new VisibleNutrition();n.visit(r,0);
+            if(!n.selected||n.invalid||n.names.isEmpty())return;
+            HealthScorePolicy.Result value=HealthDetailsReader.visiblePairs(n.pairs);
+            if(value!=null&&value.rated()){acceptDetails(a,n.names,value);close();}
+        }
+        void close(){
+            if(closed)return;closed=true;ViewGroup r=root.get();if(r==null)return;
+            if(r.getViewTreeObserver().isAlive())r.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+            WATCHES.remove(r);
+        }
+    }
+    private static final class VisibleNutrition{
+        final java.util.LinkedHashSet<String> names=new java.util.LinkedHashSet<>();
+        final ArrayList<String[]> pairs=new ArrayList<>();
+        boolean selected,invalid,stop;int budget=500,toggles;
+        void visit(View v,int depth){
+            if(v==null||stop||depth>18||--budget<0||!visible(v))return;
+            if(exact(v,"com.blinkit.commons.ui.ui.snippets.bTextToggleSnippet.BTextToggleSnippetVH")){
+                Object data=HealthScoreReader.field(v,"c");
+                if(HealthDetailsReader.selectedHundred(data)){
+                    if(++toggles!=1){invalid=true;stop=true;return;}
+                    selected=true;
+                }
+            }
+            String s=HealthScorePolicy.clean(text(v));
+            if(!selected&&s.length()>=10&&s.length()<=180&&!s.matches(".*(?:all details|nutrition info|key information|view details|similar products).*")&&!s.startsWith("₹")&&names.size()<20)names.add(s);
+            if(selected&&(s.equals("key information")||s.equals("info")||s.equals("ingredients")||s.equals("description")||s.equals("similar products"))){stop=true;return;}
+            if(selected&&HealthDetailsReader.nutrientLabel(s)){
+                View at=v;
+                for(int i=0;i<4&&at.getParent() instanceof ViewGroup;i++){
+                    at=(View)at.getParent();ArrayList<String> words=new ArrayList<>();collectText(at,words,0);
+                    if(words.size()<2)continue;
+                    if(words.size()>12)break;
+                    for(int n=0;n+1<words.size();n++){
+                        if(s.equals(HealthScorePolicy.clean(words.get(n)))&&HealthDetailsReader.nutrientAmount(words.get(n+1))){
+                            pairs.add(new String[]{s,words.get(n+1)});return;
+                        }
+                    }
+                }
+            }
+            if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int n=0;n<g.getChildCount();n++)visit(g.getChildAt(n),depth+1);}
+        }
     }
     public static void attach(Object fragment){
         if(!exact(fragment,FRAGMENT))return;

@@ -32,6 +32,8 @@ public class HealthDetailsReaderTest{
         check(!HealthScoreReader.foodTitle("Chocolate body wash"));
         Object actionItem=m("title_data",text("View details"),"action_item_data",m("action_type","open_bottom_sheet_v2","action_data",m("config",m("page_type","nutritional_info_bottom_sheet"),"data",page)));
         check(HealthDetailsReader.fromPrimary(Arrays.asList(m("rows",Arrays.asList(actionItem)))).result.score==25);
+        check(HealthDetailsReader.visiblePairs(Arrays.asList(new String[]{"Total fat","45.4 g"},new String[]{"Saturated fat","10.7 g"},new String[]{"Total sugar","0 g"},new String[]{"Sodium","1114 mg"})).score==25);
+        check(HealthDetailsReader.visiblePairs(Arrays.asList(new String[]{"Total fat","45.4 g"},new String[]{"Saturated fat","10.7 g"},new String[]{"Total sugar","0 g"}))==null);
         System.out.println("Native details payload, exact 100 g selection, updater ID and screenshot nutrition fixture passed");
     }
 }

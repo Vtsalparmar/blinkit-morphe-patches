@@ -21,7 +21,7 @@ final class HealthDetailsReader {
      * repository helper calls serialization.gson.j.a().c(element, Type).
      * Decode only an already-received details object; no requests/actions. */
     private static Object materialize(Object x){
-        if(x==null||x instanceof Map||model(x))return x;
+        if(x==null||x instanceof Map||x instanceof List||model(x))return x;
         try{
             Class<?> element=Class.forName("com.google.gson.n");
             if(!element.isInstance(x))return x;
@@ -55,6 +55,23 @@ final class HealthDetailsReader {
     }
     private static List<?> list(Object x){return x instanceof List?(List<?>)x:Collections.emptyList();}
     private static boolean heading(String t){return t.matches("nutrition info(?:rmation)?|nutritional information|nutrition facts|nutritional facts");}
+    static boolean selectedHundred(Object toggle){
+        if(!HealthScoreReader.is(toggle,TOGGLE))return false;
+        boolean h=false;for(String w:words(toggle))if(heading(w))h=true;
+        if(!h)return false;
+        Object a=get(toggle,"firstOption"),b=get(toggle,"secondOption");
+        boolean ah=hundred(optionText(a)),bh=hundred(optionText(b));
+        if(ah==bh)return false;
+        Object selected=ah?a:b,other=ah?b:a;
+        return Boolean.TRUE.equals(get(selected,"isSelected"))&&!Boolean.TRUE.equals(get(other,"isSelected"))&&optionText(other).matches(".*(?:serve|serving|portion).*");
+    }
+    static HealthScorePolicy.Result visiblePairs(List<String[]> pairs){
+        Values v=new Values();
+        for(String[] p:pairs)if(p!=null&&p.length==2)v.put(HealthScorePolicy.clean(p[0]),HealthScorePolicy.clean(p[1]));
+        return v.finish();
+    }
+    static boolean nutrientLabel(String s){return index(HealthScorePolicy.clean(s))>=0;}
+    static boolean nutrientAmount(String s){return AMOUNT.matcher(HealthScorePolicy.clean(s)).matches();}
     private static boolean hundred(String t){return t.matches("(?:per\\s*)?100\\s*(?:g|gm|grams?)");}
     private static boolean boundary(Object x){
         for(String t:words(x))if(t.equals("similar products")||t.equals("you may also like")||t.equals("frequently bought together")||t.equals("recommended products"))return true;

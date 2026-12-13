@@ -58,10 +58,10 @@ final class HealthRawCapture {
         // Do not replace complete typed data with an incomplete raw result.
         HealthScorePolicy.Result result=typed.result;
         if(raw.result!=null&&raw.result.rated()){
-            if(result!=null&&result.rated()&&!result.signature().equals(raw.result.signature()))
+            if(result!=null&&result.rated()&&!HealthDetailsReader.sameNutrition(result,raw.result))
                 return new HealthScoreReader.PageInfo(typed.food,typed.priceIds,HealthScorePolicy.unavailable(),"Conflicting raw/native labels",null);
             result=raw.result;
-        }
+        }else if(raw.result!=null&&!result.rated())result=raw.result;
         return new HealthScoreReader.PageInfo(typed.food||raw.nutritionRoute||raw.result!=null&&raw.result.rated(),typed.priceIds,result,
             raw.status+" / "+typed.detailsStatus,typed.detailsParams!=null?typed.detailsParams:raw.params);
     }

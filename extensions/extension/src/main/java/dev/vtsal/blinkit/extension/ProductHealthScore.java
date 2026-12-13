@@ -49,7 +49,7 @@ public final class ProductHealthScore {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final WeakHashMap<Object,State> STATES=new WeakHashMap<>();
     private static volatile String lastCheck="Not checked yet";
-    public static String status(){return "HS9 · "+layoutStatus+" · "+responseStatus+" · "+sheetStatus+" · "+headerStatus+" · "+HealthRawCapture.status();}
+    public static String status(){return "HS10 · "+layoutStatus+" · "+responseStatus+" · "+sheetStatus+" · "+headerStatus+" · "+HealthRawCapture.status();}
     private static String sheetStatus="Native sheet not opened",headerStatus="Header not scanned";
     private ProductHealthScore(){}
     public static void captureRaw(Object json){if(RuntimePreferences.enabled("health_score"))HealthRawCapture.capture(json);}
@@ -305,6 +305,24 @@ public final class ProductHealthScore {
         Target(ViewGroup rv,View row,int pos,int top){this.rv=rv;this.row=row;this.pos=pos;this.top=top;}
         boolean valid(){return row.getParent()==rv&&position(row)==pos&&pos>=0&&row.getWidth()>0;}
     }
+    private static Object findBoundDetails(View v){
+        View current=v;
+        for(int i=0;i<5&&current!=null;i++){
+            for(Class<?> c=current.getClass();c!=null&&c.getName().startsWith("com.");c=c.getSuperclass()){
+                for(Field f:c.getDeclaredFields()){
+                    if(java.lang.reflect.Modifier.isStatic(f.getModifiers()))continue;
+                    String name=f.getType().getName();
+                    if(!(name.startsWith("com.blinkit.")||name.startsWith("com.zomato.ui."))||!name.matches(".*(?:Data|Model|UniversalRvData)$"))continue;
+                    try{
+                        f.setAccessible(true);Object m=f.get(current);
+                        if(m!=null&&(HealthDetailsReader.get(m,"clickAction")!=null||HealthDetailsReader.get(m,"actionItemData")!=null||HealthDetailsReader.get(m,"secondaryClickActions")!=null||HealthDetailsReader.get(m,"action")!=null||HealthDetailsReader.get(m,"actions")!=null))return m;
+                    }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+                }
+            }
+            current=current.getParent() instanceof View?(View)current.getParent():null;
+        }
+        return null;
+    }
     private static final class Scan{
         final ViewGroup root;final boolean modelFood;
         final int knownTop;int budget=650;boolean food,nonFood,stop,dietaryHint,edibleTitle,flavourHint,shelfHint,calorieHint,proteinHint,dietHint;Target price;
@@ -332,11 +350,12 @@ public final class ProductHealthScore {
             }
             String s=text(v);
             if(boundary(s)){stop=true;return;}
-            String key=HealthScorePolicy.clean(s);
+            String key=HealthScorePolicy.clean(s).replaceAll("\\s+"," ");
+            if(detailModel==null&&key.equals("view details"))detailModel=findBoundDetails(v);
             if(key.equals("gluten free")||key.equals("no palm oil")||key.equals("no maida"))dietaryHint=true;
             if(key.equals("calorie content"))calorieHint=true;
             if(key.equals("protein content"))proteinHint=true;
-            if(key.equals("diet preference"))dietHint=true;
+            if(key.equals("diet preference")||key.equals("sugar profile"))dietHint=true;
             if(key.equals("flavour")||key.equals("flavor"))flavourHint=true;
             if(key.equals("shelf life"))shelfHint=true;
             if(HealthScoreReader.foodTitle(s))edibleTitle=true;
@@ -501,11 +520,11 @@ public final class ProductHealthScore {
             if(scan.nonFood){resetProduct();layoutStatus="Non-food or unsupported category";return;}
             if(scan.detailModel!=null&&examinedDetails.get()!=scan.detailModel){
                 examinedDetails=new WeakReference<>(scan.detailModel);
-                HealthDetailsReader.Outcome outcome=HealthDetailsReader.fromPrimary(Collections.singletonList(scan.detailModel));
+                HealthDetailsReader.Outcome outcome=HealthDetailsReader.fromBoundDetails(scan.detailModel);
                 if(outcome.nutritionRoute||outcome.result!=null&&outcome.result.rated())knownFood=true;
                 if(outcome.params!=null)boundParams=outcome.params;
-                if(outcome.result!=null&&outcome.result.rated()){detailResult=outcome.result;detailPrice="";responseStatus="Bound details 100 g table read";}
-                else if(outcome.nutritionRoute)responseStatus=outcome.status;
+                if(outcome.result!=null){detailResult=outcome.result;detailPrice="";responseStatus=outcome.status;}
+                else responseStatus=outcome.status;
                 if(knownFood&&!scan.food&&scan.price==null){scan=new Scan(l,true,knownTop);scan.visit(l,null,0,-1);}
             }
             if(scan.food)knownFood=true;
@@ -520,12 +539,12 @@ public final class ProductHealthScore {
             if(!knownFood&&!modelFood){layoutStatus="Price found; food not confirmed";return;}
             knownTop=t.top;
             Object params=boundParams!=null?boundParams:info==null?null:info.detailsParams;
-            if(params!=null&&detailResult==null&&(info==null||!info.result.rated())&&fetchedParams==null){
+            if(params!=null&&(detailResult==null||!detailResult.rated())&&(info==null||!info.result.rated())&&fetchedParams==null){
                 fetchedParams=params;long token=generation;String requestedPrice=scan.matchedPrice;
                 NativeNutritionFetch.fetch(fetchedParams,(result,status)->{
                     if(generation!=token||!RuntimePreferences.enabled("health_score"))return;
                     responseStatus=status;
-                    if(result!=null&&result.rated()){detailResult=result;detailPrice=requestedPrice;}
+                    if(result!=null&&result.rated()){if(detailResult!=null)for(String reason:detailResult.reasons)if(reason.startsWith("Ingredients: "))result=HealthDetailsReader.withIngredients(result,reason);detailResult=result;detailPrice=requestedPrice;}
                     schedule();
                 });
             }
@@ -585,7 +604,7 @@ public final class ProductHealthScore {
         String heading=!result.rated()?"Not enough data":level==0?"Why better?":level==2?"Why limit?":"Why mixed?";
         reason.addView(SettingsStyle.text(c,heading,13,accent,true));
         for(int i=0;i<result.reasons.length;i++){
-            TextView line=SettingsStyle.text(c,"• "+result.reasons[i],12,result.rated()?color(c,result.levels[i]):SettingsStyle.secondary(c),false);
+            TextView line=SettingsStyle.text(c,"• "+result.reasons[i],12,result.rated()&&result.levels[i]>=0?color(c,result.levels[i]):SettingsStyle.secondary(c),false);
             reason.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
         TextView note=SettingsStyle.text(c,"Per 100 g · 4-nutrient estimate, not overall health",11,SettingsStyle.secondary(c),false);

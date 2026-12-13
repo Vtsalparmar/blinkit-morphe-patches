@@ -177,12 +177,16 @@ final class HealthScoreReader {
         Object p=field(x,"product");
         if(!is(p,"com.blinkit.commons.ui.models.product.Product"))return false;
         Object leaf=field(p,"leafCategory");
-        return foodType(textField(leaf,"name"));
+        if(foodType(textField(leaf,"name")))return true;
+        for(String key:new String[]{"level0Categories","level1Categories","level0Category","level1Category","categories","subcategories"}){
+            Object group=field(p,key);if(group instanceof List)for(Object c:(List<?>)group)if(foodType(HealthScorePolicy.clean(String.valueOf(HealthDetailsReader.get(c,"name")))))return true;
+        }
+        return false;
     }
     static boolean foodTitle(String title){
         String s=HealthScorePolicy.clean(title).replaceAll("\\s+"," ");
         if(s.length()<5||s.length()>180||s.matches(".*\\b(?:pet|dog|cat|shampoo|soap|face wash|cream for|lotion|perfume|cleaner|detergent|candle|toy|flavoured condom|toothpaste|lip balm|body wash|hair oil)\\b.*"))return false;
-        return s.matches(".*\\b(?:bhujia|namkeen|makhana|makha shaka|ragi chips|banana chips|potato chips|biscuits?|cookies?|cakes?|brownies?|muffins?|crackers?|bread|rolled oats|muesli|granola|peanut butter|atta|basmati rice|toor dal|moong dal|corn flakes|paneer|yogurt|yoghurt|curd|chocolate|noodles|pasta|ice cream|fruit juice|edible oil|rice bran oil)\\b.*");
+        return s.matches(".*\\b(?:date bites|dates|dried fruit|trail mix|dry fruits|protein bar|energy bar|bhujia|namkeen|makhana|makha shaka|ragi chips|banana chips|potato chips|biscuits?|cookies?|cakes?|brownies?|muffins?|crackers?|bread|rolled oats|muesli|granola|peanut butter|atta|basmati rice|toor dal|moong dal|corn flakes|paneer|yogurt|yoghurt|curd|chocolate|noodles|pasta|ice cream|fruit juice|edible oil|rice bran oil)\\b.*");
     }
     static final class PageInfo{
         final boolean food;final Set<Integer> priceIds;final HealthScorePolicy.Result result;final String detailsStatus;final Object detailsParams;
@@ -229,7 +233,7 @@ final class HealthScoreReader {
         Scan s=new Scan();s.visit(scoped,0);
         HealthScorePolicy.Result result=s.overflow||s.result==null?HealthScorePolicy.unavailable():s.result;
         HealthDetailsReader.Outcome details=HealthDetailsReader.fromPrimary(scoped);
-        if(details.result!=null&&details.result.rated())result=details.result;
+        if(details.result!=null&&(details.result.rated()||!result.rated()))result=details.result;
         return HealthRawCapture.merge(response,new PageInfo(!category.unknown&&(food||details.nutritionRoute||details.result!=null&&details.result.rated()),ids,result,details.status,details.params));
     }
     static HealthScorePolicy.Result read(Object page){

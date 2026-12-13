@@ -51,6 +51,14 @@ final class HealthDetailsReader {
     }
     static Object materialize(Object x){
         if(x==null||x instanceof Map||x instanceof List||model(x))return x;
+        if(x instanceof String){
+            String s=((String)x).trim();
+            if(s.length()>512000||!s.startsWith("{"))return x;
+            try{
+                Object gson=Class.forName("com.blinkit.base.utility.serialization.gson.j").getMethod("a").invoke(null);
+                return gson.getClass().getMethod("g",String.class,java.lang.reflect.Type.class).invoke(gson,s,Map.class);
+            }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
+        }
         try{
             Class<?> element=Class.forName("com.google.gson.n");
             if(!element.isInstance(x))return x;
@@ -61,7 +69,16 @@ final class HealthDetailsReader {
     }
     private static String snake(String n){return n.replaceAll("([a-z0-9])([A-Z])","$1_$2").toLowerCase(Locale.ROOT);}
     static Object get(Object obj,String name){
-        if(obj instanceof Map){Map<?,?> m=(Map<?,?>)obj;return m.containsKey(name)?m.get(name):m.get(snake(name));}
+        if(obj instanceof Map){
+            Map<?,?> m=(Map<?,?>)obj;
+            if(m.containsKey(name))return m.get(name);
+            String snake=snake(name);if(m.containsKey(snake))return m.get(snake);
+            // Actual @SerializedName values in 18.45.1, not Java field names.
+            if(name.equals("actionType"))return m.get("type");
+            if(name.equals("actionData"))return m.get("data");
+            if(name.equals("type"))return m.get("widget_type");
+            return null;
+        }
         if(obj==null||!model(obj))return null;
         for(Class<?> c=obj.getClass();c!=null&&c!=Object.class;c=c.getSuperclass()){
             try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(obj);}
@@ -104,7 +121,7 @@ final class HealthDetailsReader {
     private static boolean hundred(String t){return t.matches("(?:per\\s*)?100\\s*(?:g|gm|grams?)");}
     private static boolean boundary(Object x){
         for(String t:words(x))if(t.equals("similar products")||t.equals("you may also like")||t.equals("frequently bought together")||t.equals("recommended products"))return true;
-        String type=str(get(x,"type"));return type.contains("recommend")||type.contains("similar")||type.contains("product_rail");
+        String type=str(get(x,"type"));return type.contains("recommend")||type.contains("similar")||type.contains("product_rail")||type.contains("cross_sell")||type.contains("product_card");
     }
     private static class Walker{
         int budget=900;boolean overflow;final Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<>());
@@ -134,7 +151,25 @@ final class HealthDetailsReader {
             if(!(entry.getKey() instanceof String)||!structural((String)entry.getKey()))continue;
             Object y=entry.getValue();if((y instanceof Map||y instanceof List)&&seen.add(y))out.add(y);
         }
+        // On-device objects are not necessarily maps. Follow declared
+        // display-model fields and native container lists, including inherited
+        // data fields omitted by older name-only walkers.
+        if(model(x)){
+            for(Class<?> c=x.getClass();c!=null&&modelClass(c);c=c.getSuperclass()){
+                for(Field f:c.getDeclaredFields()){
+                    String name=f.getName(),type=f.getType().getName();
+                    if(java.lang.reflect.Modifier.isStatic(f.getModifiers())||!structural(name))continue;
+                    if(!name.matches("(?i).*(?:container|items|children|snippet|title|subtitle|button|content|row|data|product|attribute|category|section|group|pane).*"))continue;
+                    if(!modelClass(f.getType())&&!List.class.isAssignableFrom(f.getType())&&!Map.class.isAssignableFrom(f.getType()))continue;
+                    try{f.setAccessible(true);Object y=f.get(x);if(y!=null&&seen.add(y))out.add(y);}
+                    catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+                }
+            }
+        }
         return out;
+    }
+    private static boolean modelClass(Class<?> c){
+        String n=c.getName();return n.startsWith("com.blinkit.")||n.startsWith("com.zomato.ui.");
     }
     private static final class Details extends Walker{
         final Set<Object> payloads=Collections.newSetFromMap(new IdentityHashMap<>());
@@ -194,8 +229,8 @@ final class HealthDetailsReader {
                 Object a=get(x,f);
                 if(nutritionAction(a))actions(a);
             }
-            if(words(x).contains("view details")){
-                actions(get(x,"clickAction"));actions(get(x,"actionItemData"));actions(get(x,"secondaryClickActions"));
+            if(words(x).stream().anyMatch(w->w.replaceAll("\\s+"," ").equals("view details"))){
+                for(String f:new String[]{"clickAction","actionItemData","secondaryClickActions","defaultClickAction","action","actions"})actions(get(x,f));
                 // TextData itself can carry a clickAction; the parent still has the label.
                 for(String f:TEXT_FIELDS){Object t=get(x,f);if("view details".equals(str(t))){actions(get(t,"clickAction"));actions(get(t,"secondaryClickActions"));}}
             }
@@ -207,20 +242,85 @@ final class HealthDetailsReader {
         Outcome(HealthScorePolicy.Result r,String s){this(r,s,false,null);}
         Outcome(HealthScorePolicy.Result r,String s,boolean n,Object p){result=r;status=s;nutritionRoute=n;params=p;}
     }
+    static Outcome fromBoundDetails(Object x){
+        Details d=new Details();
+        if(x==null)return new Outcome(null,"Details view not bound");
+        // The visible label is verified by the caller, before the primary price.
+        for(String f:new String[]{"clickAction","actionItemData","secondaryClickActions","defaultClickAction","action","actions"})d.actions(get(x,f));
+        d.find(x,0);
+        return finish(d);
+    }
     static Outcome fromPrimary(List<?> rows){
         Details d=new Details();int count=0;
         for(Object item:rows){if(++count>12||boundary(item))break;d.find(item,0);}
+        return finish(d);
+    }
+    private static Outcome finish(Details d){
         if(d.overflow)return new Outcome(null,"Details scope exceeded ("+d.actionsSeen+" actions)");
         if(d.payloads.isEmpty())return new Outcome(null,d.remote?"Details require server response":"Details actions "+d.actionsSeen+"; no embedded table",d.nutritionRoute,d.conflictingParams?null:d.params);
-        HealthScorePolicy.Result result=null;
+        HealthScorePolicy.Result result=null;String ingredient=null;boolean ingredientConflict=false;
         for(Object x:d.payloads){
+            String note=ingredients(x);
+            if(note!=null){if(ingredient!=null&&!ingredient.equals(note))ingredientConflict=true;else ingredient=note;}
             HealthScorePolicy.Result r=fromResponse(x);
             if(r!=null&&r.rated()){
-                if(result!=null&&!result.signature().equals(r.signature()))return new Outcome(null,"Conflicting detail labels");
+                if(result!=null&&!sameNutrition(result,r))return new Outcome(null,"Conflicting detail labels");
                 result=r;
             }
         }
-        return new Outcome(result,result==null?"Details found; 100 g table not recognized":"Native details: 100 g table read",d.nutritionRoute,d.conflictingParams?null:d.params);
+        if(!ingredientConflict&&ingredient!=null)result=withIngredients(result,ingredient);
+        return new Outcome(result,result==null?"Details found; 100 g table not recognized":result.rated()?"Native details: 100 g table read":"Ingredients found; nutrition incomplete",d.nutritionRoute,d.conflictingParams?null:d.params);
+    }
+    private static final class IngredientRows extends Walker{
+        String value;boolean conflict;
+        void scan(Object x,int depth){
+            if(!enter(x,depth)||boundary(x))return;
+            if(x instanceof List){for(Object y:list(x))scan(y,depth+1);return;}
+            Set<String> w=words(x);
+            if(w.contains("ingredients")||w.contains("ingredients:")){
+                ArrayList<String> candidates=new ArrayList<>();
+                for(String t:w)if(!t.equals("ingredients")&&!t.equals("ingredients:")&&t.length()>=3)candidates.add(t);
+                if(candidates.size()==1){
+                    String s=candidates.get(0).split("(?i)allergen(?: statement| information)?\\s*:|may contain|allergy advice",2)[0].trim();
+                    if(s.length()>0&&s.length()<=3000){
+                        if(value!=null&&!value.equals(s))conflict=true;else value=s;
+                    }
+                }
+            }
+            for(Object child:children(x))scan(child,depth+1);
+        }
+    }
+    static String ingredients(Object page){
+        Object body=response(page);if(body==null)return null;
+        IngredientRows s=new IngredientRows();s.scan(get(body,"snippets"),0);
+        if(s.conflict||s.overflow||s.value==null)return null;
+        // Keep the compact card compact: display the first two listed
+        // ingredients, not an invented ingredient-quality score.
+        String text=s.value.replaceAll("\\s+"," ").replaceAll("[;.]$","");
+        int nesting=0,commas=0,end=text.length();
+        for(int i=0;i<text.length();i++){
+            char ch=text.charAt(i);
+            if(ch=='('||ch=='[')nesting++;
+            else if(ch==')'||ch==']')nesting=Math.max(0,nesting-1);
+            else if(ch==','&&nesting==0&&++commas==2){end=i;break;}
+        }
+        text=text.substring(0,end).trim();
+        if(text.length()>110)text=text.substring(0,107).trim()+"…";
+        else if(end<s.value.length()&&commas>=2)text+="…";
+        return text.isEmpty()?null:"Ingredients: "+text;
+    }
+    static HealthScorePolicy.Result withIngredients(HealthScorePolicy.Result r,String note){
+        if(note==null)return r;
+        if(r==null)r=HealthScorePolicy.unavailable();
+        for(String s:r.reasons)if(s.startsWith("Ingredients: "))return r;
+        String[] reasons=Arrays.copyOf(r.reasons,r.reasons.length+1);reasons[reasons.length-1]=note;
+        int[] levels=Arrays.copyOf(r.levels,r.levels.length+1);levels[levels.length-1]=-1;
+        return new HealthScorePolicy.Result(r.score,r.label,reasons,levels);
+    }
+    static boolean sameNutrition(HealthScorePolicy.Result a,HealthScorePolicy.Result b){
+        if(a==null||b==null||a.score!=b.score)return false;
+        if(!a.rated())return true;
+        return a.levels.length>=4&&b.levels.length>=4&&Arrays.equals(Arrays.copyOf(a.levels,4),Arrays.copyOf(b.levels,4));
     }
     static Outcome fromRawPage(Object raw){
         Object body=response(raw);
@@ -260,9 +360,11 @@ final class HealthDetailsReader {
         if(!nutrition)return new Outcome(null,"Other native sheet");
         Object data=get(sheet,"data"),wrapper=get(sheet,"response");
         HealthScorePolicy.Result a=fromResponse(data),b=fromResponse(wrapper);
-        if(a!=null&&b!=null&&!a.signature().equals(b.signature()))return new Outcome(null,"Native sheet conflict",true,null);
+        if(a!=null&&b!=null&&!sameNutrition(a,b))return new Outcome(null,"Native sheet conflict",true,null);
         HealthScorePolicy.Result r=a!=null?a:b;
-        return new Outcome(r,r!=null?"Native typed sheet read":"Native typed sheet; table unavailable",true,get(sheet,"apiParams"));
+        String note=ingredients(data);if(note==null)note=ingredients(wrapper);
+        r=withIngredients(r,note);
+        return new Outcome(r,r!=null&&r.rated()?"Native typed sheet read":"Native typed sheet; table unavailable",true,get(sheet,"apiParams"));
     }
     private static Object response(Object x){
         for(int i=0;i<6&&x!=null;i++){
@@ -376,11 +478,41 @@ final class HealthDetailsReader {
         if(x instanceof List){for(Object y:list(x))updateValues(y,v,depth+1,seen);return;}
         for(String f:new String[]{"payload","updaterData","data","snippet","snippets","items","rvItemData"}){Object y=get(x,f);if(y!=null){v.visit(y,0);updateValues(y,v,depth+1,seen);}}
     }
+    private static HealthScorePolicy.Result explicitTable(Object rows){
+        // Non-toggle labels only: a single explicitly per-100-g heading,
+        // never infer units from a package weight or marketing claim.
+        ExplicitTable t=new ExplicitTable();t.scan(rows,0);
+        return !t.overflow&&t.count==1?t.result:null;
+    }
+    private static final class ExplicitTable extends Walker{
+        int count;HealthScorePolicy.Result result;
+        void scan(Object x,int depth){
+            if(!enter(x,depth)||boundary(x))return;
+            if(x instanceof List){
+                List<?> l=list(x);
+                for(int i=0;i<l.size();i++){
+                    Object y=l.get(i);Set<String> w=words(y);
+                    boolean basis=false,heading=false;
+                    for(String s:w){if(s.matches("(?:nutrition info(?:rmation)?|nutrition facts|nutritional information|nutritional facts)\\s*[:(–-]?\\s*(?:per\\s*)?100\\s*g\\)?")){heading=true;basis=true;}else if(HealthDetailsReader.heading(s))heading=true;else if(hundred(s))basis=true;}
+                    if(heading&&basis){
+                        count++;ArrayList<Object> section=new ArrayList<>();
+                        for(int n=i;n<l.size();n++){Object z=l.get(n);if(n>i&&sectionEnd(z,0))break;section.add(z);}
+                        Values v=new Values();v.visit(section,0);result=v.finish();
+                    }
+                    scan(y,depth+1);
+                }
+                return;
+            }
+            for(Object child:children(x))scan(child,depth+1);
+        }
+    }
     static HealthScorePolicy.Result fromResponse(Object x){
         Object r=response(x);if(r==null)return null;
         Object rows=get(r,"snippets");
         Table t=new Table();t.find(rows,0);
-        if(t.overflow||t.toggles.size()!=1)return null;
+        if(t.overflow)return null;
+        if(t.toggles.isEmpty())return explicitTable(rows);
+        if(t.toggles.size()!=1)return null;
         Object toggle=t.toggles.get(0),a=get(toggle,"firstOption"),b=get(toggle,"secondOption");
         boolean ah=hundred(optionText(a)),bh=hundred(optionText(b));
         if(ah==bh)return null;

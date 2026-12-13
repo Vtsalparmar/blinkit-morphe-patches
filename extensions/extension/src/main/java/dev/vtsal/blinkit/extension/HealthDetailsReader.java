@@ -49,7 +49,7 @@ final class HealthDetailsReader {
             return gson.getClass().getMethod("f",String.class,token).invoke(gson,json,mapType);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){return null;}
     }
-    private static Object materialize(Object x){
+    static Object materialize(Object x){
         if(x==null||x instanceof Map||x instanceof List||model(x))return x;
         try{
             Class<?> element=Class.forName("com.google.gson.n");
@@ -117,6 +117,25 @@ final class HealthDetailsReader {
             return true;
         }
     }
+    // Raw PDP JSON can contain additional container keys which the typed
+    // snippet converter discards. Traverse only structural map/list children,
+    // never tracking, account, cart, credentials, recommendations or action
+    // payloads belonging to unrelated operations.
+    private static boolean structural(String key){
+        String k=snake(key);
+        if(k.matches(".*(?:track|analytic|account|customer|user|token|auth|address|payment|cart|order|recommend|similar|cross_sell|product_rail|postback|header[s]?_|cookie|session).*"))return false;
+        return !k.matches(".*(?:action|api_params|updater|selected_state|unselected_state|first_option|second_option).*");
+    }
+    private static List<Object> children(Object x){
+        List<Object> out=new ArrayList<>();
+        Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(String f:CONTENT){Object y=get(x,f);if(y!=null&&seen.add(y))out.add(y);}
+        if(x instanceof Map)for(Map.Entry<?,?> entry:((Map<?,?>)x).entrySet()){
+            if(!(entry.getKey() instanceof String)||!structural((String)entry.getKey()))continue;
+            Object y=entry.getValue();if((y instanceof Map||y instanceof List)&&seen.add(y))out.add(y);
+        }
+        return out;
+    }
     private static final class Details extends Walker{
         final Set<Object> payloads=Collections.newSetFromMap(new IdentityHashMap<>());
         boolean remote,nutritionRoute;Object params;boolean conflictingParams;
@@ -153,8 +172,7 @@ final class HealthDetailsReader {
             Object data=materialize(get(p,"data")),wrapper=materialize(get(p,"response"));
             if(data!=null)payloads.add(data);
             if(wrapper!=null){
-                Object body=materialize(get(wrapper,"data"));
-                if(body!=null)payloads.add(body);
+                payloads.add(wrapper);
             }
             if(data==null&&wrapper==null&&get(p,"apiParams")!=null)remote=true;
         }
@@ -168,6 +186,8 @@ final class HealthDetailsReader {
             if(!enter(x,depth)||boundary(x))return;
             if(x instanceof List){for(Object child:list(x))find(child,depth+1);return;}
             if(nutritionAction(x)){actions(x);return;}
+            // An explicit action object is recognized even under a new wrapper key.
+            if(OPEN.contains(str(get(x,"actionType"))))return;
             // The native nutrition page type is itself a positive identity.
             // Other bottom sheets still require the explicit View details label.
             for(String f:new String[]{"clickAction","actionItemData","secondaryClickActions","defaultClickAction","action","actions"}){
@@ -179,7 +199,7 @@ final class HealthDetailsReader {
                 // TextData itself can carry a clickAction; the parent still has the label.
                 for(String f:TEXT_FIELDS){Object t=get(x,f);if("view details".equals(str(t))){actions(get(t,"clickAction"));actions(get(t,"secondaryClickActions"));}}
             }
-            for(String f:CONTENT)find(get(x,f),depth+1);
+            for(Object child:children(x))find(child,depth+1);
         }
     }
     static final class Outcome {
@@ -190,7 +210,7 @@ final class HealthDetailsReader {
     static Outcome fromPrimary(List<?> rows){
         Details d=new Details();int count=0;
         for(Object item:rows){if(++count>12||boundary(item))break;d.find(item,0);}
-        if(d.overflow)return new Outcome(null,"Details scope exceeded");
+        if(d.overflow)return new Outcome(null,"Details scope exceeded ("+d.actionsSeen+" actions)");
         if(d.payloads.isEmpty())return new Outcome(null,d.remote?"Details require server response":"Details actions "+d.actionsSeen+"; no embedded table",d.nutritionRoute,d.conflictingParams?null:d.params);
         HealthScorePolicy.Result result=null;
         for(Object x:d.payloads){
@@ -201,6 +221,14 @@ final class HealthDetailsReader {
             }
         }
         return new Outcome(result,result==null?"Details found; 100 g table not recognized":"Native details: 100 g table read",d.nutritionRoute,d.conflictingParams?null:d.params);
+    }
+    static Outcome fromRawPage(Object raw){
+        Object body=response(raw);
+        if(body==null)return new Outcome(null,"Raw PDP response not recognized");
+        List<?> rows=list(get(body,"snippets"));
+        Outcome out=fromPrimary(rows);
+        if(out.result!=null||out.nutritionRoute)return out;
+        return new Outcome(null,"Raw PDP: "+rows.size()+" rows; "+out.status);
     }
     // Product name candidates from the first two native details header rows.
     // Never use recommendation content or a generic section label as identity.
@@ -255,7 +283,7 @@ final class HealthDetailsReader {
             Set<String> ws=words(x);
             boolean h=false;for(String w:ws)if(heading(w)){headings.add(w);h=true;}
             if(h&&(HealthScoreReader.is(x,TOGGLE)||x instanceof Map)&&get(x,"firstOption")!=null&&get(x,"secondOption")!=null)toggles.add(x);
-            for(String f:CONTENT)find(get(x,f),depth+1);
+            for(Object child:children(x))find(child,depth+1);
         }
     }
     private static String optionText(Object opt){
@@ -294,7 +322,7 @@ final class HealthDetailsReader {
             else if(!labels.isEmpty()&&!amounts.isEmpty())invalid=true;
             // A row may use two TextData children for label and numeric value.
             // Do not pair across multiple independent rows.
-            for(String f:CONTENT)visit(get(x,f),depth+1);
+            for(Object child:children(x))visit(child,depth+1);
         }
         HealthScorePolicy.Result finish(){
             if(invalid||overflow)return null;
@@ -305,7 +333,7 @@ final class HealthDetailsReader {
     private static boolean contains(Object x,Object target,int depth,int[] budget,Set<Object> seen){
         if(x==target)return true;if(x==null||depth>15||--budget[0]<0||!seen.add(x))return false;
         if(x instanceof List){for(Object y:list(x))if(contains(y,target,depth+1,budget,seen))return true;}
-        else if(model(x)||x instanceof Map)for(String f:CONTENT)if(contains(get(x,f),target,depth+1,budget,seen))return true;
+        else if(model(x)||x instanceof Map)for(Object child:children(x))if(contains(child,target,depth+1,budget,seen))return true;
         return false;
     }
     private static boolean contains(Object x,Object target){return contains(x,target,0,new int[]{1200},Collections.newSetFromMap(new IdentityHashMap<>()));}
@@ -326,7 +354,7 @@ final class HealthDetailsReader {
                 return out;
             }
         }else if(model(x)||x instanceof Map){
-            for(String f:CONTENT){Object y=get(x,f);if(y!=null&&contains(y,toggle)){Object inner=scope(y,toggle,depth+1);Values test=new Values();test.visit(inner,0);if(test.finish()!=null)return inner;}}
+            for(Object y:children(x)){if(y!=null&&contains(y,toggle)){Object inner=scope(y,toggle,depth+1);Values test=new Values();test.visit(inner,0);if(test.finish()!=null)return inner;}}
         }
         return x;
     }

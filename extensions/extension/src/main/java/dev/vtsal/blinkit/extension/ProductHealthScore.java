@@ -41,7 +41,7 @@ public final class ProductHealthScore {
     private static final String GLM="androidx.recyclerview.widget.GridLayoutManager";
     private static final String BOX_VIEW="com.blinkit.commons.ui.ui.snippets.typeBoxPill.BoxPillSnippet";
     private static final String LP="androidx.recyclerview.widget.d1";
-    private static final Pattern PRICE_TEXT=Pattern.compile("(?is)^\\s*(?:₹|rs\\.?|inr)\\s*[0-9][0-9,.]*(?:\\s.*)?$");
+    private static final Pattern PRICE_TEXT=Pattern.compile("(?is)^\\s*(?:mrp\\s*[:]?\\s*)?(?:₹|rs\\.?|inr)\\s*[0-9][0-9,.]*(?:\\s.*)?$");
     private static final WeakHashMap<ViewGroup,State> DECORATIONS=new WeakHashMap<>();
     private static String responseStatus="No response yet";
     private static String layoutStatus="No PDP view yet";
@@ -49,9 +49,12 @@ public final class ProductHealthScore {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final WeakHashMap<Object,State> STATES=new WeakHashMap<>();
     private static volatile String lastCheck="Not checked yet";
-    public static String status(){return "HS8 · "+layoutStatus+" · "+responseStatus+" · "+sheetStatus+" · "+headerStatus;}
+    public static String status(){return "HS9 · "+layoutStatus+" · "+responseStatus+" · "+sheetStatus+" · "+headerStatus+" · "+HealthRawCapture.status();}
     private static String sheetStatus="Native sheet not opened",headerStatus="Header not scanned";
     private ProductHealthScore(){}
+    public static void captureRaw(Object json){if(RuntimePreferences.enabled("health_score"))HealthRawCapture.capture(json);}
+    public static void bindRaw(Object page){HealthRawCapture.bind(page);}
+    public static void carryRaw(Object from,Object to){HealthRawCapture.carry(from,to);}
     private static boolean exact(Object o,String s){return o!=null&&s.equals(o.getClass().getName());}
     private static void main(Runnable task){if(Looper.myLooper()==Looper.getMainLooper())task.run();else MAIN.post(task);}
     private static boolean fullRequest(Object mode){return mode instanceof Enum&&("DEFAULT".equals(((Enum<?>)mode).name())||"REFRESH".equals(((Enum<?>)mode).name()));}
@@ -112,6 +115,15 @@ public final class ProductHealthScore {
     /** Fallback for details loaded lazily by Blinkit itself. Never open or fetch
      * a sheet on the user's behalf. Match one existing visible food PDP, in
      * the same activity, by exact product header text and current price row. */
+    public static void attachNutritionSheet(Object fragment){
+        try{
+            Field f=Class.forName("com.blinkit.commons.ui.base.ui.fragment.ViewBindingFragment").getDeclaredField("J1");f.setAccessible(true);
+            Object binding=f.get(fragment),root=HealthScoreReader.field(binding,"a");
+            if(!(root instanceof ViewGroup)){sheetStatus="Native nutrition view missing";return;}
+            ViewGroup view=(ViewGroup)root;android.app.Activity owner=activity(view.getContext());
+            if(owner!=null){sheetStatus="Native nutrition view attached";main(()->watchDetails(view,owner));}
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError e){sheetStatus="Native nutrition attach failed";}
+    }
     private static void receiveNativeDetails(Object fragment,Object response){
         try{
             Field bindingField=Class.forName("com.blinkit.commons.ui.base.ui.fragment.ViewBindingFragment").getDeclaredField("J1");
@@ -175,6 +187,7 @@ public final class ProductHealthScore {
             queued=false;ViewGroup r=root.get();android.app.Activity a=owner.get();
             if(closed||r==null||a==null||!r.isAttachedToWindow()){close();return;}
             VisibleNutrition n=new VisibleNutrition();n.visit(r,0);
+            sheetStatus="Native view: 100 g "+n.selected+", rows "+n.pairs.size()+", header "+!n.names.isEmpty();
             if(!n.selected||n.invalid||n.names.isEmpty())return;
             HealthScorePolicy.Result value=HealthDetailsReader.visiblePairs(n.pairs);
             if(value!=null&&value.rated()){acceptDetails(a,n.names,value);close();}
@@ -294,7 +307,7 @@ public final class ProductHealthScore {
     }
     private static final class Scan{
         final ViewGroup root;final boolean modelFood;
-        final int knownTop;int budget=650;boolean food,nonFood,stop,dietaryHint,edibleTitle,flavourHint,shelfHint;Target price;
+        final int knownTop;int budget=650;boolean food,nonFood,stop,dietaryHint,edibleTitle,flavourHint,shelfHint,calorieHint,proteinHint,dietHint;Target price;
         String matchedPrice="";Object detailModel;
         Scan(ViewGroup root,boolean modelFood,int knownTop){this.root=root;this.modelFood=modelFood;this.knownTop=knownTop;}
         void visit(View v,Target candidate,int depth,int top){
@@ -320,11 +333,14 @@ public final class ProductHealthScore {
             String s=text(v);
             if(boundary(s)){stop=true;return;}
             String key=HealthScorePolicy.clean(s);
-            if(key.equals("gluten free")||key.equals("no palm oil"))dietaryHint=true;
+            if(key.equals("gluten free")||key.equals("no palm oil")||key.equals("no maida"))dietaryHint=true;
+            if(key.equals("calorie content"))calorieHint=true;
+            if(key.equals("protein content"))proteinHint=true;
+            if(key.equals("diet preference"))dietHint=true;
             if(key.equals("flavour")||key.equals("flavor"))flavourHint=true;
             if(key.equals("shelf life"))shelfHint=true;
             if(HealthScoreReader.foodTitle(s))edibleTitle=true;
-            if(edibleTitle&&(dietaryHint||flavourHint&&shelfHint))food=true;
+            if(edibleTitle&&(dietaryHint||flavourHint&&shelfHint||dietHint)||calorieHint&&proteinHint)food=true;
             if(key.equals("type")||key.equals("category")||key.equals("product type")){
                 // A small native attribute card may be implemented with a
                 // different view class. Still require a paired visible label
@@ -342,7 +358,7 @@ public final class ProductHealthScore {
                     break;
                 }
             }
-            if(candidate!=null&&isPrice(s)&&!nonFood&&top>=0&&top<=6&&
+            if(candidate!=null&&isPrice(s)&&!nonFood&&top>=0&&top<=(food||modelFood?12:6)&&
                 (knownTop<0||top==knownTop)&&candidate.valid()){
                 price=candidate;matchedPrice=s;return;
             }
@@ -493,11 +509,11 @@ public final class ProductHealthScore {
                 if(knownFood&&!scan.food&&scan.price==null){scan=new Scan(l,true,knownTop);scan.visit(l,null,0,-1);}
             }
             if(scan.food)knownFood=true;
-            headerStatus="Food "+(scan.food||knownFood||modelFood?"yes":"unconfirmed")+", title "+scan.edibleTitle+", food attributes "+(scan.dietaryHint||scan.flavourHint&&scan.shelfHint)+", price "+(scan.price!=null)+", details model "+(scan.detailModel!=null);
+            if(scan.price!=null||scan.food||scan.edibleTitle||scan.dietaryHint||scan.detailModel!=null)headerStatus="Food "+(scan.food||knownFood||modelFood?"yes":"unconfirmed")+", title "+scan.edibleTitle+", food attributes "+(scan.dietaryHint||scan.flavourHint&&scan.shelfHint)+", price "+(scan.price!=null)+", details model "+(scan.detailModel!=null);
             if(scan.price==null){
                 // Keep the existing decoration while it is scrolled off-screen.
                 // No new rating is mounted in recommendation rows.
-                if(targetRow.get()!=null)return;
+                if(targetRow.get()!=null||l.getChildCount()==0||!l.isShown())return;
                 layoutStatus=knownFood||modelFood?"Food confirmed; locating price":"Food type not confirmed";return;
             }
             Target t=scan.price;

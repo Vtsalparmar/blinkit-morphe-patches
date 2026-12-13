@@ -44,6 +44,10 @@ public class HealthDetailsReaderTest{
             check("{\"snippets\":[]}".equals(HealthDetailsReader.inflate(java.util.Base64.getEncoder().encodeToString(bytes.toByteArray()))));
             check(HealthDetailsReader.inflate("not gzip")==null);
         }catch(java.io.IOException ex){throw new AssertionError(ex);}
+        Object raw=m("is_success",true,"response",m("snippets",Arrays.asList(m("new_primary_container",m("items",Arrays.asList(action(page)))))));
+        check(HealthDetailsReader.fromRawPage(raw).result.score==25);
+        Object related=m("is_success",true,"response",m("snippets",Arrays.asList(m("recommended_products",Arrays.asList(action(page))))));
+        check(HealthDetailsReader.fromRawPage(related).result==null);
         System.out.println("Native details payload, exact 100 g selection, updater ID and screenshot nutrition fixture passed");
     }
 }

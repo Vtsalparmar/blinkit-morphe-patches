@@ -180,9 +180,9 @@ final class HealthScoreReader {
         return foodType(textField(leaf,"name"));
     }
     static boolean foodTitle(String title){
-        String s=HealthScorePolicy.clean(title);
+        String s=HealthScorePolicy.clean(title).replaceAll("\\s+"," ");
         if(s.length()<5||s.length()>180||s.matches(".*\\b(?:pet|dog|cat|shampoo|soap|face wash|cream for|lotion|perfume|cleaner|detergent|candle|toy|flavoured condom|toothpaste|lip balm|body wash|hair oil)\\b.*"))return false;
-        return s.matches(".*\\b(?:bhujia|namkeen|makhana|banana chips|potato chips|biscuits?|cookies?|rolled oats|muesli|granola|peanut butter|atta|basmati rice|toor dal|moong dal|corn flakes|paneer|yogurt|yoghurt|curd|chocolate|noodles|pasta|ice cream|fruit juice|edible oil|rice bran oil)\\b.*");
+        return s.matches(".*\\b(?:bhujia|namkeen|makhana|banana chips|potato chips|biscuits?|cookies?|cakes?|brownies?|muffins?|crackers?|bread|rolled oats|muesli|granola|peanut butter|atta|basmati rice|toor dal|moong dal|corn flakes|paneer|yogurt|yoghurt|curd|chocolate|noodles|pasta|ice cream|fruit juice|edible oil|rice bran oil)\\b.*");
     }
     static final class PageInfo{
         final boolean food;final Set<Integer> priceIds;final HealthScorePolicy.Result result;final String detailsStatus;final Object detailsParams;

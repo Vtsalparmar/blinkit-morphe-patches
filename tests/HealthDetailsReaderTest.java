@@ -34,6 +34,16 @@ public class HealthDetailsReaderTest{
         check(HealthDetailsReader.fromPrimary(Arrays.asList(m("rows",Arrays.asList(actionItem)))).result.score==25);
         check(HealthDetailsReader.visiblePairs(Arrays.asList(new String[]{"Total fat","45.4 g"},new String[]{"Saturated fat","10.7 g"},new String[]{"Total sugar","0 g"},new String[]{"Sodium","1114 mg"})).score==25);
         check(HealthDetailsReader.visiblePairs(Arrays.asList(new String[]{"Total fat","45.4 g"},new String[]{"Saturated fat","10.7 g"},new String[]{"Total sugar","0 g"}))==null);
+        check(HealthScoreReader.foodTitle("MOM Roasted Flavoured Makhana\nCheddar Cheese"));
+        check(HealthScoreReader.foodTitle("Sunfeast Dark Fantasy Choco Fill\nCookies"));
+        check(HealthScoreReader.foodTitle("Cadbury Choc Layered Cake (Eggless)"));
+        check(!HealthScoreReader.foodTitle("Chocolate\nbody wash"));
+        try{
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+            try(java.util.zip.GZIPOutputStream out=new java.util.zip.GZIPOutputStream(bytes)){out.write("{\"snippets\":[]}".getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            check("{\"snippets\":[]}".equals(HealthDetailsReader.inflate(java.util.Base64.getEncoder().encodeToString(bytes.toByteArray()))));
+            check(HealthDetailsReader.inflate("not gzip")==null);
+        }catch(java.io.IOException ex){throw new AssertionError(ex);}
         System.out.println("Native details payload, exact 100 g selection, updater ID and screenshot nutrition fixture passed");
     }
 }

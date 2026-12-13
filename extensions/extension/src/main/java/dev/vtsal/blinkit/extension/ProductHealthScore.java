@@ -49,7 +49,8 @@ public final class ProductHealthScore {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final WeakHashMap<Object,State> STATES=new WeakHashMap<>();
     private static volatile String lastCheck="Not checked yet";
-    public static String status(){return layoutStatus+" · "+responseStatus;}
+    public static String status(){return "HS8 · "+layoutStatus+" · "+responseStatus+" · "+sheetStatus+" · "+headerStatus;}
+    private static String sheetStatus="Native sheet not opened",headerStatus="Header not scanned";
     private ProductHealthScore(){}
     private static boolean exact(Object o,String s){return o!=null&&s.equals(o.getClass().getName());}
     private static void main(Runnable task){if(Looper.myLooper()==Looper.getMainLooper())task.run();else MAIN.post(task);}
@@ -128,6 +129,23 @@ public final class ProductHealthScore {
                 main(()->watchDetails(view,owner));
             }
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+    }
+    /** Passive observer of Blinkit's already-decoded nutrition action. No
+     * request or UI launch here. The header-matched response path owns scoring. */
+    public static void observeNativeSheet(Object context,Object sheet){
+        try{
+            if(!RuntimePreferences.enabled("health_score"))return;
+            HealthDetailsReader.Outcome out=HealthDetailsReader.fromTypedSheet(sheet);
+            if(!out.nutritionRoute)return;
+            main(()->sheetStatus=out.status+(out.params==null?" · inline":" · has native params"));
+            if(out.result==null||!out.result.rated()||!(context instanceof Context))return;
+            android.app.Activity owner=activity((Context)context);
+            if(owner==null)return;
+            Set<String> names=HealthDetailsReader.headerNames(HealthDetailsReader.get(sheet,"data"));
+            if(names.isEmpty())names=HealthDetailsReader.headerNames(HealthDetailsReader.get(sheet,"response"));
+            final Set<String> matched=names;
+            if(!matched.isEmpty())main(()->acceptDetails(owner,matched,out.result));
+        }catch(RuntimeException|LinkageError ignored){sheetStatus="Native sheet read failed";}
     }
     private static void acceptDetails(android.app.Activity owner,Set<String> names,HealthScorePolicy.Result result){
         State match=null;
@@ -276,7 +294,7 @@ public final class ProductHealthScore {
     }
     private static final class Scan{
         final ViewGroup root;final boolean modelFood;
-        final int knownTop;int budget=500;boolean food,nonFood,stop,dietaryHint,edibleTitle;Target price;
+        final int knownTop;int budget=650;boolean food,nonFood,stop,dietaryHint,edibleTitle,flavourHint,shelfHint;Target price;
         String matchedPrice="";Object detailModel;
         Scan(ViewGroup root,boolean modelFood,int knownTop){this.root=root;this.modelFood=modelFood;this.knownTop=knownTop;}
         void visit(View v,Target candidate,int depth,int top){
@@ -303,8 +321,10 @@ public final class ProductHealthScore {
             if(boundary(s)){stop=true;return;}
             String key=HealthScorePolicy.clean(s);
             if(key.equals("gluten free")||key.equals("no palm oil"))dietaryHint=true;
+            if(key.equals("flavour")||key.equals("flavor"))flavourHint=true;
+            if(key.equals("shelf life"))shelfHint=true;
             if(HealthScoreReader.foodTitle(s))edibleTitle=true;
-            if(dietaryHint&&edibleTitle)food=true;
+            if(edibleTitle&&(dietaryHint||flavourHint&&shelfHint))food=true;
             if(key.equals("type")||key.equals("category")||key.equals("product type")){
                 // A small native attribute card may be implemented with a
                 // different view class. Still require a paired visible label
@@ -322,8 +342,7 @@ public final class ProductHealthScore {
                     break;
                 }
             }
-            if(candidate!=null&&isPrice(s)&&!nonFood&&
-                (food||(modelFood&&(top==knownTop||knownTop<0&&top<=6)))&&
+            if(candidate!=null&&isPrice(s)&&!nonFood&&top>=0&&top<=6&&
                 (knownTop<0||top==knownTop)&&candidate.valid()){
                 price=candidate;matchedPrice=s;return;
             }
@@ -474,6 +493,7 @@ public final class ProductHealthScore {
                 if(knownFood&&!scan.food&&scan.price==null){scan=new Scan(l,true,knownTop);scan.visit(l,null,0,-1);}
             }
             if(scan.food)knownFood=true;
+            headerStatus="Food "+(scan.food||knownFood||modelFood?"yes":"unconfirmed")+", title "+scan.edibleTitle+", food attributes "+(scan.dietaryHint||scan.flavourHint&&scan.shelfHint)+", price "+(scan.price!=null)+", details model "+(scan.detailModel!=null);
             if(scan.price==null){
                 // Keep the existing decoration while it is scrolled off-screen.
                 // No new rating is mounted in recommendation rows.
@@ -481,7 +501,7 @@ public final class ProductHealthScore {
                 layoutStatus=knownFood||modelFood?"Food confirmed; locating price":"Food type not confirmed";return;
             }
             Target t=scan.price;
-            if(!knownFood&&!modelFood)return;
+            if(!knownFood&&!modelFood){layoutStatus="Price found; food not confirmed";return;}
             knownTop=t.top;
             Object params=boundParams!=null?boundParams:info==null?null:info.detailsParams;
             if(params!=null&&detailResult==null&&(info==null||!info.result.rated())&&fetchedParams==null){

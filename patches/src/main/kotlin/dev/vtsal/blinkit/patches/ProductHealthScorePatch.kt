@@ -22,6 +22,8 @@ private object HealthPdpDelivery : Fingerprint(definingClass=HEALTH_VM,name="rA"
     parameters=listOf("Lcom/blinkit/commons/core/services/api/interfaces/d;",HEALTH_MODE,HEALTH_PAGE),returnType="V")
 private object HealthRendered : Fingerprint(definingClass="Lcom/blinkit/commonwidgetized/ui/ui/view/fragment/CwFragment;",name="u4",
     parameters=listOf(HEALTH_MODE,"Lcom/blinkit/commonwidgetized/ui/models/response/CwResponse;"),returnType="V")
+private object HealthSheetAction : Fingerprint(definingClass="Lcom/blinkit/quickdelivery/base/action/h;",name="k",
+    parameters=listOf("Landroid/content/Context;","Lcom/blinkit/commonwidgetized/ui/models/actions/bottomsheet/OpenCwBottomSheetDataV2;"),returnType="V")
 private object HealthRequest : Fingerprint(definingClass=HEALTH_VM,name="xz",
     parameters=listOf(HEALTH_MODE,"Z","Ljava/lang/String;"),returnType="V")
 private object HealthAttach : Fingerprint(definingClass=HEALTH_FRAGMENT,name="A4",
@@ -70,6 +72,16 @@ val productHealthScore = patch(
         val rs=(rc[2] as? ReferenceInstruction)?.reference as? MethodReference
         check(rc[2].opcode==Opcode.INVOKE_SUPER_RANGE && rs?.definingClass=="Lcom/blinkit/commonwidgetized/ui/ui/view/fragment/base/BaseCwFragment;" && rs.name=="u4")
         rendered.addInstructions(0,"invoke-static/range {p0 .. p2}, $HEALTH_EXT->receiveRendered(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V")
+        // Stock typed bottom-sheet handler: parameters are contiguous p0/p1,
+        // so range form is required for its 30-register method.
+        val sheet=HealthSheetAction.method
+        check(sheet.accessFlags==9 && sheet.implementation?.registerCount==30)
+        val sc=checkNotNull(sheet.implementation).instructions.toList()
+        check(sc.any{
+            val ref=(it as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass=="Lcom/blinkit/quickdelivery/base/action/h;" && ref.name=="l"
+        })
+        sheet.addInstructions(0,"invoke-static/range {p0 .. p1}, $HEALTH_EXT->observeNativeSheet(Ljava/lang/Object;Ljava/lang/Object;)V")
         val req=HealthRequest.method
         check(req.accessFlags==17 && req.implementation?.registerCount==6)
         val reqCode=checkNotNull(req.implementation).instructions.toList()

@@ -170,10 +170,24 @@ final class HealthScoreReader {
         }else category(x,category,depth,limit);
         return Collections.emptySet();
     }
+    // Only primary native Product metadata, not a related-product rail.
+    static boolean primaryFood(Object item){
+        Object x=unwrap(item);
+        if(!is(x,"com.blinkit.quickdelivery.ui.widgets.pdp.BType141Data"))return false;
+        Object p=field(x,"product");
+        if(!is(p,"com.blinkit.commons.ui.models.product.Product"))return false;
+        Object leaf=field(p,"leafCategory");
+        return foodType(textField(leaf,"name"));
+    }
+    static boolean foodTitle(String title){
+        String s=HealthScorePolicy.clean(title);
+        if(s.length()<5||s.length()>180||s.matches(".*\\b(?:pet|dog|cat|shampoo|soap|face wash|cream for|lotion|perfume|cleaner|detergent|candle|toy|flavoured condom|toothpaste|lip balm|body wash|hair oil)\\b.*"))return false;
+        return s.matches(".*\\b(?:bhujia|namkeen|makhana|banana chips|potato chips|biscuits?|cookies?|rolled oats|muesli|granola|peanut butter|atta|basmati rice|toor dal|moong dal|corn flakes|paneer|yogurt|yoghurt|curd|chocolate|noodles|pasta|ice cream|fruit juice|edible oil|rice bran oil)\\b.*");
+    }
     static final class PageInfo{
-        final boolean food;final Set<Integer> priceIds;final HealthScorePolicy.Result result;final String detailsStatus;
-        PageInfo(boolean food,Set<Integer> ids,HealthScorePolicy.Result result,String status){
-            this.food=food;this.priceIds=Collections.unmodifiableSet(new LinkedHashSet<>(ids));this.result=result;this.detailsStatus=status;
+        final boolean food;final Set<Integer> priceIds;final HealthScorePolicy.Result result;final String detailsStatus;final Object detailsParams;
+        PageInfo(boolean food,Set<Integer> ids,HealthScorePolicy.Result result,String status,Object params){
+            this.food=food;this.priceIds=Collections.unmodifiableSet(new LinkedHashSet<>(ids));this.result=result;this.detailsStatus=status;this.detailsParams=params;
         }
     }
     /** Primary header only: do not infer food from package weight, price, title,
@@ -192,6 +206,7 @@ final class HealthScoreReader {
         Set<Integer> ids=Collections.emptySet();int count=0;
         for(Object item:rows){
             if(++count>12||limit[0]<0)break;
+            if(primaryFood(item))category.food=true;
             ids=firstPrice(item,category,0,limit);
             if(!ids.isEmpty())break;
         }
@@ -208,14 +223,14 @@ final class HealthScoreReader {
             Object type=field(item,"type");
             String t=type instanceof String?((String)type).toLowerCase(Locale.ROOT):"";
             if(t.contains("recommend")||t.contains("similar")||t.contains("cross_sell")||t.contains("product_card")||t.contains("product_rail"))break;
-            if(is(d,"com.blinkit.quickdelivery.ui.widgets.pdp.BType141Data")&&!scoped.isEmpty())break;
+            // BType141Data is a primary product model, not a recommendation boundary.
             scoped.add(item);
         }
         Scan s=new Scan();s.visit(scoped,0);
         HealthScorePolicy.Result result=s.overflow||s.result==null?HealthScorePolicy.unavailable():s.result;
         HealthDetailsReader.Outcome details=HealthDetailsReader.fromPrimary(scoped);
         if(details.result!=null&&details.result.rated())result=details.result;
-        return new PageInfo(food,ids,result,details.status);
+        return new PageInfo(!category.unknown&&(food||details.nutritionRoute||result.rated()),ids,result,details.status,details.params);
     }
     static HealthScorePolicy.Result read(Object page){
         if(!is(page,PAGE)||!Boolean.TRUE.equals(field(page,"isSuccess")))return null;

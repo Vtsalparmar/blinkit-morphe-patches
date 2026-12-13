@@ -24,6 +24,12 @@ public class HealthDetailsReaderTest{
         Object updaterPage=m("snippets",Arrays.asList(withUpdater),"snippet_list_updater_data",m("100g",Arrays.asList(m("payload",m("snippets",bhujia()))),"serving",m("payload",m("snippets",bad))));
         check(HealthDetailsReader.fromResponse(updaterPage).score==25);
         check(HealthDetailsReader.fromPrimary(Arrays.asList(m("title",text("View details"),"click_action",m("action_type","open_bottom_sheet_v2","action_data",m("api_params",m("url","test")))))).status.equals("Details require server response"));
+        Object nativeRoute=m("click_action",m("action_type","open_bottom_sheet_v2","action_data",m("config",m("page_type","nutritional_info_bottom_sheet"),"data",page)));
+        check(HealthDetailsReader.fromPrimary(Arrays.asList(nativeRoute)).result.score==25);
+        check(HealthDetailsReader.fromPrimary(Arrays.asList(nativeRoute)).nutritionRoute);
+        check(HealthScoreReader.foodTitle("MOM Roasted Flavoured Makhana Cheddar Cheese"));
+        check(HealthScoreReader.foodTitle("Too Yumm Spicy Korean Banana Chips (No Palm Oil)"));
+        check(!HealthScoreReader.foodTitle("Chocolate body wash"));
         System.out.println("Native details payload, exact 100 g selection, updater ID and screenshot nutrition fixture passed");
     }
 }

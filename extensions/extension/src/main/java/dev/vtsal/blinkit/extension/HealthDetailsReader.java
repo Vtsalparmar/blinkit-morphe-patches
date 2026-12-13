@@ -15,8 +15,8 @@ final class HealthDetailsReader {
     private static final String RESPONSE="com.blinkit.commonwidgetized.ui.models.response.CwResponse";
     private static final String TOGGLE="com.blinkit.commons.ui.ui.snippets.bTextToggleSnippet.BTextToggleSnippetData";
     private static final Set<String> OPEN=new HashSet<>(Arrays.asList("open_bottom_sheet","open_bottom_sheet_v2","open_cw_dialog","open_cw_dialog_v2"));
-    private static final String[] CONTENT={"items","snippets","data","expandedData","expandedContent","expandedContainerData","expandedStateContainer","curatedExpandedSnippets","itemsList","verticalSubtitles","verticalTitlesList","expandedVerticalTitlesList","subtitlesList","headerData","topContainerData","accordion","content","header","children","leftTitle","rightTitle","leftTitleData","rightTitleData","titleData","subtitleData","subtitle1Data","subtitle2Data","subtitle3Data","title","subtitle","subtitle1","subtitle2","subtitle3","bottomTitle","bottomSubtitle","rightSubtitle","rightSubTitleData","leftSubtitle","rightText","text","rightButtonData","rightButton","buttonData","button","collapsedButtonData","expandedButtonData"};
-    private static final String[] TEXT_FIELDS={"title","titleData","leftTitle","leftTitleData","subtitle","subtitleData","subtitle1","subtitle1Data","subtitle2","subtitle2Data","subtitle3","subtitle3Data","rightTitle","rightTitleData","rightText","rightSubtitle","rightSubTitleData","leftSubtitle","bottomTitle","bottomSubtitle","text"};
+    private static final String[] CONTENT={"expandedContainerData","expandableData","baseNutritionalData","headerTitle","rightTitleData","subtitle4Data","subtitle5Data","subtitle6Data","leftContainerData","rightContainerData","topContainer","bottomContainer","textData","item","items","snippets","data","expandedData","expandedContent","expandedContainerData","expandedStateContainer","curatedExpandedSnippets","itemsList","verticalSubtitles","verticalTitlesList","expandedVerticalTitlesList","subtitlesList","headerData","topContainerData","accordion","content","header","children","leftTitle","rightTitle","leftTitleData","rightTitleData","titleData","subtitleData","subtitle1Data","subtitle2Data","subtitle3Data","title","subtitle","subtitle1","subtitle2","subtitle3","bottomTitle","bottomSubtitle","rightSubtitle","rightSubTitleData","leftSubtitle","rightText","text","rightButtonData","rightButton","buttonData","button","collapsedButtonData","expandedButtonData"};
+    private static final String[] TEXT_FIELDS={"headerTitle","subtitle4Data","subtitle5Data","subtitle6Data","title","titleData","leftTitle","leftTitleData","subtitle","subtitleData","subtitle1","subtitle1Data","subtitle2","subtitle2Data","subtitle3","subtitle3Data","rightTitle","rightTitleData","rightText","rightSubtitle","rightSubTitleData","leftSubtitle","bottomTitle","bottomSubtitle","text"};
     /** Native response wrappers hold an obfuscated Gson JsonElement. APK
      * repository helper calls serialization.gson.j.a().c(element, Type).
      * Decode only an already-received details object; no requests/actions. */
@@ -73,12 +73,30 @@ final class HealthDetailsReader {
     }
     private static final class Details extends Walker{
         final Set<Object> payloads=Collections.newSetFromMap(new IdentityHashMap<>());
-        boolean remote;
+        boolean remote,nutritionRoute;Object params;boolean conflictingParams;
         void actions(Object x){
             if(x instanceof List){for(Object a:list(x))actions(a);return;}
             if(x==null||!HealthScoreReader.is(x,ACTION)&&!(x instanceof Map))return;
             String type=str(get(x,"actionType"));if(!OPEN.contains(type))return;
-            Object p=materialize(get(x,"actionData"));if(p==null)return;
+            Object raw=get(x,"actionData"),p=materialize(raw);if(p==null)return;
+            Object config=get(p,"config");
+            boolean nutrition="nutritional_info_bottom_sheet".equals(str(get(config,"pageType")));
+            if(nutrition){
+                nutritionRoute=true;
+                Object typed=p;
+                try{
+                    Class<?> element=Class.forName("com.google.gson.n");
+                    if(element.isInstance(raw)){
+                        Object gson=Class.forName("com.blinkit.base.utility.serialization.gson.j").getMethod("a").invoke(null);
+                        typed=gson.getClass().getMethod("c",element,java.lang.reflect.Type.class).invoke(gson,raw,Class.forName(BOTTOM+"OpenCwBottomSheetDataV2"));
+                    }
+                }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+                Object candidate=get(typed,"apiParams");
+                if(candidate!=null){
+                    if(params!=null&&!params.equals(candidate))conflictingParams=true;
+                    else params=candidate;
+                }
+            }
             if(!(p instanceof Map)&&!p.getClass().getName().startsWith(BOTTOM)&&
                 !p.getClass().getName().startsWith("com.blinkit.commonwidgetized.ui.models.actions.dialog.OpenCwDialogData"))return;
             Object data=materialize(get(p,"data")),wrapper=materialize(get(p,"response"));
@@ -89,9 +107,21 @@ final class HealthDetailsReader {
             }
             if(data==null&&wrapper==null&&get(p,"apiParams")!=null)remote=true;
         }
+        boolean nutritionAction(Object a){
+            if(a instanceof List){for(Object x:list(a))if(nutritionAction(x))return true;return false;}
+            if(a==null||!OPEN.contains(str(get(a,"actionType"))))return false;
+            Object p=materialize(get(a,"actionData"));
+            return "nutritional_info_bottom_sheet".equals(str(get(get(p,"config"),"pageType")));
+        }
         void find(Object x,int depth){
             if(!enter(x,depth)||boundary(x))return;
             if(x instanceof List){for(Object child:list(x))find(child,depth+1);return;}
+            // The native nutrition page type is itself a positive identity.
+            // Other bottom sheets still require the explicit View details label.
+            for(String f:new String[]{"clickAction","secondaryClickActions"}){
+                Object a=get(x,f);
+                if(nutritionAction(a))actions(a);
+            }
             if(words(x).contains("view details")){
                 actions(get(x,"clickAction"));actions(get(x,"secondaryClickActions"));
                 // TextData itself can carry a clickAction; the parent still has the label.
@@ -101,14 +131,15 @@ final class HealthDetailsReader {
         }
     }
     static final class Outcome {
-        final HealthScorePolicy.Result result;final String status;
-        Outcome(HealthScorePolicy.Result r,String s){result=r;status=s;}
+        final HealthScorePolicy.Result result;final String status;final boolean nutritionRoute;final Object params;
+        Outcome(HealthScorePolicy.Result r,String s){this(r,s,false,null);}
+        Outcome(HealthScorePolicy.Result r,String s,boolean n,Object p){result=r;status=s;nutritionRoute=n;params=p;}
     }
     static Outcome fromPrimary(List<?> rows){
         Details d=new Details();int count=0;
         for(Object item:rows){if(++count>12||boundary(item))break;d.find(item,0);}
         if(d.overflow)return new Outcome(null,"Details scope exceeded");
-        if(d.payloads.isEmpty())return new Outcome(null,d.remote?"Details require server response":"Details action not recognized");
+        if(d.payloads.isEmpty())return new Outcome(null,d.remote?"Details require server response":"Details action not recognized",d.nutritionRoute,d.conflictingParams?null:d.params);
         HealthScorePolicy.Result result=null;
         for(Object x:d.payloads){
             HealthScorePolicy.Result r=fromResponse(x);
@@ -117,7 +148,7 @@ final class HealthDetailsReader {
                 result=r;
             }
         }
-        return new Outcome(result,result==null?"Details found; 100 g table not recognized":"Native details: 100 g table read");
+        return new Outcome(result,result==null?"Details found; 100 g table not recognized":"Native details: 100 g table read",d.nutritionRoute,d.conflictingParams?null:d.params);
     }
     // Product name candidates from the first two native details header rows.
     // Never use recommendation content or a generic section label as identity.
@@ -262,18 +293,18 @@ final class HealthDetailsReader {
         if(ah==bh)return null;
         Object per100=ah?a:b,other=ah?b:a;
         if(!optionText(other).matches(".*(?:serve|serving|portion).*"))return null;
-        boolean selected=Boolean.TRUE.equals(get(per100,"isSelected"))&&Boolean.FALSE.equals(get(other,"isSelected"));
+        boolean selected=Boolean.TRUE.equals(get(per100,"isSelected"))&&!Boolean.TRUE.equals(get(other,"isSelected"));
         if(selected){
             Values v=new Values();v.visit(scope(rows,toggle,0),0);return v.finish();
         }
         // Only follow the updater IDs referenced by the actual 100 g option.
         // Never read arbitrary updater tables (they may hold other variants).
-        if(!Boolean.TRUE.equals(get(other,"isSelected"))||!Boolean.FALSE.equals(get(per100,"isSelected")))return null;
+        if(!Boolean.TRUE.equals(get(other,"isSelected"))||Boolean.TRUE.equals(get(per100,"isSelected")))return null;
         Set<String> ids=new LinkedHashSet<>();updateIds(get(per100,"selectedState"),ids);updateIds(get(per100,"unselectedState"),ids);
-        Object updater=get(r,"snippetListUpdaterData");
+        Object updater=materialize(get(r,"snippetListUpdaterData"));
         if(!(updater instanceof Map)||ids.isEmpty()||ids.size()>8)return null;
         Values v=new Values();
-        for(String id:ids){Object data=((Map<?,?>)updater).get(id);if(data==null)return null;updateValues(data,v,0,Collections.newSetFromMap(new IdentityHashMap<>()));}
+        for(String id:ids){Object data=materialize(((Map<?,?>)updater).get(id));if(data==null)return null;updateValues(data,v,0,Collections.newSetFromMap(new IdentityHashMap<>()));}
         return v.finish();
     }
 }

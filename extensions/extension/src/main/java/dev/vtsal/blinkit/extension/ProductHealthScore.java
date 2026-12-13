@@ -77,11 +77,11 @@ public final class ProductHealthScore {
      * the native transformation pipeline. Pre-delivery hook remains useful
      * for details actions stripped by the transformer. */
     public static void receiveRendered(Object fragment,Object mode,Object response){
-        if(!fullRequest(mode))return;
         if(!exact(fragment,FRAGMENT)){
             if(inherits(fragment,"com.blinkit.commonwidgetized.ui.ui.view.dialog.fragment.CwFragmentForDialog"))receiveNativeDetails(fragment,response);
             return;
         }
+        if(!fullRequest(mode))return;
         try{
             Object vm=fragment.getClass().getMethod("w5").invoke(fragment);
             if(!exact(vm,VM))return;
@@ -122,11 +122,10 @@ public final class ProductHealthScore {
                 State match=null;
                 for(State s:STATES.values()){
                     ViewGroup l=s.list.get();View row=s.targetRow.get();
-                    if(l==null||row==null||!l.isAttachedToWindow()||!l.isShown()||activity(l.getContext())!=owner||
-                        !s.knownFood&&(s.info==null||!s.info.food)||s.knownTop<0||s.priceText.isEmpty()||!s.matchesPrimary(names))continue;
+                    if(l==null||!l.isAttachedToWindow()||!l.isShown()||activity(l.getContext())!=owner||!s.matchesPrimary(names))continue;
                     if(match!=null)return;match=s;
                 }
-                if(match!=null){match.detailResult=result;match.detailPrice=match.priceText;
+                if(match!=null){match.knownFood=true;match.detailResult=result;match.detailPrice=match.priceText;
                     responseStatus="Native details table read";match.schedule();}
             });
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
@@ -208,7 +207,7 @@ public final class ProductHealthScore {
     }
     private static final class Scan{
         final ViewGroup root;final boolean modelFood;
-        final int knownTop;int budget=500;boolean food,nonFood,stop;Target price;
+        final int knownTop;int budget=500;boolean food,nonFood,stop,dietaryHint,edibleTitle;Target price;
         String matchedPrice="";
         Scan(ViewGroup root,boolean modelFood,int knownTop){this.root=root;this.modelFood=modelFood;this.knownTop=knownTop;}
         void visit(View v,Target candidate,int depth,int top){
@@ -231,6 +230,9 @@ public final class ProductHealthScore {
             String s=text(v);
             if(boundary(s)){stop=true;return;}
             String key=HealthScorePolicy.clean(s);
+            if(key.equals("gluten free")||key.equals("no palm oil"))dietaryHint=true;
+            if(HealthScoreReader.foodTitle(s))edibleTitle=true;
+            if(dietaryHint&&edibleTitle)food=true;
             if(key.equals("type")||key.equals("category")||key.equals("product type")){
                 // A small native attribute card may be implemented with a
                 // different view class. Still require a paired visible label
@@ -249,7 +251,7 @@ public final class ProductHealthScore {
                 }
             }
             if(candidate!=null&&isPrice(s)&&!nonFood&&
-                (food||(modelFood&&(top==knownTop||knownTop<0&&top<=3)))&&
+                (food||(modelFood&&(top==knownTop||knownTop<0&&top<=6)))&&
                 (knownTop<0||top==knownTop)&&candidate.valid()){
                 price=candidate;matchedPrice=s;return;
             }
@@ -331,7 +333,7 @@ public final class ProductHealthScore {
         String detailPrice="";
         View card;Ring ring;ValueAnimator ringAnimator;int cardHeight,baseBottom,targetPosition=-1,knownTop=-1;
         String priceText="",shown="";
-        boolean queued,registered,knownFood;
+        boolean queued,registered,knownFood;Object fetchedParams;long generation;
         final Runnable update=()->{queued=false;try{render();}catch(RuntimeException|LinkageError ignored){remove();layoutStatus="Price layout unsupported";}};
         void bind(ViewGroup r,ViewGroup l){
             if(root.get()!=r||list.get()!=l){unbind();root=new WeakReference<>(r);list=new WeakReference<>(l);}
@@ -360,7 +362,7 @@ public final class ProductHealthScore {
             if(l==null||queued)return;
             queued=true;if(!l.post(update))queued=false;
         }
-        void resetProduct(){knownFood=false;knownTop=-1;detailResult=null;detailPrice="";remove();}
+        void resetProduct(){generation++;fetchedParams=null;knownFood=false;knownTop=-1;detailResult=null;detailPrice="";remove();}
         void remove(){
             ViewGroup rv=targetRv.get();
             if(rv!=null&&DECORATIONS.get(rv)==this)DECORATIONS.remove(rv);
@@ -371,7 +373,7 @@ public final class ProductHealthScore {
         boolean matchesPrimary(Set<String> names){
             ViewGroup l=list.get();if(l==null)return false;
             for(int i=0;i<l.getChildCount();i++){
-                View child=l.getChildAt(i);int p=position(child);if(p<0||p>knownTop)continue;
+                View child=l.getChildAt(i);int p=position(child);if(p<0||p>(knownTop<0?6:knownTop))continue;
                 if(matchesText(child,names,0,new int[]{220}))return true;
             }
             return false;
@@ -399,9 +401,18 @@ public final class ProductHealthScore {
             Target t=scan.price;
             if(!knownFood&&!modelFood)return;
             knownTop=t.top;
+            if(info!=null&&info.detailsParams!=null&&!info.result.rated()&&fetchedParams==null){
+                fetchedParams=info.detailsParams;long token=generation;String requestedPrice=scan.matchedPrice;
+                NativeNutritionFetch.fetch(fetchedParams,(result,status)->{
+                    if(generation!=token||!RuntimePreferences.enabled("health_score"))return;
+                    responseStatus=status;
+                    if(result!=null&&result.rated()){detailResult=result;detailPrice=requestedPrice;}
+                    schedule();
+                });
+            }
             // A visible food attribute may establish eligibility even when the
             // response reader cannot recognize it; it does not invent nutrition.
-            if(detailResult!=null&&!detailPrice.equals(scan.matchedPrice)){detailResult=null;detailPrice="";}
+            if(detailResult!=null&&!detailPrice.isEmpty()&&!detailPrice.equals(scan.matchedPrice)){detailResult=null;detailPrice="";}
             HealthScorePolicy.Result result=detailResult!=null?detailResult:info!=null&&info.result!=null?info.result:HealthScorePolicy.unavailable();
             String sig=result.signature()+":"+SettingsStyle.dark(t.rv.getContext())+":"+t.row.getWidth()+":"+scan.matchedPrice;
             if(targetRv.get()==t.rv&&targetRow.get()==t.row&&targetPosition==t.pos&&sig.equals(shown))return;

@@ -22,6 +22,26 @@ public class HealthScoreReaderTest{
         check(!HealthScoreReader.read(page(heading,group)).rated());
         CwPageResponse failure=page(heading,fat,sat,sug,salt);failure.isSuccess=false;check(HealthScoreReader.read(failure)==null);
         check(HealthScoreReader.read(new Object())==null);
+        check(HealthScoreReader.foodType("Namkeen & Mixtures"));
+        check(HealthScoreReader.foodType("Rolled oats"));
+        check(!HealthScoreReader.foodType("Face wash"));
+        check(!HealthScoreReader.foodType("Pet food"));
+        check(!HealthScoreReader.foodType("Unknown"));
+        com.blinkit.commons.ui.ui.snippets.typeBoxPill.BoxPillSnippetData type=new com.blinkit.commons.ui.ui.snippets.typeBoxPill.BoxPillSnippetData();
+        type.title=text("Type");type.subtitle=text("Namkeen & Mixtures");
+        com.blinkit.commons.ui.ui.snippets.typeBoxPill.BoxPillSnippetData price=new com.blinkit.commons.ui.ui.snippets.typeBoxPill.BoxPillSnippetData();
+        price.productId=732917;price.title=text("140 g");price.bottomTitle=text("₹49");
+        com.blinkit.commons.ui.ui.snippets.containers.snippets.grid.GridContainerData prices=new com.blinkit.commons.ui.ui.snippets.containers.snippets.grid.GridContainerData();
+        prices.items=Arrays.asList(price);
+        HealthScoreReader.PageInfo food=HealthScoreReader.inspect(page(type,prices));
+        check(food.food&&food.priceIds.contains(732917)&&!food.result.rated());
+        check(HealthScoreReader.inspect(page(type,prices,heading,fat,sat,sug,salt)).result.score==100);
+        type.subtitle=text("Face wash");
+        check(!HealthScoreReader.inspect(page(type,prices,heading,fat,sat,sug,salt)).food);
+        check(!HealthScoreReader.inspect(page(prices,heading,fat,sat,sug,salt)).food);
+        // Evidence from a later recommendation cannot classify the product.
+        type.subtitle=text("Namkeen & Mixtures");
+        check(!HealthScoreReader.inspect(page(prices,type)).food);
         System.out.println("Native model fixture and container isolation checks passed");
     }
 }

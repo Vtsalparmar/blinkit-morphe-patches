@@ -11,6 +11,9 @@ final class HealthScoreReader {
     private static final String RESPONSE="com.blinkit.commonwidgetized.ui.models.response.CwResponse";
     private static final String WRAPPER="com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel";
     private static final String DATA="com.blinkit.quickdelivery.ui.snippets.data.";
+    private static final String CONTAINERS="com.blinkit.commons.ui.ui.snippets.containers.snippets.";
+    private static final String BOX="com.blinkit.commons.ui.ui.snippets.typeBoxPill.BoxPillSnippetData";
+    private static final String PRICE="com.blinkit.commons.ui.ui.snippets.pdpItemSnippet.PdpVariantSnippetData";
     private static final String TEXT="com.zomato.ui.atomiclib.data.text.";
     private static final String RV="com.zomato.ui.lib.utils.rv.data.";
     private static final String TS="com.zomato.ui.lib.organisms.snippets.textsnippet.";
@@ -38,7 +41,7 @@ final class HealthScoreReader {
     private static String text(Object obj){
         if(!is(obj,TEXT+"TextData")&&!is(obj,TEXT+"ZTextData"))return null;
         Object v=field(obj,"text");
-        return v instanceof String?(String)v:null;
+        return v instanceof CharSequence&&((CharSequence)v).length()<=4000?v.toString():null;
     }
     private static final class Scan{
         int nodes,found;
@@ -56,7 +59,7 @@ final class HealthScoreReader {
                 if(++nodes>300){overflow=true;return;}
                 Object data=is(item,WRAPPER)?field(item,"data"):item;
                 if(data==null){rows.add(Collections.emptyList());continue;}
-                if(is(data,DATA+"VerticalRvContainerData")||is(data,DATA+"GridContainerData")){
+                if(container(data)){
                     rows.add(Collections.emptyList());visit(field(data,"items"),depth+1);continue;
                 }
                 if(is(data,COLLAPSE+"TextCollapsibleSnippetData")){
@@ -74,6 +77,122 @@ final class HealthScoreReader {
             }
             found(HealthScorePolicy.parse(rows));
         }
+    }
+    static Object unwrap(Object x){return is(x,WRAPPER)?field(x,"data"):x;}
+    static boolean container(Object x){
+        return is(x,DATA+"VerticalRvContainerData")||is(x,DATA+"GridContainerData")||
+            is(x,CONTAINERS+"grid.GridContainerData")||is(x,CONTAINERS+"vertical.VerticalContainerData");
+    }
+    private static List<?> items(Object x){Object v=field(x,"items");return v instanceof List?(List<?>)v:Collections.emptyList();}
+    private static String textField(Object x,String f){Object v=field(x,f);if(v instanceof String)return (String)v;return text(v);}
+    private static final Set<String> FOOD_TYPES=new HashSet<>(Arrays.asList(
+        "namkeen & mixtures","bhujia & mixtures","namkeen snacks","namkeen","bhujia","chips & wafers","potato chips","chips","nachos","popcorn","papad & fryums","healthy snacks",
+        "biscuits","cookies","biscuits & cookies","crackers","rusk","bread","breads & buns","cakes","cake","bakery","breakfast cereals","oats","rolled oats","muesli","granola","corn flakes",
+        "peanut butter","nut butter","jam","jams & spreads","honey","chocolate","chocolates","candy","sweets","indian sweets","ice cream","frozen desserts","desserts",
+        "rice","atta","wheat flour","flour","poha","sooji","dalia","dal","pulses","lentils","millets","grains","dry fruits","nuts","seeds","dry fruits & nuts",
+        "edible oil","cooking oil","rice bran oil","sunflower oil","mustard oil","olive oil","soybean oil","ghee","butter","salt","sugar","jaggery","spices","masala","mixed spices",
+        "milk","curd","yogurt","yoghurt","paneer","cheese","dairy","eggs","egg","chicken","fish","meat","seafood","fruits","vegetables","fresh fruits","fresh vegetables",
+        "noodles","instant noodles","pasta","soup","sauces","ketchup","mayonnaise","pickles","ready to eat","ready to cook","frozen snacks",
+        "tea","coffee","fruit juice","juice","soft drinks","carbonated drinks","beverages","energy drinks","drinking water","packaged drinking water","coconut water"
+    ));
+    static boolean foodType(String s){return s!=null&&FOOD_TYPES.contains(HealthScorePolicy.clean(s).replace(" and "," & "));}
+    private static final class Category {
+        boolean food,unknown;
+        void add(String label,String value){
+            if(label==null||value==null)return;
+            String key=HealthScorePolicy.clean(label).replaceFirst(":$","");
+            if(!key.equals("type")&&!key.equals("category")&&!key.equals("product type")&&!key.equals("food type"))return;
+            if(foodType(value))food=true;else unknown=true;
+        }
+    }
+    private static void category(Object x,Category c,int depth,int[] limit){
+        if(x==null||depth>5||--limit[0]<0)return;
+        x=unwrap(x);
+        if(container(x)){for(Object item:items(x))category(item,c,depth+1,limit);return;}
+        if(is(x,BOX)||is(x,DATA+"AttributePillSnippetData")){
+            String label=textField(x,"title");
+            for(String f:new String[]{"subtitle","subtitle2","bottomTitle","bottomSubtitle","rightSubtitle"}){
+                String value=textField(x,f);if(value!=null&&!value.trim().isEmpty()){c.add(label,value);break;}
+            }
+        }
+        String[] names=ROW_FIELDS.get(x==null?"":x.getClass().getName());
+        if(names!=null){
+            ArrayList<String> values=new ArrayList<>();
+            for(String name:names){String t=textField(x,name);if(t!=null&&!t.trim().isEmpty())values.add(t);}
+            if(values.size()==2)c.add(values.get(0),values.get(1));
+        }
+    }
+    private static boolean rupees(Object x,String f){
+        Object v=field(x,f);String s=text(v);
+        String prefix=textField(v,"prefixText");
+        if(s==null)return false;
+        return (s.matches("(?s).*₹\\s*[0-9].*")||
+            s.matches("(?is).*\\b(?:rs\\.?|inr)\\s*[0-9].*")||
+            ("₹".equals(prefix)&&s.matches("\\s*[0-9].*")));
+    }
+    static Set<Integer> priceGroup(Object x){
+        x=unwrap(x);Set<Integer> ids=new LinkedHashSet<>();
+        if(!container(x))return ids;
+        List<?> children=items(x);if(children.isEmpty()||children.size()>16)return ids;
+        for(Object child:children){
+            Object d=unwrap(child);
+            if(!is(d,BOX)&&!is(d,PRICE)&&!is(d,DATA+"VariantPillData"))return Collections.emptySet();
+            Object id=field(d,"productId");
+            if(!(id instanceof Integer)||((Integer)id)<=0||
+                !(rupees(d,"price")||rupees(d,"bottomTitle")||rupees(d,"bottomSubtitle")||rupees(d,"subtitle")||rupees(d,"title")))return Collections.emptySet();
+            ids.add((Integer)id);
+        }
+        return ids;
+    }
+    private static Set<Integer> firstPrice(Object x,int depth,int[] limit){
+        if(x==null||depth>5||--limit[0]<0)return Collections.emptySet();
+        x=unwrap(x);
+        Set<Integer> ids=priceGroup(x);if(!ids.isEmpty())return ids;
+        if(container(x))for(Object child:items(x)){
+            ids=firstPrice(child,depth+1,limit);if(!ids.isEmpty())return ids;
+        }
+        return Collections.emptySet();
+    }
+    static final class PageInfo{
+        final boolean food;final Set<Integer> priceIds;final HealthScorePolicy.Result result;
+        PageInfo(boolean food,Set<Integer> ids,HealthScorePolicy.Result result){
+            this.food=food;this.priceIds=Collections.unmodifiableSet(new LinkedHashSet<>(ids));this.result=result;
+        }
+    }
+    /** Primary header only: do not infer food from package weight, price, title,
+     * ingredients alone, recommended products, or a generic vegetarian icon. */
+    static PageInfo inspect(Object page){
+        if(!is(page,PAGE)||!Boolean.TRUE.equals(field(page,"isSuccess")))return null;
+        Object response=field(page,"response");
+        if(!is(response,RESPONSE))return null;
+        Object data=field(response,"snippets");if(!(data instanceof List))return null;
+        List<?> rows=(List<?>)data;
+        Category category=new Category();int[] limit={240};
+        Set<Integer> ids=Collections.emptySet();int count=0;
+        for(Object item:rows){
+            if(++count>12||limit[0]<0)break;
+            ids=firstPrice(item,0,limit);
+            if(!ids.isEmpty())break;
+            category(item,category,0,limit);
+        }
+        boolean food=category.food&&!category.unknown&&limit[0]>=0;
+        if(!food)return new PageInfo(false,ids,null);
+        // The label reader still rejects incomplete or multiple nutrition sections.
+        // Only use a section within the initial PDP detail portion, not a later
+        // recommendation or product grid. If label scope is ambiguous, no score.
+        List<Object> scoped=new ArrayList<>();
+        for(Object item:rows){
+            if(scoped.size()>=24)break;
+            Object d=unwrap(item);
+            Object type=field(item,"type");
+            String t=type instanceof String?((String)type).toLowerCase(Locale.ROOT):"";
+            if(t.contains("recommend")||t.contains("similar")||t.contains("cross_sell")||t.contains("product_card")||t.contains("product_rail"))break;
+            if(is(d,"com.blinkit.quickdelivery.ui.widgets.pdp.BType141Data")&&!scoped.isEmpty())break;
+            scoped.add(item);
+        }
+        Scan s=new Scan();s.visit(scoped,0);
+        HealthScorePolicy.Result result=s.overflow||s.result==null?HealthScorePolicy.unavailable():s.result;
+        return new PageInfo(true,ids,result);
     }
     static HealthScorePolicy.Result read(Object page){
         if(!is(page,PAGE)||!Boolean.TRUE.equals(field(page,"isSuccess")))return null;

@@ -20,6 +20,9 @@ private object HealthRequest : Fingerprint(definingClass=HEALTH_VM,name="xz",
     parameters=listOf(HEALTH_MODE,"Z","Ljava/lang/String;"),returnType="V")
 private object HealthAttach : Fingerprint(definingClass=HEALTH_FRAGMENT,name="A4",
     parameters=listOf("Landroid/os/Bundle;"),returnType="V")
+private const val HEALTH_CONTAINER = "Lcom/blinkit/commons/ui/ui/snippets/containers/base/BaseContainerView;"
+private object HealthContainerBind : Fingerprint(definingClass=HEALTH_CONTAINER,name="setCurrentData",
+    parameters=listOf("Lcom/zomato/ui/atomiclib/utils/rv/data/UniversalRvData;"),returnType="V")
 private object HealthDetach : Fingerprint(definingClass=HEALTH_FRAGMENT,name="b3",
     parameters=emptyList(),returnType="V")
 
@@ -69,6 +72,13 @@ val productHealthScore = patch(
             it.opcode==Opcode.INVOKE_SUPER && ref?.definingClass=="Lcom/blinkit/commonwidgetized/ui/ui/view/fragment/CwFragment;" && ref.name=="b3"
         })
         detach.addInstructions(0,"invoke-static {p0}, $HEALTH_EXT->detach(Ljava/lang/Object;)V")
+        // Exact native container data setter is a two-register iput-object/return.
+        // Remove a local card before the view is reused by any other product.
+        val container=HealthContainerBind.method
+        check(container.accessFlags==17 && container.implementation?.registerCount==2)
+        val cc=checkNotNull(container.implementation).instructions.toList()
+        check(cc.size==2 && cc[0].opcode==Opcode.IPUT_OBJECT && cc[1].opcode==Opcode.RETURN_VOID)
+        container.addInstructions(0,"invoke-static {p0}, $HEALTH_EXT->beforeContainerBind(Ljava/lang/Object;)V")
         document("AndroidManifest.xml").use{markInstalled(it,"health_score")}
         installCallback("RuntimePreferences")
     }

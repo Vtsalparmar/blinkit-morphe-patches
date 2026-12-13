@@ -81,7 +81,9 @@ final class HealthScoreReader {
     static Object unwrap(Object x){return is(x,WRAPPER)?field(x,"data"):x;}
     static boolean container(Object x){
         return is(x,DATA+"VerticalRvContainerData")||is(x,DATA+"GridContainerData")||
-            is(x,CONTAINERS+"grid.GridContainerData")||is(x,CONTAINERS+"vertical.VerticalContainerData");
+            is(x,CONTAINERS+"grid.GridContainerData")||is(x,CONTAINERS+"vertical.VerticalContainerData")||
+            is(x,DATA+"BlinkitHorizontalData")||is(x,CONTAINERS+"horizontal.BHorizontalContainerData")||
+            is(x,DATA+"ChipContainerData")||is(x,CONTAINERS+"chip.ChipContainerData");
     }
     private static List<?> items(Object x){Object v=field(x,"items");return v instanceof List?(List<?>)v:Collections.emptyList();}
     private static String textField(Object x,String f){Object v=field(x,f);if(v instanceof String)return (String)v;return text(v);}
@@ -111,8 +113,9 @@ final class HealthScoreReader {
         if(container(x)){for(Object item:items(x))category(item,c,depth+1,limit);return;}
         if(is(x,BOX)||is(x,DATA+"AttributePillSnippetData")){
             String label=textField(x,"title");
-            for(String f:new String[]{"subtitle","subtitle2","bottomTitle","bottomSubtitle","rightSubtitle"}){
-                String value=textField(x,f);if(value!=null&&!value.trim().isEmpty()){c.add(label,value);break;}
+            if(label==null||label.trim().isEmpty())label=textField(x,"bottomTitle");
+            for(String f:new String[]{"subtitle","bottomTitle","bottomSubtitle","subtitle2","rightSubtitle"}){
+                String value=textField(x,f);if(value!=null&&!value.trim().isEmpty()&&!value.equals(label)){c.add(label,value);break;}
             }
         }
         String[] names=ROW_FIELDS.get(x==null?"":x.getClass().getName());
@@ -121,6 +124,13 @@ final class HealthScoreReader {
             for(String name:names){String t=textField(x,name);if(t!=null&&!t.trim().isEmpty())values.add(t);}
             if(values.size()==2)c.add(values.get(0),values.get(1));
         }
+    }
+    /** Exact native attribute pair, also usable after stock data conversion. */
+    static int foodAttribute(Object x){
+        x=unwrap(x);
+        if(!is(x,BOX)&&!is(x,DATA+"AttributePillSnippetData"))return 0;
+        Category c=new Category();category(x,c,0,new int[]{8});
+        return c.unknown?-1:c.food?1:0;
     }
     private static boolean rupees(Object x,String f){
         Object v=field(x,f);String s=text(v);
@@ -132,6 +142,11 @@ final class HealthScoreReader {
     }
     static Set<Integer> priceGroup(Object x){
         x=unwrap(x);Set<Integer> ids=new LinkedHashSet<>();
+        if(is(x,PRICE)){
+            Object id=field(x,"productId");
+            if(id instanceof Integer&&((Integer)id)>0&&rupees(x,"price"))ids.add((Integer)id);
+            return ids;
+        }
         if(!container(x))return ids;
         List<?> children=items(x);if(children.isEmpty()||children.size()>16)return ids;
         for(Object child:children){

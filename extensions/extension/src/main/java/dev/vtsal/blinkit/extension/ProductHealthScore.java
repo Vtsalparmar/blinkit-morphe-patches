@@ -12,6 +12,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.graphics.Rect;
+import android.view.ViewParent;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.Set;
 import java.util.Collections;
 import android.widget.LinearLayout;
@@ -21,19 +28,28 @@ import java.lang.reflect.Field;
 import java.util.WeakHashMap;
 
 /** PDP-only, per native view-model state. No network, persistence, or product identifiers.
- * Card is inserted in the verified native price group, within scrolling content. */
+ * Reserve native RecyclerView item-decoration space below the actual visible
+ * primary price row. No change to stock item hierarchy, price, or actions. */
 public final class ProductHealthScore {
     private static final String VM="com.blinkit.quickdelivery.ui.screens.pdp.PDPViewModel";
     private static final String FRAGMENT="com.blinkit.quickdelivery.ui.screens.pdp.PdpFragment";
     private static final String BINDING="com.blinkit.commonwidgetized.ui.databinding.e";
     private static final String GRID="com.blinkit.commons.ui.ui.snippets.containers.snippets.grid.GridContainerView";
     private static final String VERTICAL="com.blinkit.commons.ui.ui.snippets.containers.snippets.vertical.VerticalContainerView";
-    private static final String CARD_TAG="dev.vtsal.blinkit.local.health_score";
+    private static final String RV="androidx.recyclerview.widget.RecyclerView";
+    private static final String LM="androidx.recyclerview.widget.LinearLayoutManager";
+    private static final String GLM="androidx.recyclerview.widget.GridLayoutManager";
+    private static final String BOX_VIEW="com.blinkit.commons.ui.ui.snippets.typeBoxPill.BoxPillSnippet";
+    private static final String LP="androidx.recyclerview.widget.d1";
+    private static final Pattern PRICE_TEXT=Pattern.compile("(?is)^\\s*(?:₹|rs\\.?|inr)\\s*[0-9][0-9,.]*(?:\\s.*)?$");
+    private static final WeakHashMap<ViewGroup,State> DECORATIONS=new WeakHashMap<>();
+    private static String responseStatus="No response yet";
+    private static String layoutStatus="No PDP view yet";
     private static final String TAG="BlinkitHealthScore";
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final WeakHashMap<Object,State> STATES=new WeakHashMap<>();
     private static volatile String lastCheck="Not checked yet";
-    public static String status(){return lastCheck;}
+    public static String status(){return layoutStatus+" · "+responseStatus;}
     private ProductHealthScore(){}
     private static boolean exact(Object o,String s){return o!=null&&s.equals(o.getClass().getName());}
     private static void main(Runnable task){if(Looper.myLooper()==Looper.getMainLooper())task.run();else MAIN.post(task);}
@@ -43,7 +59,7 @@ public final class ProductHealthScore {
     }
     public static void clear(Object vm,Object mode){
         if(!exact(vm,VM)||!fullRequest(mode))return;
-        main(()->{State s=state(vm);s.info=null;s.remove();s.schedule();lastCheck="Checking product";});
+        main(()->{State s=state(vm);s.info=null;s.resetProduct();s.schedule();responseStatus="Checking product";});
     }
     /** Called only on the stock base response delivery, including deferred carousel pages. */
     public static void receive(Object vm,Object mode,Object page){
@@ -52,11 +68,10 @@ public final class ProductHealthScore {
         try{parsed=HealthScoreReader.inspect(page);}
         catch(RuntimeException|LinkageError ignored){}
         final HealthScoreReader.PageInfo info=parsed;
-        main(()->{State s=state(vm);s.remove();s.info=info;
-            lastCheck=info==null?"Product response not supported":!info.food?"Food type not confirmed":
-                info.priceIds.isEmpty()?"Food confirmed; price group not recognized":
-                info.result.rated()?"Food confirmed; nutrition label found":"Food confirmed; nutrition data incomplete";
-            s.schedule();Log.d(TAG,lastCheck);});
+        main(()->{State s=state(vm);s.info=info;
+            responseStatus=info==null?"Response not recognized":!info.food?"Food metadata not confirmed":
+                info.result.rated()?"Complete label found":"Nutrition label incomplete";
+            s.schedule();Log.d(TAG,responseStatus);});
     }
     public static void attach(Object fragment){
         if(!exact(fragment,FRAGMENT))return;
@@ -66,9 +81,9 @@ public final class ProductHealthScore {
             Field f=Class.forName("com.blinkit.commons.ui.base.ui.fragment.ViewBindingFragment").getDeclaredField("J1");f.setAccessible(true);
             Object binding=f.get(fragment);if(!exact(binding,BINDING))return;
             Object root=HealthScoreReader.field(binding,"a"),list=HealthScoreReader.field(binding,"d");
-            if(!(root instanceof ViewGroup)||!(list instanceof ViewGroup)){lastCheck="Product recycler unavailable";return;}
+            if(!(root instanceof ViewGroup)||!(list instanceof ViewGroup)){layoutStatus="Product recycler unavailable";return;}
             main(()->{State s=state(vm);s.bind((ViewGroup)root,(ViewGroup)list);});
-        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){layoutStatus="PDP binding unavailable";}
     }
     public static void detach(Object fragment){
         if(!exact(fragment,FRAGMENT))return;
@@ -77,31 +92,177 @@ public final class ProductHealthScore {
             main(()->{State s=STATES.get(vm);if(s!=null)s.unbind();});
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
-    /** Recycled native containers must never retain an earlier product's card. */
-    public static void beforeContainerBind(Object view){
-        if(!(view instanceof LinearLayout)||(!exact(view,GRID)&&!exact(view,VERTICAL)))return;
-        LinearLayout group=(LinearLayout)view;
-        View child=group.findViewWithTag(CARD_TAG);
-        if(child==null||child.getParent()!=group)return;
+    private static boolean inherits(Object o,String name){
+        if(o==null)return false;
+        for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass())if(name.equals(c.getName()))return true;
+        return false;
+    }
+    private static Object inheritedField(Object o,String owner,String field)throws ReflectiveOperationException{
+        if(!inherits(o,owner))return null;
+        Field f=Class.forName(owner).getDeclaredField(field);f.setAccessible(true);return f.get(o);
+    }
+    private static String text(View v){
         try{
-            for(State s:STATES.values())if(s.card.get()==child){s.remove();s.schedule();return;}
-            group.removeView(child);
-        }catch(RuntimeException|LinkageError ignored){}
+            Object x=null;
+            if(v instanceof TextView)x=((TextView)v).getText();
+            else if(inherits(v,"com.blinkit.blink.elements.ui.atoms.text.BlinkitTextView")||
+                inherits(v,"com.zomato.ui.atomiclib.atom.staticviews.StaticTextView")){
+                x=v.getClass().getMethod("getText").invoke(v);
+            }
+            if(x instanceof CharSequence&&((CharSequence)x).length()<=500)return x.toString().trim();
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+        return "";
+    }
+    private static boolean isPrice(String s){
+        return s!=null&&PRICE_TEXT.matcher(s.replace('\u00a0',' ').replace('\u202f',' ')).matches();
+    }
+    private static boolean boundary(String s){
+        String t=s.toLowerCase(Locale.ROOT);
+        return t.equals("similar products")||t.equals("explore all products")||t.equals("you may also like")||
+            t.equals("frequently bought together")||t.equals("recommended products")||t.equals("customers also bought");
+    }
+    private static int position(View v){
+        try{return ((Number)Class.forName(RV).getMethod("R",View.class).invoke(null,v)).intValue();}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return -1;}
+    }
+    private static boolean vertical(ViewGroup v,ViewGroup root){
+        if(v==root)return true;
+        if(!inherits(v,RV))return false;
+        try{
+            Object m=v.getClass().getMethod("getLayoutManager").invoke(v);
+            if(!inherits(m,LM))return false;
+            Object direction=inheritedField(m,LM,"Z");
+            if(!(direction instanceof Number)||((Number)direction).intValue()!=1)return false;
+            if(inherits(m,GLM)){
+                Object spans=inheritedField(m,GLM,"g1");
+                if(!(spans instanceof Number)||((Number)spans).intValue()!=1)return false;
+            }
+            return true;
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
+    }
+    private static boolean visible(View v){
+        return v!=null&&v.getVisibility()==View.VISIBLE&&v.getAlpha()>.01f;
+    }
+    private static final class Target{
+        final ViewGroup rv;final View row;final int pos,top;
+        Target(ViewGroup rv,View row,int pos,int top){this.rv=rv;this.row=row;this.pos=pos;this.top=top;}
+        boolean valid(){return row.getParent()==rv&&position(row)==pos&&pos>=0&&row.getWidth()>0;}
+    }
+    private static final class Scan{
+        final ViewGroup root;final boolean modelFood;
+        final int knownTop;int budget=500;boolean food,nonFood,stop;Target price;
+        String matchedPrice="";
+        Scan(ViewGroup root,boolean modelFood,int knownTop){this.root=root;this.modelFood=modelFood;this.knownTop=knownTop;}
+        void visit(View v,Target candidate,int depth,int top){
+            if(stop||price!=null||depth>16||--budget<0||!visible(v))return;
+            if(exact(v,BOX_VIEW)){
+                int category=HealthScoreReader.foodAttribute(HealthScoreReader.field(v,"d"));
+                if(category>0)food=true;else if(category<0)nonFood=true;
+                // Converted attribute data may use bottomTitle rather than subtitle.
+                // Exact paired visible text is a secondary proof, never product-name inference.
+                if(category==0&&v instanceof ViewGroup){
+                    ArrayList<String> words=new ArrayList<>();collectText(v,words,0);
+                    for(int n=0;n+1<words.size();n++){
+                        String key=HealthScorePolicy.clean(words.get(n));
+                        if(key.equals("type")||key.equals("category")||key.equals("product type")){
+                            if(HealthScoreReader.foodType(words.get(n+1)))food=true;else nonFood=true;
+                        }
+                    }
+                }
+            }
+            String s=text(v);
+            if(boundary(s)){stop=true;return;}
+            if(candidate!=null&&isPrice(s)&&!nonFood&&
+                (food||(modelFood&&(top==knownTop||knownTop<0&&top<=3)))&&
+                (knownTop<0||top==knownTop)&&candidate.valid()){
+                price=candidate;matchedPrice=s;return;
+            }
+            if(!(v instanceof ViewGroup))return;
+            ViewGroup g=(ViewGroup)v;
+            boolean vr=vertical(g,root);
+            for(int n=0;n<g.getChildCount();n++){
+                View child=g.getChildAt(n);
+                Target next=candidate;int rootPos=top;
+                if(g==root){
+                    rootPos=position(child);
+                    if(rootPos<0||rootPos>12||knownTop>=0&&rootPos>knownTop)continue;
+                }
+                if(vr){
+                    int pos=position(child);
+                    if(pos>=0&&child.getWidth()>=g.getWidth()*.65f)next=new Target(g,child,pos,rootPos);
+                }
+                visit(child,next,depth+1,rootPos);
+                if(stop||price!=null)return;
+            }
+        }
+    }
+    private static void collectText(View v,List<String> words,int depth){
+        if(v==null||depth>5||words.size()>=12||!visible(v))return;
+        String s=text(v);if(!s.isEmpty())words.add(s);
+        if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int n=0;n<g.getChildCount()&&n<12;n++)collectText(g.getChildAt(n),words,depth+1);}
+    }
+    private static boolean containsPrice(View v,String expected,int depth,int[] budget){
+        if(v==null||depth>12||--budget[0]<0||!visible(v))return false;
+        if(expected.equals(text(v)))return true;
+        if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int n=0;n<g.getChildCount();n++)if(containsPrice(g.getChildAt(n),expected,depth+1,budget))return true;}
+        return false;
+    }
+    private static void dirty(ViewGroup rv){
+        if(rv==null)return;
+        try{Class.forName(RV).getMethod("b0").invoke(rv);rv.requestLayout();rv.invalidate();}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+    }
+    /** Hook runs only when the stock decoration cache is being recomputed.
+     * Do not add offsets again on cached-return paths. */
+    public static void reserve(ViewGroup rv,View row,Rect nativeInsets){
+        State s=DECORATIONS.get(rv);
+        if(s==null||s.targetRow.get()!=row||s.targetRv.get()!=rv||nativeInsets==null||
+            s.cardHeight<=0||!RuntimePreferences.enabled("health_score"))return;
+        if(position(row)!=s.targetPosition||!containsPrice(row,s.priceText,0,new int[]{160}))return;
+        s.baseBottom=nativeInsets.bottom;
+        nativeInsets.bottom+=s.cardHeight;
+    }
+    /** Draw only inside the reserved native item-decoration space. */
+    public static void drawRating(ViewGroup rv,Canvas canvas){
+        State s=DECORATIONS.get(rv);
+        if(s==null||s.targetRv.get()!=rv||s.card==null||!RuntimePreferences.enabled("health_score"))return;
+        View row=s.targetRow.get();
+        if(row==null||row.getParent()!=rv||position(row)!=s.targetPosition||
+            !containsPrice(row,s.priceText,0,new int[]{160}))return;
+        try{
+            Object lp=row.getLayoutParams(),rect=inheritedField(lp,LP,"b");
+            if(!(rect instanceof Rect)||((Rect)rect).bottom<s.baseBottom+s.cardHeight)return;
+            float left=row.getX(),top=row.getY()+row.getHeight()+s.baseBottom;
+            int save=canvas.save();
+            try{
+                canvas.clipRect(left,top,left+s.card.getWidth(),top+s.cardHeight);
+                canvas.translate(left,top);s.card.draw(canvas);
+            }finally{canvas.restoreToCount(save);}
+            layoutStatus=s.displayResult.rated()?"Rating visible below price":"Food confirmed; no score data";
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+    }
+    /** Retained hook for legacy native container recycling; the row/position
+     * identity and text guards prevent any stale decoration on a reused row. */
+    public static void beforeContainerBind(Object view){
+        if(!(view instanceof View))return;
+        for(State s:STATES.values())if(s.targetRow.get()==view){s.schedule();break;}
     }
     private static final class State implements ViewTreeObserver.OnGlobalLayoutListener,ViewTreeObserver.OnScrollChangedListener{
-        WeakReference<ViewGroup> root=new WeakReference<>(null),list=new WeakReference<>(null);
-        WeakReference<LinearLayout> anchor=new WeakReference<>(null);
-        WeakReference<View> card=new WeakReference<>(null);
+        WeakReference<ViewGroup> root=new WeakReference<>(null),list=new WeakReference<>(null),targetRv=new WeakReference<>(null);
+        WeakReference<View> targetRow=new WeakReference<>(null);
         HealthScoreReader.PageInfo info;
-        String shown="";
-        boolean queued,registered,changedOrientation;
-        final Runnable update=()->{queued=false;try{render();}catch(RuntimeException|LinkageError ignored){remove();}};
+        HealthScorePolicy.Result displayResult;
+        View card;int cardHeight,baseBottom,targetPosition=-1,knownTop=-1;
+        String priceText="",shown="";
+        boolean queued,registered,knownFood;
+        final Runnable update=()->{queued=false;try{render();}catch(RuntimeException|LinkageError ignored){remove();layoutStatus="Price layout unsupported";}};
         void bind(ViewGroup r,ViewGroup l){
             if(root.get()!=r||list.get()!=l){unbind();root=new WeakReference<>(r);list=new WeakReference<>(l);}
             if(!registered&&l.getViewTreeObserver().isAlive()){
                 l.getViewTreeObserver().addOnGlobalLayoutListener(this);
                 l.getViewTreeObserver().addOnScrollChangedListener(this);registered=true;
             }
+            layoutStatus="PDP attached; locating price";
             schedule();
         }
         void unbind(){
@@ -113,7 +274,7 @@ public final class ProductHealthScore {
                     l.getViewTreeObserver().removeOnScrollChangedListener(this);
                 }
             }
-            registered=false;queued=false;remove();root.clear();list.clear();
+            registered=false;queued=false;resetProduct();root.clear();list.clear();
         }
         @Override public void onGlobalLayout(){schedule();}
         @Override public void onScrollChanged(){schedule();}
@@ -122,54 +283,47 @@ public final class ProductHealthScore {
             if(l==null||queued)return;
             queued=true;if(!l.post(update))queued=false;
         }
+        void resetProduct(){knownFood=false;knownTop=-1;remove();}
         void remove(){
-            View c=card.get();LinearLayout a=anchor.get();
-            if(c!=null&&a!=null&&c.getParent()==a)a.removeView(c);
-            if(changedOrientation&&a!=null)a.setOrientation(LinearLayout.HORIZONTAL);
-            changedOrientation=false;card.clear();anchor.clear();shown="";
-        }
-        private LinearLayout find(View v,int depth,int[] budget){
-            if(v==null||depth>12||--budget[0]<0||!v.isShown())return null;
-            if(v instanceof LinearLayout&&(exact(v,GRID)||exact(v,VERTICAL))){
-                try{
-                    Object data=v.getClass().getMethod("getCurrentData").invoke(v);
-                    Set<Integer> ids=HealthScoreReader.priceGroup(data);
-                    if(!ids.isEmpty()&&ids.equals(info.priceIds))return (LinearLayout)v;
-                }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-            }
-            if(v instanceof ViewGroup){
-                ViewGroup g=(ViewGroup)v;
-                for(int n=0;n<g.getChildCount();n++){
-                    View child=g.getChildAt(n);if(CARD_TAG.equals(child.getTag()))continue;
-                    LinearLayout found=find(child,depth+1,budget);if(found!=null)return found;
-                }
-            }
-            return null;
+            ViewGroup rv=targetRv.get();
+            if(rv!=null&&DECORATIONS.get(rv)==this)DECORATIONS.remove(rv);
+            targetRv.clear();targetRow.clear();card=null;displayResult=null;cardHeight=0;baseBottom=0;targetPosition=-1;priceText="";shown="";
+            dirty(rv);
         }
         void render(){
             ViewGroup l=list.get(),r=root.get();
-            if(l==null||r==null||!l.isAttachedToWindow()||info==null||!info.food||
-                info.priceIds.isEmpty()||!RuntimePreferences.enabled("health_score")){remove();return;}
-            LinearLayout a=find(l,0,new int[]{250});
-            if(a==null){remove();lastCheck="Food confirmed; waiting for matching price view";return;}
-            String sig=info.result.signature()+":"+SettingsStyle.dark(a.getContext());
-            if(a==anchor.get()&&sig.equals(shown)&&card.get()!=null&&card.get().getParent()==a)return;
-            remove();
-            if(a.getOrientation()!=LinearLayout.VERTICAL){
-                // Exact grid host has one full-width stock layout child. Only
-                // change orientation for that verified single-child structure.
-                if(a.getChildCount()!=1||a.getChildAt(0).getLayoutParams().width!=ViewGroup.LayoutParams.MATCH_PARENT){
-                    lastCheck="Price container layout not supported";return;
-                }
-                a.setOrientation(LinearLayout.VERTICAL);changedOrientation=true;
+            if(l==null||r==null||!l.isAttachedToWindow()||!RuntimePreferences.enabled("health_score")){remove();return;}
+            boolean modelFood=info!=null&&info.food;
+            Scan scan=new Scan(l,modelFood||knownFood,knownTop);
+            scan.visit(l,null,0,-1);
+            if(scan.nonFood){resetProduct();layoutStatus="Non-food or unsupported category";return;}
+            if(scan.food)knownFood=true;
+            if(scan.price==null){
+                // Keep the existing decoration while it is scrolled off-screen.
+                // No new rating is mounted in recommendation rows.
+                if(targetRow.get()!=null)return;
+                layoutStatus=knownFood||modelFood?"Food confirmed; locating price":"Food type not confirmed";return;
             }
-            anchor=new WeakReference<>(a);
-            try{
-                View c=create(a.getContext(),info.result);c.setTag(CARD_TAG);
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-                lp.topMargin=dp(a.getContext(),6);a.addView(c,lp);card=new WeakReference<>(c);shown=sig;
-                lastCheck=info.result.rated()?"Rating shown below price":"Food shown; nutrition data unavailable";
-            }catch(RuntimeException|LinkageError ignored){remove();lastCheck="Price container layout not supported";}
+            Target t=scan.price;
+            if(!knownFood&&!modelFood)return;
+            knownTop=t.top;
+            // A visible food attribute may establish eligibility even when the
+            // response reader cannot recognize it; it does not invent nutrition.
+            HealthScorePolicy.Result result=modelFood&&info.result!=null?info.result:HealthScorePolicy.unavailable();
+            String sig=result.signature()+":"+SettingsStyle.dark(t.rv.getContext())+":"+t.row.getWidth()+":"+scan.matchedPrice;
+            if(targetRv.get()==t.rv&&targetRow.get()==t.row&&targetPosition==t.pos&&sig.equals(shown))return;
+            remove();
+            card=create(t.rv.getContext(),result);
+            int w=t.row.getWidth();
+            card.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            cardHeight=card.getMeasuredHeight();
+            if(cardHeight<=0){card=null;return;}
+            card.layout(0,0,w,cardHeight);
+            targetRv=new WeakReference<>(t.rv);targetRow=new WeakReference<>(t.row);
+            targetPosition=t.pos;priceText=scan.matchedPrice;shown=sig;displayResult=result;
+            DECORATIONS.put(t.rv,this);
+            dirty(t.rv);
+            layoutStatus="Food confirmed; reserved price row";
         }
     }
     private static int dp(Context c,int n){return SettingsStyle.dp(c,n);}
@@ -208,7 +362,7 @@ public final class ProductHealthScore {
         final HealthScorePolicy.Result result;final int accent;final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);final RectF bounds=new RectF();
         float progress=0f;ValueAnimator anim;
         Ring(Context c,HealthScorePolicy.Result result,int accent){
-            super(c);this.result=result;this.accent=accent;
+            super(c);this.result=result;this.accent=accent;progress=result.rated()?result.score:0f;
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             setContentDescription(result.rated()?result.score+" out of 100, "+result.label:"Not enough data");
         }

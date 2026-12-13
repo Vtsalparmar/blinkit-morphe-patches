@@ -35,6 +35,14 @@ public class HealthScoreReaderTest{
         prices.items=Arrays.asList(price);
         HealthScoreReader.PageInfo food=HealthScoreReader.inspect(page(type,prices));
         check(food.food&&food.priceIds.contains(732917)&&!food.result.rated());
+        com.blinkit.quickdelivery.ui.snippets.data.BlinkitHorizontalData attributes=new com.blinkit.quickdelivery.ui.snippets.data.BlinkitHorizontalData();
+        attributes.items=Arrays.asList(type);
+        check(HealthScoreReader.inspect(page(attributes,prices)).food);
+        com.blinkit.commons.ui.ui.snippets.pdpItemSnippet.PdpVariantSnippetData single=new com.blinkit.commons.ui.ui.snippets.pdpItemSnippet.PdpVariantSnippetData();
+        single.productId=732917;single.price=text("₹119");single.title=text("400 g");
+        check(HealthScoreReader.inspect(page(attributes,single)).food);
+        check(HealthScoreReader.inspect(page(attributes,single)).priceIds.contains(732917));
+        check(HealthScoreReader.foodAttribute(type)==1);
         VerticalRvContainerData outer=new VerticalRvContainerData();outer.items=Arrays.asList(type,prices);
         check(HealthScoreReader.inspect(page(outer)).food);
         check(HealthScoreReader.inspect(page(outer)).priceIds.contains(732917));

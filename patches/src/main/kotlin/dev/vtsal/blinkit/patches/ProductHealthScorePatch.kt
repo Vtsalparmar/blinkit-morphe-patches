@@ -7,6 +7,8 @@ import app.morphe.patcher.patch.document
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val HEALTH_VM = "Lcom/blinkit/quickdelivery/ui/screens/pdp/PDPViewModel;"
 private const val HEALTH_FRAGMENT = "Lcom/blinkit/quickdelivery/ui/screens/pdp/PdpFragment;"
@@ -23,6 +25,11 @@ private object HealthAttach : Fingerprint(definingClass=HEALTH_FRAGMENT,name="A4
 private const val HEALTH_CONTAINER = "Lcom/blinkit/commons/ui/ui/snippets/containers/base/BaseContainerView;"
 private object HealthContainerBind : Fingerprint(definingClass=HEALTH_CONTAINER,name="setCurrentData",
     parameters=listOf("Lcom/zomato/ui/atomiclib/utils/rv/data/UniversalRvData;"),returnType="V")
+private const val HEALTH_RV = "Landroidx/recyclerview/widget/RecyclerView;"
+private object HealthInsets : Fingerprint(definingClass=HEALTH_RV,name="V",
+    parameters=listOf("Landroid/view/View;"),returnType="Landroid/graphics/Rect;")
+private object HealthDraw : Fingerprint(definingClass=HEALTH_RV,name="draw",
+    parameters=listOf("Landroid/graphics/Canvas;"),returnType="V")
 private object HealthDetach : Fingerprint(definingClass=HEALTH_FRAGMENT,name="b3",
     parameters=emptyList(),returnType="V")
 
@@ -79,6 +86,23 @@ val productHealthScore = patch(
         val cc=checkNotNull(container.implementation).instructions.toList()
         check(cc.size==2 && cc[0].opcode==Opcode.IPUT_OBJECT && cc[1].opcode==Opcode.RETURN_VOID)
         container.addInstructions(0,"invoke-static {p0}, $HEALTH_EXT->beforeContainerBind(Ljava/lang/Object;)V")
+        // Add only on the fresh decor-inset calculation path, before the
+        // native cache is marked clean. Cached early-return paths stay intact.
+        val inset=HealthInsets.method
+        check(inset.accessFlags==17 && inset.implementation?.registerCount==12)
+        val ic=checkNotNull(inset.implementation).instructions.toList()
+        val last=ic.last()
+        check(last.opcode==Opcode.RETURN_OBJECT && (last as OneRegisterInstruction).registerA==2)
+        val dirty=(ic[ic.lastIndex-1] as? ReferenceInstruction)?.reference as? FieldReference
+        check(ic[ic.lastIndex-1].opcode==Opcode.IPUT_BOOLEAN &&
+            dirty?.definingClass=="Landroidx/recyclerview/widget/d1;" && dirty.name=="c")
+        inset.addInstructions(ic.lastIndex-1,"invoke-static {p0, p1, v2}, $HEALTH_EXT->reserve(Landroid/view/ViewGroup;Landroid/view/View;Landroid/graphics/Rect;)V")
+        // Read-only drawing in the reserved area after stock content/decorations.
+        val draw=HealthDraw.method
+        check(draw.accessFlags==1 && draw.implementation?.registerCount==10)
+        val dc=checkNotNull(draw.implementation).instructions.toList()
+        check(dc.count{it.opcode==Opcode.RETURN_VOID}==1 && dc.last().opcode==Opcode.RETURN_VOID)
+        draw.addInstructions(dc.lastIndex,"invoke-static {p0, p1}, $HEALTH_EXT->drawRating(Landroid/view/ViewGroup;Landroid/graphics/Canvas;)V")
         document("AndroidManifest.xml").use{markInstalled(it,"health_score")}
         installCallback("RuntimePreferences")
     }

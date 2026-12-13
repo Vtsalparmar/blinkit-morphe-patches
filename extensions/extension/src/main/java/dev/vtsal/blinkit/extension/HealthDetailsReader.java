@@ -311,6 +311,33 @@ final class HealthDetailsReader {
             for(Object child:children(x))scan(child,depth+1);
         }
     }
+    /** Product.attributeCollection is a stock field in this APK. Read
+     * explicitly named display attributes, not cart attributes or marketing.
+     * Nutrition text is rated only when all values and 100 g basis are clear. */
+    static HealthScorePolicy.Result fromProductAttributes(Object product){
+        if(!HealthScoreReader.is(product,"com.blinkit.commons.ui.models.product.Product"))return null;
+        return fromAttributeRows(get(product,"attributeCollection"));
+    }
+    static HealthScorePolicy.Result fromAttributeRows(Object collection){
+        List<?> rows=list(collection);if(rows.isEmpty()||rows.size()>80)return null;
+        String ingredient=null;HealthScorePolicy.Result score=null;
+        for(Object row:rows){
+            String label=str(get(row,"name"));if(label.isEmpty())label=str(get(row,"title"));
+            Object raw=get(row,"value");if(raw==null)raw=get(row,"valueData");
+            String val=raw instanceof String?(String)raw:str(raw);
+            if(val.isEmpty()||val.length()>3000)continue;
+            if(label.equals("ingredients")||label.equals("ingredients:")){
+                Map<String,Object> pair=new HashMap<>();pair.put("title","Ingredients");pair.put("subtitle",val);
+                String note=ingredients(Collections.singletonMap("snippets",Collections.singletonList(pair)));
+                if(note!=null){if(ingredient!=null&&!ingredient.equals(note))return null;ingredient=note;}
+            }else if(label.matches("nutrition(?:al)? (?:info(?:rmation)?|facts|values)(?:\\s*\\(?per 100 g\\)?)?")){
+                String combined=label+"\n"+val;
+                HealthScorePolicy.Result candidate=HealthScorePolicy.parse(Arrays.asList(Arrays.asList(combined.split("\\r?\\n"))));
+                if(candidate!=null&&candidate.rated()){if(score!=null&&!sameNutrition(score,candidate))return null;score=candidate;}
+            }
+        }
+        return withIngredients(score,ingredient);
+    }
     static String ingredients(Object page){
         Object body=response(page);if(body==null)return null;
         IngredientRows s=new IngredientRows();s.scan(get(body,"snippets"),0);

@@ -171,11 +171,14 @@ final class HealthScoreReader {
         return Collections.emptySet();
     }
     // Only primary native Product metadata, not a related-product rail.
-    static boolean primaryFood(Object item){
+    static Object primaryProduct(Object item){
         Object x=unwrap(item);
-        if(!is(x,"com.blinkit.quickdelivery.ui.widgets.pdp.BType141Data"))return false;
+        if(!is(x,"com.blinkit.quickdelivery.ui.widgets.pdp.BType141Data"))return null;
         Object p=field(x,"product");
-        if(!is(p,"com.blinkit.commons.ui.models.product.Product"))return false;
+        return is(p,"com.blinkit.commons.ui.models.product.Product")?p:null;
+    }
+    static boolean primaryFood(Object item){
+        Object p=primaryProduct(item);if(p==null)return false;
         Object leaf=field(p,"leafCategory");
         if(foodType(textField(leaf,"name")))return true;
         for(String key:new String[]{"level0Categories","level1Categories","level0Category","level1Category","categories","subcategories"}){
@@ -233,6 +236,13 @@ final class HealthScoreReader {
         Scan s=new Scan();s.visit(scoped,0);
         HealthScorePolicy.Result result=s.overflow||s.result==null?HealthScorePolicy.unavailable():s.result;
         HealthDetailsReader.Outcome details=HealthDetailsReader.fromPage(response,scoped);
+        if(food){
+            for(Object item:scoped){Object product=primaryProduct(item);if(product!=null){
+                HealthScorePolicy.Result attr=HealthDetailsReader.fromProductAttributes(product);
+                if(attr!=null){if(!result.rated())result=attr;else for(String line:attr.reasons)if(line.startsWith("Ingredients: "))result=HealthDetailsReader.withIngredients(result,line);}
+                break;
+            }}
+        }
         if(details.result!=null&&(details.result.rated()||!result.rated()))result=details.result;
         return HealthRawCapture.merge(response,new PageInfo(!category.unknown&&(food||details.nutritionRoute||details.result!=null&&details.result.rated()),ids,result,details.status,details.params));
     }

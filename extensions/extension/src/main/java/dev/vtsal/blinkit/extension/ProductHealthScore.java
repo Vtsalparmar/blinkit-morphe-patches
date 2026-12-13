@@ -329,7 +329,7 @@ public final class ProductHealthScore {
                 Object model=HealthScoreReader.field(v,"d");
                 int category=HealthScoreReader.foodAttribute(model);
                 ArrayList<String> visibleWords=new ArrayList<>();collectText(v,visibleWords,0);
-                for(String word:visibleWords)if("view details".equals(HealthScorePolicy.clean(word)))detailModel=model;
+                for(String word:visibleWords)if("view details".equals(HealthScorePolicy.clean(word).replaceAll("\\s+"," ")))detailModel=model;
                 if(category>0)food=true;else if(category<0)nonFood=true;
                 // Converted attribute data may use bottomTitle rather than subtitle.
                 // Exact paired visible text is a secondary proof, never product-name inference.
@@ -346,7 +346,7 @@ public final class ProductHealthScore {
             String s=text(v);
             if(boundary(s)){stop=true;return;}
             String key=HealthScorePolicy.clean(s).replaceAll("\\s+"," ");
-            if(detailModel==null&&key.equals("view details"))detailModel=findBoundDetails(v);
+            if(detailModel==null&&(key.equals("view details")||key.equals("view\ndetails")))detailModel=findBoundDetails(v);
             if(key.equals("gluten free")||key.equals("no palm oil")||key.equals("no maida"))dietaryHint=true;
             if(key.equals("calorie content"))calorieHint=true;
             if(key.equals("protein content"))proteinHint=true;
@@ -505,12 +505,18 @@ public final class ProductHealthScore {
         }
         final Runnable update=()->{queued=false;try{render();}catch(RuntimeException|LinkageError ignored){remove();layoutStatus="Price layout unsupported";}};
         void bind(ViewGroup r,ViewGroup l){
-            if(root.get()!=r||list.get()!=l){unbind();root=new WeakReference<>(r);list=new WeakReference<>(l);}
+            if(root.get()!=r||list.get()!=l){
+                // Initial bind may follow an already-delivered product response.
+                // Do not invalidate that response or its in-flight parse.
+                if(root.get()!=null||list.get()!=null)unbind();
+                root=new WeakReference<>(r);list=new WeakReference<>(l);
+            }
             if(!registered&&l.getViewTreeObserver().isAlive()){
                 l.getViewTreeObserver().addOnGlobalLayoutListener(this);
                 l.getViewTreeObserver().addOnScrollChangedListener(this);registered=true;
             }
             layoutStatus="PDP attached; locating price";
+            if(!parsing)startParse();
             schedule();
         }
         void unbind(){
@@ -557,6 +563,13 @@ public final class ProductHealthScore {
             ViewGroup l=list.get(),r=root.get();
             if(l==null||r==null||!l.isAttachedToWindow()||!RuntimePreferences.enabled("health_score")){remove();return;}
             lastScanAt=SystemClock.uptimeMillis();
+            // Stable attached card: no full-tree scan on each layout or scroll.
+            // New results, rebinds, or width changes still force a fresh scan.
+            View old=targetRow.get();ViewGroup oldRv=targetRv.get();
+            HealthScorePolicy.Result latest=detailResult!=null&&detailResult.rated()?detailResult:info!=null&&info.result!=null&&info.result.rated()?info.result:detailResult!=null?detailResult:info!=null&&info.result!=null?info.result:HealthScorePolicy.unavailable();
+            if(old!=null&&oldRv!=null&&old.getParent()==oldRv&&position(old)==targetPosition&&card!=null&&old.getWidth()==card.getWidth()&&priceStillBound()&&
+                shown.equals(latest.signature()+":"+SettingsStyle.dark(oldRv.getContext())+":"+old.getWidth()+":"+priceText)&&
+                (fetchedParams!=null||(boundParams==null&&(info==null||info.detailsParams==null)))&&examinedDetails.get()!=null)return;
             boolean modelFood=info!=null&&info.food;
             Scan scan=new Scan(l,modelFood||knownFood,knownTop);
             scan.visit(l,null,0,-1);

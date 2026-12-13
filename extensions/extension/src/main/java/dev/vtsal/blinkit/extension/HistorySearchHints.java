@@ -19,24 +19,28 @@ public final class HistorySearchHints {
             if(!(rotating instanceof List))return model;
             List<?> entries=(List<?>)rotating;
             if(entries.size()!=2)return model;
-            String prefix=fixed==null?null:(String)text.getMethod("Y").invoke(fixed);
+            String prefix=fixed==null?null:(String)text.getMethod("X").invoke(fixed);
             List<String> hints=new ArrayList<>(2);
             Object grocery=null;
             for(Object item:entries){
                 if(!text.isInstance(item))return model;
-                String value=(String)text.getMethod("Y").invoke(item);
+                String value=(String)text.getMethod("X").invoke(item);
                 hints.add(value);
                 if(value!=null&&value.trim().toLowerCase(java.util.Locale.ROOT).endsWith("grocery orders"))grocery=item;
             }
             if(!HistoryHintPolicy.matches(prefix,hints)||grocery==null)return model;
-            Object fixedText=text.getMethod("G",text,String.class).invoke(null,fixed!=null?fixed:grocery,HistoryHintPolicy.GROCERY);
-            return type.getConstructor(int.class,text,List.class).newInstance(3,fixedText,Collections.emptyList());
+            Object fixedText=text.getMethod("F",text,String.class).invoke(null,fixed!=null?fixed:grocery,HistoryHintPolicy.GROCERY);
+            Object copy=type.getConstructor().newInstance();
+            java.lang.reflect.Field fixedField=type.getDeclaredField("fixedHint"),rotatingField=type.getDeclaredField("rotatingHints");
+            fixedField.setAccessible(true);rotatingField.setAccessible(true);
+            fixedField.set(copy,fixedText);rotatingField.set(copy,Collections.emptyList());
+            return copy;
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return model;}
     }
     private static boolean legacyMatches(Object model,List<?> values){
         if(model==null||!LEGACY.equals(model.getClass().getName())||values==null||values.size()!=2)return false;
         try{
-            String fixed=(String)model.getClass().getMethod("i3").invoke(model);
+            String fixed=(String)model.getClass().getMethod("j3").invoke(model);
             List<String> hints=new ArrayList<>(2);
             for(Object item:values){if(!(item instanceof String))return false;hints.add((String)item);}
             return HistoryHintPolicy.matches(fixed,hints);
@@ -45,7 +49,7 @@ public final class HistorySearchHints {
     public static String legacyFixed(Object model,String original){
         if(model==null||!LEGACY.equals(model.getClass().getName()))return original;
         try{
-            Object list=model.getClass().getMethod("j3").invoke(model);
+            Object list=model.getClass().getMethod("k3").invoke(model);
             return list instanceof List&&legacyMatches(model,(List<?>)list)?HistoryHintPolicy.GROCERY:original;
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return original;}
     }

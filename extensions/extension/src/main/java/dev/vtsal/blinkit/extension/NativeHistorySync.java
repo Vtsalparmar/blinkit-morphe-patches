@@ -89,7 +89,7 @@ public final class NativeHistorySync{
     }
     private static byte[] account(boolean observe){
         try{
-            Object pref=type("com.google.android.gms.common.signatureverification.b").getMethod("I").invoke(null);
+            Object pref=type("com.bumptech.glide.f").getMethod("M").invoke(null);
             if(observe){
                 Object nativePrefs=field(pref,"a");
                 if(nativePrefs instanceof SharedPreferences&&watched!=nativePrefs){
@@ -169,12 +169,12 @@ public final class NativeHistorySync{
                     String name=model.getClass().getName();
                     Object params=call(model,"n");
                     if(COMPOSE.equals(name)){
-                        modelKind="Compose";run.repo=type("com.blinkit.commonwidgetized.compose.repository.helper.g").getConstructor().newInstance();
+                        modelKind="Compose";run.repo=type("com.blinkit.commonwidgetized.compose.repository.helper.d").getConstructor().newInstance();
                     }else if(LEGACY.equals(name)){
                         modelKind="Legacy";run.legacy=true;
                         Class<?> transformer=type("com.google.firebase.heartbeatinfo.e");
                         Object t=transformer.getConstructor(byte.class).newInstance((byte)14);
-                        run.repo=type("com.blinkit.commonwidgetized.ui.ui.repository.helper.c").getConstructor(Class.class,transformer)
+                        run.repo=type("com.blinkit.commonwidgetized.ui.ui.repository.helper.b").getConstructor(Class.class,transformer)
                             .newInstance(type("com.blinkit.commonwidgetized.ui.repository.api.a"),t);
                     }else{stop("Native history model unsupported · open history");return;}
                     fetch(run,params);
@@ -248,8 +248,8 @@ public final class NativeHistorySync{
             // Stock BaseApiVMImpl suspend operation calls repository interface i().
             // Its o.x implementation runs F()/z() to prepare native request body
             // before reaching y(). Alpha 9 skipped this entire preparation.
-            Method request=type("com.blinkit.commonwidgetized.core.repository.o").getMethod("i",type(PARAM),type("com.blinkit.commons.core.models.CacheParams"),boolean.class,type("kotlin.coroutines.d"));
-            Method runner=type("kotlinx.coroutines.b0").getMethod("D",function);
+            Method request=type("com.blinkit.commonwidgetized.core.repository.m").getMethod("i",type(PARAM),type("com.blinkit.commons.core.models.CacheParams"),boolean.class,type("kotlin.coroutines.e"));
+            Method runner=type("kotlinx.coroutines.a0").getMethod("C",function);
             Object operation=identityProxy(function,(p,m,args)->{
                 run.workerStage="Native coroutine invoked";
                 if(!"G".equals(m.getName())||args==null||args.length!=2||!impl.isInstance(args[1]))throw new IllegalStateException();

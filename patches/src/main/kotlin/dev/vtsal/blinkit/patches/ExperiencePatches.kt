@@ -209,7 +209,8 @@ val inAppIconPicker = patch(
             // New disabled aliases are deliberately distinct from the stock aliases recolored by Custom app icon.
             val gallery = GalleryAssets.names.map { "PATCH_" + it.uppercase(java.util.Locale.ROOT) to "@drawable/community_icon_$it" }
             val stockOptions = listOf("PATCH_HFS" to "@mipmap/ic_launcher_hfs", "PATCH_CHRISTMAS" to "@mipmap/ic_launcher_christmas")
-            (stockOptions + gallery).forEach { (id, iconResource) ->
+            val recovery = listOf("DIWALI" to "@mipmap/ic_launcher", "PATCH_DIWALI" to "@mipmap/ic_launcher")
+            (stockOptions + gallery + recovery).forEach { (id, iconResource) ->
                 check(originals.none { it.getAttributeNS(NS, "name") == "$PKG.$id" })
                 val alias = manifest.createElement("activity-alias")
                 alias.setAttributeNS(NS, "android:name", "$PKG.$id")

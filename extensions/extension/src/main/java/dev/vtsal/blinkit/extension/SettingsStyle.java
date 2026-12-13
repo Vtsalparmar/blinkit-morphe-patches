@@ -15,9 +15,9 @@ import android.widget.TextView;
 final class SettingsStyle {
     private SettingsStyle(){}
     private static final class AppearanceMethods {
-        static final java.lang.reflect.Method FOLLOW=find("b0"),DARK=find("a0");
+        static final java.lang.reflect.Method FOLLOW=find("S"),DARK=find("R");
         private static java.lang.reflect.Method find(String name){
-            try{return Class.forName("org.chromium.support_lib_boundary.util.b").getMethod(name);}
+            try{return Class.forName("com.zomato.android.zmediakit.utils.a").getMethod(name);}
             catch(ReflectiveOperationException|RuntimeException|LinkageError e){return null;}
         }
     }

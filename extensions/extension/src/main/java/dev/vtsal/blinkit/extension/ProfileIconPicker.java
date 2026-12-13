@@ -29,7 +29,7 @@ import java.util.List;
 public final class ProfileIconPicker {
     // Preserve old preference indices for upgrades, but never display the
     // duplicate patch-selected DEFAULT or synthetic seasonal aliases.
-    private static final String[] LEGACY={"DEFAULT","DEFAULT","HFS","DIWALI",
+    private static final String[] LEGACY={"DEFAULT","DEFAULT","HFS","DEFAULT",
         "PATCH_MIDNIGHT","PATCH_GROCERY","PATCH_ROSE","PATCH_FESTIVE"};
     private static final String[] COMMUNITY={"PATCH_MIDNIGHT","PATCH_GROCERY","PATCH_ROSE","PATCH_FESTIVE"};
     private static final String[] COMMUNITY_LABEL={"Midnight Gold","Grocery Classic","Rose Minimal","Festive Glow"};
@@ -45,6 +45,7 @@ public final class ProfileIconPicker {
     private static String choice(Context c){
         SharedPreferences p=prefs(c);
         String saved=p.getString("alias",null);
+        if("DIWALI".equals(saved)||"PATCH_DIWALI".equals(saved))return "DEFAULT";
         if(saved!=null)return saved;
         int n=p.getInt("choice",0);
         return n>=0&&n<LEGACY.length?LEGACY[n]:"DEFAULT";
@@ -85,7 +86,7 @@ public final class ProfileIconPicker {
         // Keep the three verified original aliases and older community choices
         // discoverable even if a device's query omits a disabled alias.
         List<String> known=new ArrayList<>();
-        java.util.Collections.addAll(known,"DEFAULT","HFS","DIWALI","PATCH_HFS","PATCH_DIWALI");
+        java.util.Collections.addAll(known,"DEFAULT","HFS","CHRISTMAS","PATCH_HFS","PATCH_CHRISTMAS","DIWALI","PATCH_DIWALI");
         java.util.Collections.addAll(known,COMMUNITY);
         for(String alias:known)if(!result.containsKey(alias))try{
             ActivityInfo info=pm.getActivityInfo(component(c,alias),PackageManager.MATCH_DISABLED_COMPONENTS);
@@ -110,7 +111,7 @@ public final class ProfileIconPicker {
         for(int n=0;n<COMMUNITY.length;n++)
             if(available.containsKey(COMMUNITY[n]))result.add(new Choice(COMMUNITY[n],COMMUNITY_LABEL[n]));
         List<String> stock=new ArrayList<>();
-        for(String a:available.keySet())if(!a.startsWith("PATCH_"))stock.add(a);
+        for(String a:available.keySet())if(!a.startsWith("PATCH_")&&!"DIWALI".equals(a))stock.add(a);
         stock.sort((a,b)->"DEFAULT".equals(a)?("DEFAULT".equals(b)?0:-1):"DEFAULT".equals(b)?1:a.compareTo(b));
         // Only actual official launcher aliases present in this APK appear here.
         // Future seasonal aliases appear automatically when a compatible APK includes them.

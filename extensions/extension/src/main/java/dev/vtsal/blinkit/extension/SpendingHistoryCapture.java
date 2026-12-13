@@ -32,7 +32,7 @@ public final class SpendingHistoryCapture {
     private static Object call(Object obj,String name)throws ReflectiveOperationException{return obj.getClass().getMethod(name).invoke(obj);}
     private static boolean accountCurrent(){
         try{
-            Object prefs=Class.forName("com.google.android.gms.common.signatureverification.b").getMethod("I").invoke(null);
+            Object prefs=Class.forName("com.bumptech.glide.f").getMethod("M").invoke(null);
             Object raw=prefs.getClass().getMethod("d",String.class,String.class).invoke(prefs,"cell","");
             if(!(raw instanceof String)||((String)raw).isEmpty()){clear();account=null;return false;}
             MessageDigest md=MessageDigest.getInstance("SHA-256");md.update(SALT);
@@ -74,7 +74,7 @@ public final class SpendingHistoryCapture {
             String mode=((Enum<?>)request).name();
             boolean next="PAGINATED".equals(mode);
             if(!next&&!"DEFAULT".equals(mode)&&!"REFRESH".equals(mode))return;
-            if(Boolean.FALSE.equals(call(page,"jx")))return;
+            if(Boolean.FALSE.equals(call(page,"ix")))return;
             Object response=call(page,compose?"b":"d");
             if(response==null)return;
             Object items=call(response,compose?"d":"q");
@@ -115,7 +115,7 @@ public final class SpendingHistoryCapture {
         String p=page.getClass().getName();
         boolean compose=PAGE_V2.equals(p);
         if(!compose&&!PAGE_V1.equals(p))return null;
-        if(Boolean.FALSE.equals(call(page,"jx")))return null;
+        if(Boolean.FALSE.equals(call(page,"ix")))return null;
         Object response=call(page,compose?"b":"d");
         Object items=response==null?null:call(response,compose?"d":"q");
         if(!(items instanceof List))return null;
@@ -135,7 +135,7 @@ public final class SpendingHistoryCapture {
             else unique.put(row.id,merged);
         }
         for(String id:conflicts)unique.remove(id);
-        return new ParsedPage(new ArrayList<>(unique.values()),source,scan.unknown+conflicts.size()+(scan.truncated?1:0),scan.shapes,call(page,"S4"));
+        return new ParsedPage(new ArrayList<>(unique.values()),source,scan.unknown+conflicts.size()+(scan.truncated?1:0),scan.shapes,call(page,"P4"));
     }
     private static SpendingLedger.Row structured(Object id,Object date,Object amount,Object status){
         OrderCardPolicy.Evidence e=new OrderCardPolicy.Evidence();

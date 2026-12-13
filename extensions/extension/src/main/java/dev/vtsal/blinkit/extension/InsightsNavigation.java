@@ -46,7 +46,7 @@ public final class InsightsNavigation {
         if(!TAB.equals(v.getClass().getName()))return false;
         Object model=field(v,"c");
         if(model==null)return false;
-        for(String method:new String[]{"u2","w2"}){
+        for(String method:new String[]{"w2","y2"}){
             Object state=model.getClass().getMethod(method).invoke(model);
             if(state==null)continue;
             Object text=state.getClass().getMethod("getTitle").invoke(state);
@@ -261,7 +261,7 @@ public final class InsightsNavigation {
                     selectedStock=v;
                     Object title=field(field(v,"b"),"b");
                     if(title instanceof View){nativeSelectedText=titleColor((View)title);nativeSelectedWeight=titleWeight((View)title);nativeSelectedFamily=titleFamily((View)title);}
-                    Object previous=field(v,"f"),normal=model.getClass().getMethod("w2").invoke(model);
+                    Object previous=field(v,"f"),normal=model.getClass().getMethod("y2").invoke(model);
                     if(previous!=null&&normal!=null){visualStates.put(v,previous);visual(v,normal);}
                 }
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}

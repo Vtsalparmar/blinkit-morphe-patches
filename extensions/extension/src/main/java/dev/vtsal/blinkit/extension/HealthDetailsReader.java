@@ -47,7 +47,7 @@ final class HealthDetailsReader {
         for(String t:words(x))if(t.equals("similar products")||t.equals("you may also like")||t.equals("frequently bought together")||t.equals("recommended products"))return true;
         String type=str(get(x,"type"));return type.contains("recommend")||type.contains("similar")||type.contains("product_rail");
     }
-    private static final class Walker{
+    private static class Walker{
         int budget=900;boolean overflow;final Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<>());
         boolean enter(Object x,int depth){
             if(x==null||x instanceof CharSequence||x instanceof Number||x instanceof Boolean||(!model(x)&&!(x instanceof Map)&&!(x instanceof List)))return false;
@@ -152,7 +152,7 @@ final class HealthDetailsReader {
         }
         void visit(Object x,int depth){
             if(!enter(x,depth)||boundary(x))return;
-            if(x instanceof List){for(Object y:list(x))visit(y,depth+1);return;}
+            if(x instanceof List){for(Object y:list(x)){if(sectionEnd(y,0))break;visit(y,depth+1);}return;}
             Set<String> ws=words(x);Set<String> labels=new LinkedHashSet<>(),amounts=new LinkedHashSet<>();
             for(String w:ws){
                 Matcher m=PAIR.matcher(w);if(m.matches())put(m.group(1),m.group(2));

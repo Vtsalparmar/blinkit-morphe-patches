@@ -39,11 +39,11 @@ final class NativeNutritionFetch {
         AtomicBoolean finished=new AtomicBoolean();
         Runnable timeout=()->{if(finished.compareAndSet(false,true))callback.done(null,"Nutrition request timed out");};
         try{
-            if(!allowed(params)){callback.done(null,"Native nutrition route not supported");return;}
             MAIN.postDelayed(timeout,12000);
             IO.execute(()->{
                 HealthScorePolicy.Result r=null;String status="Native nutrition response not recognized";
                 try{
+                    if(!allowed(params))throw new IllegalArgumentException("Unsupported native route");
                     Class<?> param=type(PARAM);
                     Object prepared=type("com.blinkit.quickdelivery.common.helpers.e").getMethod("h",param).invoke(null,params);
                     prepared=type("com.blinkit.commonwidgetized.ui.utils.e").getMethod("e",param).invoke(null,prepared);
@@ -64,7 +64,7 @@ final class NativeNutritionFetch {
                         try{return request.invoke(repo,requestParams,null,false,a[1]);}catch(InvocationTargetException e){throw e.getCause();}
                     });
                     Object response=type("kotlinx.coroutines.a0").getMethod("C",fn).invoke(null,op);
-                    r=HealthDetailsReader.fromResponse(response);
+                    r=HealthDetailsReader.withIngredients(HealthDetailsReader.fromResponse(response),HealthDetailsReader.ingredients(response));
                     if(r!=null&&r.rated())status="Native nutrition 100 g table read";
                 }catch(Exception|LinkageError e){status="Native nutrition read failed";}
                 final HealthScorePolicy.Result result=r;final String message=status;

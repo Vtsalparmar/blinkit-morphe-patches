@@ -66,6 +66,8 @@ public class HealthDetailsReaderTest{
         HealthDetailsReader.Outcome noScore=HealthDetailsReader.fromPrimary(Arrays.asList(action(ingredientsOnly)));
         check(noScore.result!=null&&!noScore.result.rated()&&noScore.result.reasons.length==2);
         check(HealthScoreReader.foodTitle("Happilo Premium Cranberry Date Bites"));
+        Object pane=m("inline_panes",Arrays.asList(nativeRoute));
+        check(HealthDetailsReader.fromPage(pane,Collections.emptyList()).result.score==25);
         System.out.println("Native details payload, exact 100 g selection, updater ID and screenshot nutrition fixture passed");
     }
 }

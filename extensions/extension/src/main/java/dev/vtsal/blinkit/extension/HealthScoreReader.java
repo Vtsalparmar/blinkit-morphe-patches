@@ -88,7 +88,7 @@ final class HealthScoreReader {
     private static List<?> items(Object x){Object v=field(x,"items");return v instanceof List?(List<?>)v:Collections.emptyList();}
     private static String textField(Object x,String f){Object v=field(x,f);if(v instanceof String)return (String)v;return text(v);}
     private static final Set<String> FOOD_TYPES=new HashSet<>(Arrays.asList(
-        "makhana","roasted makhana","banana chips","fox nuts","snacks","namkeens","dry fruits, nuts & seeds","namkeen & mixtures","bhujia & mixtures","namkeen snacks","namkeen","bhujia","chips & wafers","potato chips","chips","nachos","popcorn","papad & fryums","healthy snacks",
+        "fruits & vegetables","dairy & breakfast","bakery & biscuits","snacks & munchies","sweet tooth","atta, rice & dal","dry fruits, masala & oil","sauces & spreads","chicken, meat & fish","cold drinks & juices","tea, coffee & health drinks","instant & frozen food","makhana","roasted makhana","banana chips","fox nuts","snacks","namkeens","dry fruits, nuts & seeds","namkeen & mixtures","bhujia & mixtures","namkeen snacks","namkeen","bhujia","chips & wafers","potato chips","chips","nachos","popcorn","papad & fryums","healthy snacks",
         "biscuits","cookies","biscuits & cookies","crackers","rusk","bread","breads & buns","cakes","cake","bakery","breakfast cereals","oats","rolled oats","muesli","granola","corn flakes",
         "peanut butter","nut butter","jam","jams & spreads","honey","chocolate","chocolates","candy","sweets","indian sweets","ice cream","frozen desserts","desserts",
         "rice","atta","wheat flour","flour","poha","sooji","dalia","dal","pulses","lentils","millets","grains","dry fruits","nuts","seeds","dry fruits & nuts",
@@ -232,7 +232,7 @@ final class HealthScoreReader {
         }
         Scan s=new Scan();s.visit(scoped,0);
         HealthScorePolicy.Result result=s.overflow||s.result==null?HealthScorePolicy.unavailable():s.result;
-        HealthDetailsReader.Outcome details=HealthDetailsReader.fromPrimary(scoped);
+        HealthDetailsReader.Outcome details=HealthDetailsReader.fromPage(response,scoped);
         if(details.result!=null&&(details.result.rated()||!result.rated()))result=details.result;
         return HealthRawCapture.merge(response,new PageInfo(!category.unknown&&(food||details.nutritionRoute||details.result!=null&&details.result.rated()),ids,result,details.status,details.params));
     }

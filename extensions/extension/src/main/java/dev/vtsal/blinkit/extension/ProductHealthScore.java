@@ -26,6 +26,8 @@ import android.widget.TextView;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.util.WeakHashMap;
+import java.util.concurrent.*;
+import android.os.SystemClock;
 
 /** PDP-only, per native view-model state. No network, persistence, or product identifiers.
  * Reserve native RecyclerView item-decoration space below the actual visible
@@ -48,8 +50,14 @@ public final class ProductHealthScore {
     private static final String TAG="BlinkitHealthScore";
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final WeakHashMap<Object,State> STATES=new WeakHashMap<>();
+    private static final ThreadPoolExecutor PARSER=new ThreadPoolExecutor(1,1,20,TimeUnit.SECONDS,
+        new ArrayBlockingQueue<>(4),r->{Thread t=new Thread(r,"BlinkitNutrition");t.setDaemon(true);t.setPriority(Thread.MIN_PRIORITY);return t;});
+    static { PARSER.allowCoreThreadTimeOut(true); }
+    private static boolean background(Runnable work){
+        try{PARSER.execute(work);return true;}catch(RejectedExecutionException ex){return false;}
+    }
     private static volatile String lastCheck="Not checked yet";
-    public static String status(){return "HS10 · "+layoutStatus+" · "+responseStatus+" · "+sheetStatus+" · "+headerStatus+" · "+HealthRawCapture.status();}
+    public static String status(){return "HS11 · "+layoutStatus+" · "+responseStatus+" · "+sheetStatus+" · "+headerStatus;}
     private static String sheetStatus="Native sheet not opened",headerStatus="Header not scanned";
     private ProductHealthScore(){}
     public static void captureRaw(Object json){if(RuntimePreferences.enabled("health_score"))HealthRawCapture.capture(json);}
@@ -65,22 +73,13 @@ public final class ProductHealthScore {
         if(!exact(vm,VM)||!fullRequest(mode))return;
         main(()->{State s=state(vm);s.info=null;s.resetProduct();s.schedule();responseStatus="Checking product";});
     }
-    /** Called only on the stock base response delivery, including deferred carousel pages. */
+    /** Enqueue optional work without blocking the native page delivery. */
     public static void receive(Object vm,Object mode,Object page){
-        if(!exact(vm,VM)||!fullRequest(mode))return;
-        HealthScoreReader.PageInfo parsed=null;
-        try{parsed=HealthScoreReader.inspect(page);}
-        catch(RuntimeException|LinkageError ignored){}
-        final HealthScoreReader.PageInfo info=parsed;
-        main(()->{State s=state(vm);s.info=info;
-            responseStatus=info==null?"Response not recognized":
-                info.result!=null&&info.result.rated()?"Complete 100 g label":info.detailsStatus;
-            s.schedule();Log.d(TAG,responseStatus);});
+        if(!exact(vm,VM)||!fullRequest(mode)||!RuntimePreferences.enabled("health_score"))return;
+        main(()->state(vm).submit(page,false));
     }
-    /** Read the actual response delivered to the visible PDP fragment, after
-     * the native transformation pipeline. Pre-delivery hook remains useful
-     * for details actions stripped by the transformer. */
     public static void receiveRendered(Object fragment,Object mode,Object response){
+        if(!RuntimePreferences.enabled("health_score"))return;
         if(!exact(fragment,FRAGMENT)){
             if(inherits(fragment,"com.blinkit.commonwidgetized.ui.ui.view.dialog.fragment.CwFragmentForDialog"))receiveNativeDetails(fragment,response);
             return;
@@ -88,20 +87,7 @@ public final class ProductHealthScore {
         if(!fullRequest(mode))return;
         try{
             Object vm=fragment.getClass().getMethod("w5").invoke(fragment);
-            if(!exact(vm,VM))return;
-            HealthScoreReader.PageInfo rendered=HealthScoreReader.inspectResponse(response);
-            if(rendered==null)return;
-            main(()->{
-                State s=state(vm);
-                // Do not overwrite an earlier complete table with a transformed
-                // response that no longer includes the detail payload.
-                if(s.info==null||s.info.result==null||!s.info.result.rated()||rendered.result.rated()){
-                    if(s.info!=null&&s.info.detailsParams!=null&&rendered.detailsParams==null)s.boundParams=s.info.detailsParams;
-                    s.info=rendered;
-                }
-                responseStatus=s.info.result!=null&&s.info.result.rated()?"Complete 100 g label":s.info.detailsStatus;
-                s.schedule();
-            });
+            if(exact(vm,VM))main(()->state(vm).submit(response,true));
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
     private static android.app.Activity activity(Context c){
@@ -132,9 +118,13 @@ public final class ProductHealthScore {
             if(!(root instanceof ViewGroup))return;
             final ViewGroup view=(ViewGroup)root;
             final android.app.Activity owner=activity(view.getContext());if(owner==null)return;
-            HealthScorePolicy.Result result=HealthDetailsReader.fromResponse(response);
-            Set<String> names=HealthDetailsReader.headerNames(response);
-            if(result!=null&&result.rated()&&!names.isEmpty())main(()->acceptDetails(owner,names,result));
+            background(()->{
+                try{
+                    HealthScorePolicy.Result result=HealthDetailsReader.withIngredients(HealthDetailsReader.fromResponse(response),HealthDetailsReader.ingredients(response));
+                    Set<String> names=HealthDetailsReader.headerNames(response);
+                    if(result!=null&&!names.isEmpty())main(()->acceptDetails(owner,names,result));
+                }catch(RuntimeException|LinkageError ignored){}
+            });
             // Last-resort native view binding path: only on the actual nutrition
             // sheet, after its renderer binds the selected 100 g toggle.
             if(inherits(fragment,"com.blinkit.quickdelivery.ui.screens.nutritionalInfo.NutritionalInfoSheetPageFragment")){
@@ -147,16 +137,21 @@ public final class ProductHealthScore {
     public static void observeNativeSheet(Object context,Object sheet){
         try{
             if(!RuntimePreferences.enabled("health_score"))return;
-            HealthDetailsReader.Outcome out=HealthDetailsReader.fromTypedSheet(sheet);
-            if(!out.nutritionRoute)return;
-            main(()->sheetStatus=out.status+(out.params==null?" · inline":" · has native params"));
-            if(out.result==null||!out.result.rated()||!(context instanceof Context))return;
+            if(!(context instanceof Context))return;
             android.app.Activity owner=activity((Context)context);
             if(owner==null)return;
-            Set<String> names=HealthDetailsReader.headerNames(HealthDetailsReader.get(sheet,"data"));
-            if(names.isEmpty())names=HealthDetailsReader.headerNames(HealthDetailsReader.get(sheet,"response"));
-            final Set<String> matched=names;
-            if(!matched.isEmpty())main(()->acceptDetails(owner,matched,out.result));
+            background(()->{
+                try{
+                    HealthDetailsReader.Outcome out=HealthDetailsReader.fromTypedSheet(sheet);
+                    if(!out.nutritionRoute)return;
+                    main(()->sheetStatus=out.status+(out.params==null?" · inline":" · has native params"));
+                    if(out.result==null)return;
+                    Set<String> names=HealthDetailsReader.headerNames(HealthDetailsReader.get(sheet,"data"));
+                    if(names.isEmpty())names=HealthDetailsReader.headerNames(HealthDetailsReader.get(sheet,"response"));
+                    final Set<String> matched=names;
+                    if(!matched.isEmpty())main(()->acceptDetails(owner,matched,out.result));
+                }catch(RuntimeException|LinkageError ignored){}
+            });
         }catch(RuntimeException|LinkageError ignored){sheetStatus="Native sheet read failed";}
     }
     private static void acceptDetails(android.app.Activity owner,Set<String> names,HealthScorePolicy.Result result){
@@ -182,7 +177,7 @@ public final class ProductHealthScore {
         final WeakReference<ViewGroup> root;final WeakReference<android.app.Activity> owner;
         boolean closed,queued;
         DetailsWatch(ViewGroup root,android.app.Activity owner){this.root=new WeakReference<>(root);this.owner=new WeakReference<>(owner);}
-        @Override public void onGlobalLayout(){ViewGroup r=root.get();if(r!=null&&!closed&&!queued){queued=true;r.post(this);}}
+        @Override public void onGlobalLayout(){ViewGroup r=root.get();if(r!=null&&!closed&&!queued){queued=true;r.postDelayed(this,160);}}
         @Override public void run(){
             queued=false;ViewGroup r=root.get();android.app.Activity a=owner.get();
             if(closed||r==null||a==null||!r.isAttachedToWindow()){close();return;}
@@ -356,10 +351,11 @@ public final class ProductHealthScore {
             if(key.equals("calorie content"))calorieHint=true;
             if(key.equals("protein content"))proteinHint=true;
             if(key.equals("diet preference")||key.equals("sugar profile"))dietHint=true;
+            if(key.equals("calorie content")||key.equals("protein content")||key.equals("no added sugar"))dietaryHint=true;
             if(key.equals("flavour")||key.equals("flavor"))flavourHint=true;
             if(key.equals("shelf life"))shelfHint=true;
             if(HealthScoreReader.foodTitle(s))edibleTitle=true;
-            if(edibleTitle&&(dietaryHint||flavourHint&&shelfHint||dietHint)||calorieHint&&proteinHint)food=true;
+            if(edibleTitle&&(dietaryHint||flavourHint&&shelfHint||dietHint)||calorieHint&&proteinHint||dietHint&&shelfHint)food=true;
             if(key.equals("type")||key.equals("category")||key.equals("product type")){
                 // A small native attribute card may be implemented with a
                 // different view class. Still require a paired visible label
@@ -422,7 +418,7 @@ public final class ProductHealthScore {
         State s=DECORATIONS.get(rv);
         if(s==null||s.targetRow.get()!=row||s.targetRv.get()!=rv||nativeInsets==null||
             s.cardHeight<=0||!RuntimePreferences.enabled("health_score"))return;
-        if(position(row)!=s.targetPosition||!containsPrice(row,s.priceText,0,new int[]{160}))return;
+        if(position(row)!=s.targetPosition||!s.priceStillBound())return;
         s.baseBottom=nativeInsets.bottom;
         nativeInsets.bottom+=s.cardHeight;
     }
@@ -432,7 +428,7 @@ public final class ProductHealthScore {
         if(s==null||s.targetRv.get()!=rv||s.card==null||!RuntimePreferences.enabled("health_score"))return;
         View row=s.targetRow.get();
         if(row==null||row.getParent()!=rv||position(row)!=s.targetPosition||
-            !containsPrice(row,s.priceText,0,new int[]{160}))return;
+            !s.priceStillBound())return;
         try{
             Object lp=row.getLayoutParams(),rect=inheritedField(lp,LP,"b");
             if(!(rect instanceof Rect)||((Rect)rect).bottom<s.baseBottom+s.cardHeight)return;
@@ -449,7 +445,8 @@ public final class ProductHealthScore {
      * identity and text guards prevent any stale decoration on a reused row. */
     public static void beforeContainerBind(Object view){
         if(!(view instanceof View))return;
-        for(State s:STATES.values())if(s.targetRow.get()==view){s.schedule();break;}
+        if(Looper.myLooper()!=Looper.getMainLooper()||DECORATIONS.isEmpty())return;
+        for(State s:DECORATIONS.values())if(s.targetRow.get()==view){s.priceValidatedAt=0;s.schedule();break;}
     }
     private static final class State implements ViewTreeObserver.OnGlobalLayoutListener,ViewTreeObserver.OnScrollChangedListener{
         WeakReference<ViewGroup> root=new WeakReference<>(null),list=new WeakReference<>(null),targetRv=new WeakReference<>(null);
@@ -460,7 +457,52 @@ public final class ProductHealthScore {
         View card;Ring ring;ValueAnimator ringAnimator;int cardHeight,baseBottom,targetPosition=-1,knownTop=-1;
         String priceText="",shown="";
         boolean queued,registered,knownFood;Object fetchedParams,boundParams;long generation;
-        WeakReference<Object> examinedDetails=new WeakReference<>(null);
+        WeakReference<Object> examinedDetails=new WeakReference<>(null),lastResponse=new WeakReference<>(null);
+        boolean parsing;Object pendingResponse;boolean pendingRendered;long priceValidatedAt,lastScanAt;boolean cachedPriceValid;
+        void submit(Object response,boolean rendered){
+            if(response==null||!RuntimePreferences.enabled("health_score"))return;
+            Object key=rendered?response:HealthScoreReader.field(response,"response");
+            if(key==null)key=response;
+            if(lastResponse.get()==key)return;
+            lastResponse=new WeakReference<>(key);
+            pendingResponse=response;pendingRendered=rendered;
+            if(!parsing)startParse();
+        }
+        void startParse(){
+            if(pendingResponse==null)return;
+            final Object value=pendingResponse;final boolean rendered=pendingRendered;final long token=generation;
+            pendingResponse=null;parsing=true;
+            if(!background(()->{
+                HealthScoreReader.PageInfo data=null;
+                try{data=rendered?HealthScoreReader.inspectResponse(value):HealthScoreReader.inspect(value);}
+                catch(RuntimeException|LinkageError ignored){}
+                final HealthScoreReader.PageInfo parsed=data;
+                MAIN.post(()->{
+                    if(token!=generation)return;
+                    parsing=false;
+                    if(parsed!=null){
+                        if(info==null||!info.result.rated()||parsed.result.rated()){
+                            if(info!=null&&info.detailsParams!=null&&parsed.detailsParams==null)boundParams=info.detailsParams;
+                            info=parsed;
+                        }
+                        responseStatus=info.result.rated()?"Complete 100 g label":info.detailsStatus;
+                    }
+                    schedule();startParse();
+                });
+            })){
+                parsing=false;lastResponse.clear();responseStatus="Nutrition worker busy";
+                // Retry the latest pending response only while the same page is active.
+                pendingResponse=value;pendingRendered=rendered;
+                MAIN.postDelayed(()->{if(token==generation&&!parsing&&list.get()!=null)startParse();},500);
+            }
+        }
+        boolean priceStillBound(){
+            long now=SystemClock.uptimeMillis();
+            if(priceValidatedAt!=0&&now-priceValidatedAt<250)return cachedPriceValid;
+            View row=targetRow.get();
+            cachedPriceValid=row!=null&&containsPrice(row,priceText,0,new int[]{160});
+            priceValidatedAt=now;return cachedPriceValid;
+        }
         final Runnable update=()->{queued=false;try{render();}catch(RuntimeException|LinkageError ignored){remove();layoutStatus="Price layout unsupported";}};
         void bind(ViewGroup r,ViewGroup l){
             if(root.get()!=r||list.get()!=l){unbind();root=new WeakReference<>(r);list=new WeakReference<>(l);}
@@ -487,9 +529,9 @@ public final class ProductHealthScore {
         void schedule(){
             ViewGroup l=list.get();
             if(l==null||queued)return;
-            queued=true;if(!l.post(update))queued=false;
+            queued=true;if(!l.postDelayed(update,Math.max(100,240-(SystemClock.uptimeMillis()-lastScanAt))))queued=false;
         }
-        void resetProduct(){generation++;fetchedParams=null;boundParams=null;examinedDetails.clear();knownFood=false;knownTop=-1;detailResult=null;detailPrice="";remove();}
+        void resetProduct(){generation++;pendingResponse=null;parsing=false;lastResponse.clear();priceValidatedAt=0;lastScanAt=0;fetchedParams=null;boundParams=null;examinedDetails.clear();knownFood=false;knownTop=-1;detailResult=null;detailPrice="";remove();}
         void remove(){
             ViewGroup rv=targetRv.get();
             if(rv!=null&&DECORATIONS.get(rv)==this)DECORATIONS.remove(rv);
@@ -514,18 +556,25 @@ public final class ProductHealthScore {
         void render(){
             ViewGroup l=list.get(),r=root.get();
             if(l==null||r==null||!l.isAttachedToWindow()||!RuntimePreferences.enabled("health_score")){remove();return;}
+            lastScanAt=SystemClock.uptimeMillis();
             boolean modelFood=info!=null&&info.food;
             Scan scan=new Scan(l,modelFood||knownFood,knownTop);
             scan.visit(l,null,0,-1);
-            if(scan.nonFood){resetProduct();layoutStatus="Non-food or unsupported category";return;}
+            if(scan.nonFood){remove();knownFood=false;layoutStatus="Non-food or unsupported category";return;}
             if(scan.detailModel!=null&&examinedDetails.get()!=scan.detailModel){
                 examinedDetails=new WeakReference<>(scan.detailModel);
-                HealthDetailsReader.Outcome outcome=HealthDetailsReader.fromBoundDetails(scan.detailModel);
-                if(outcome.nutritionRoute||outcome.result!=null&&outcome.result.rated())knownFood=true;
-                if(outcome.params!=null)boundParams=outcome.params;
-                if(outcome.result!=null){detailResult=outcome.result;detailPrice="";responseStatus=outcome.status;}
-                else responseStatus=outcome.status;
-                if(knownFood&&!scan.food&&scan.price==null){scan=new Scan(l,true,knownTop);scan.visit(l,null,0,-1);}
+                final Object model=scan.detailModel;final long token=generation;
+                if(!background(()->{
+                    HealthDetailsReader.Outcome out;
+                    try{out=HealthDetailsReader.fromBoundDetails(model);}catch(RuntimeException|LinkageError ex){return;}
+                    MAIN.post(()->{
+                        if(token!=generation||examinedDetails.get()!=model)return;
+                        if(out.nutritionRoute||out.result!=null&&out.result.rated())knownFood=true;
+                        if(out.params!=null)boundParams=out.params;
+                        if(out.result!=null&&(detailResult==null||!detailResult.rated()||out.result.rated())){detailResult=out.result;detailPrice="";}
+                        responseStatus=out.status;schedule();
+                    });
+                }))examinedDetails.clear();
             }
             if(scan.food)knownFood=true;
             if(scan.price!=null||scan.food||scan.edibleTitle||scan.dietaryHint||scan.detailModel!=null)headerStatus="Food "+(scan.food||knownFood||modelFood?"yes":"unconfirmed")+", title "+scan.edibleTitle+", food attributes "+(scan.dietaryHint||scan.flavourHint&&scan.shelfHint)+", price "+(scan.price!=null)+", details model "+(scan.detailModel!=null);
@@ -541,17 +590,21 @@ public final class ProductHealthScore {
             Object params=boundParams!=null?boundParams:info==null?null:info.detailsParams;
             if(params!=null&&(detailResult==null||!detailResult.rated())&&(info==null||!info.result.rated())&&fetchedParams==null){
                 fetchedParams=params;long token=generation;String requestedPrice=scan.matchedPrice;
-                NativeNutritionFetch.fetch(fetchedParams,(result,status)->{
+                final Object requested=fetchedParams;
+                MAIN.postDelayed(()->{
+                    ViewGroup current=list.get();if(generation!=token||current==null||!current.isAttachedToWindow()||!RuntimePreferences.enabled("health_score"))return;
+                    NativeNutritionFetch.fetch(requested,(result,status)->{
                     if(generation!=token||!RuntimePreferences.enabled("health_score"))return;
                     responseStatus=status;
                     if(result!=null&&result.rated()){if(detailResult!=null)for(String reason:detailResult.reasons)if(reason.startsWith("Ingredients: "))result=HealthDetailsReader.withIngredients(result,reason);detailResult=result;detailPrice=requestedPrice;}
                     schedule();
-                });
+                    });
+                },650);
             }
             // A visible food attribute may establish eligibility even when the
             // response reader cannot recognize it; it does not invent nutrition.
             if(detailResult!=null&&!detailPrice.isEmpty()&&!detailPrice.equals(scan.matchedPrice)){detailResult=null;detailPrice="";}
-            HealthScorePolicy.Result result=detailResult!=null?detailResult:info!=null&&info.result!=null?info.result:HealthScorePolicy.unavailable();
+            HealthScorePolicy.Result result=detailResult!=null&&detailResult.rated()?detailResult:info!=null&&info.result!=null&&info.result.rated()?info.result:detailResult!=null?detailResult:info!=null&&info.result!=null?info.result:HealthScorePolicy.unavailable();
             String sig=result.signature()+":"+SettingsStyle.dark(t.rv.getContext())+":"+t.row.getWidth()+":"+scan.matchedPrice;
             if(targetRv.get()==t.rv&&targetRow.get()==t.row&&targetPosition==t.pos&&sig.equals(shown))return;
             remove();
@@ -562,7 +615,7 @@ public final class ProductHealthScore {
             if(cardHeight<=0){card=null;return;}
             card.layout(0,0,w,cardHeight);
             targetRv=new WeakReference<>(t.rv);targetRow=new WeakReference<>(t.row);
-            targetPosition=t.pos;priceText=scan.matchedPrice;shown=sig;displayResult=result;
+            targetPosition=t.pos;priceText=scan.matchedPrice;shown=sig;displayResult=result;priceValidatedAt=0;
             DECORATIONS.put(t.rv,this);
             if(result.rated()&&ValueAnimator.areAnimatorsEnabled()&&card instanceof ViewGroup){
                 View row=((ViewGroup)card).getChildAt(1);

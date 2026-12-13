@@ -14,8 +14,9 @@ final class HealthDetailsReader {
     private static final String PAGE="com.blinkit.commonwidgetized.ui.models.page.response.CwPageResponse";
     private static final String RESPONSE="com.blinkit.commonwidgetized.ui.models.response.CwResponse";
     private static final String TOGGLE="com.blinkit.commons.ui.ui.snippets.bTextToggleSnippet.BTextToggleSnippetData";
+    private static final Map<Class<?>,Map<String,Field>> FIELD_CACHE=new java.util.concurrent.ConcurrentHashMap<>();
     private static final Set<String> OPEN=new HashSet<>(Arrays.asList("open_bottom_sheet","open_bottom_sheet_v2","open_cw_dialog","open_cw_dialog_v2"));
-    private static final String[] CONTENT={"bottomContainerItems","expandedContainerItems","verticalTitles","horizontalItems","rightSubTitle1Data","rightSubTitle2Data","curatedChildItems","childItems","rows","rowData","itemsData","verticalTitlesData","subtitleItemsData","expandableSubtitles","bottomContainerData","middleContainerData","rightButton2Data","topRightButtonData","zTitleData","zSubtitleData","subtitleData2","expandedContainerData","expandableData","baseNutritionalData","headerTitle","rightTitleData","subtitle4Data","subtitle5Data","subtitle6Data","leftContainerData","rightContainerData","topContainer","bottomContainer","textData","item","items","snippets","data","expandedData","expandedContent","expandedContainerData","expandedStateContainer","curatedExpandedSnippets","itemsList","verticalSubtitles","verticalTitlesList","expandedVerticalTitlesList","subtitlesList","headerData","topContainerData","accordion","content","header","children","leftTitle","rightTitle","leftTitleData","rightTitleData","titleData","subtitleData","subtitle1Data","subtitle2Data","subtitle3Data","title","subtitle","subtitle1","subtitle2","subtitle3","bottomTitle","bottomSubtitle","rightSubtitle","rightSubTitleData","leftSubtitle","rightText","text","rightButtonData","rightButton","buttonData","button","collapsedButtonData","expandedButtonData"};
+    private static final String[] CONTENT={"inlinePanes","pageLevelComponents","attributeCollection","attributesData","bottomContainerItems","expandedContainerItems","verticalTitles","horizontalItems","rightSubTitle1Data","rightSubTitle2Data","curatedChildItems","childItems","rows","rowData","itemsData","verticalTitlesData","subtitleItemsData","expandableSubtitles","bottomContainerData","middleContainerData","rightButton2Data","topRightButtonData","zTitleData","zSubtitleData","subtitleData2","expandedContainerData","expandableData","baseNutritionalData","headerTitle","rightTitleData","subtitle4Data","subtitle5Data","subtitle6Data","leftContainerData","rightContainerData","topContainer","bottomContainer","textData","item","items","snippets","data","expandedData","expandedContent","expandedContainerData","expandedStateContainer","curatedExpandedSnippets","itemsList","verticalSubtitles","verticalTitlesList","expandedVerticalTitlesList","subtitlesList","headerData","topContainerData","accordion","content","header","children","leftTitle","rightTitle","leftTitleData","rightTitleData","titleData","subtitleData","subtitle1Data","subtitle2Data","subtitle3Data","title","subtitle","subtitle1","subtitle2","subtitle3","bottomTitle","bottomSubtitle","rightSubtitle","rightSubTitleData","leftSubtitle","rightText","text","rightButtonData","rightButton","buttonData","button","collapsedButtonData","expandedButtonData"};
     private static final String[] TEXT_FIELDS={"rightSubTitle1Data","rightSubTitle2Data","subtitleData2","zTitleData","zSubtitleData","headerTitle","subtitle4Data","subtitle5Data","subtitle6Data","title","titleData","leftTitle","leftTitleData","subtitle","subtitleData","subtitle1","subtitle1Data","subtitle2","subtitle2Data","subtitle3","subtitle3Data","rightTitle","rightTitleData","rightText","rightSubtitle","rightSubTitleData","leftSubtitle","bottomTitle","bottomSubtitle","text"};
     /** Native response wrappers hold an obfuscated Gson JsonElement. APK
      * repository helper calls serialization.gson.j.a().c(element, Type).
@@ -80,11 +81,19 @@ final class HealthDetailsReader {
             return null;
         }
         if(obj==null||!model(obj))return null;
-        for(Class<?> c=obj.getClass();c!=null&&c!=Object.class;c=c.getSuperclass()){
-            try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(obj);}
-            catch(NoSuchFieldException ignored){}catch(ReflectiveOperationException|RuntimeException|LinkageError e){return null;}
-        }
-        return null;
+        try{
+            Map<String,Field> fields=FIELD_CACHE.get(obj.getClass());
+            if(fields==null){
+                Map<String,Field> found=new HashMap<>();
+                for(Class<?> c=obj.getClass();c!=null&&modelClass(c);c=c.getSuperclass()){
+                    for(Field f:c.getDeclaredFields())if(!java.lang.reflect.Modifier.isStatic(f.getModifiers())&&!found.containsKey(f.getName())){
+                        try{f.setAccessible(true);found.put(f.getName(),f);}catch(RuntimeException ignored){}
+                    }
+                }
+                fields=found;if(FIELD_CACHE.size()<256)FIELD_CACHE.put(obj.getClass(),fields);
+            }
+            Field f=fields.get(name);return f==null?null:f.get(obj);
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError e){return null;}
     }
     private static boolean model(Object x){
         if(x==null)return false;String n=x.getClass().getName();
@@ -248,6 +257,18 @@ final class HealthDetailsReader {
         // The visible label is verified by the caller, before the primary price.
         for(String f:new String[]{"clickAction","actionItemData","secondaryClickActions","defaultClickAction","action","actions"})d.actions(get(x,f));
         d.find(x,0);
+        return finish(d);
+    }
+    static Outcome fromPage(Object response,List<?> rows){
+        Details d=new Details();int count=0;
+        for(Object item:rows){if(++count>18||boundary(item))break;d.find(item,0);}
+        Object panes=get(response,"inlinePanes");
+        if(!d.overflow&&panes instanceof List){
+            for(Object pane:list(panes)){
+                if(d.nutritionAction(pane))d.actions(pane);
+                else if(!boundary(pane))d.find(pane,0);
+            }
+        }
         return finish(d);
     }
     static Outcome fromPrimary(List<?> rows){

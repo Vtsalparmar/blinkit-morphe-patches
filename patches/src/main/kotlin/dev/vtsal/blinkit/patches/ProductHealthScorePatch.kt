@@ -16,8 +16,6 @@ private const val HEALTH_CW = "Lcom/blinkit/commonwidgetized/ui/ui/viewmodel/CwV
 private const val HEALTH_MODE = "Lcom/blinkit/commons/core/loadingoverlays/ApiRequestType;"
 private const val HEALTH_PAGE = "Lcom/blinkit/commonwidgetized/ui/models/page/response/CwPageResponse;"
 private const val HEALTH_EXT = "Ldev/vtsal/blinkit/extension/ProductHealthScore;"
-private object HealthRawPdp : Fingerprint(definingClass="Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/pdp/a;",name="a",
-    parameters=listOf("Lcom/google/gson/n;","Lkotlin/coroutines/e;"),returnType=HEALTH_PAGE)
 private object HealthNutritionAttach : Fingerprint(definingClass="Lcom/blinkit/quickdelivery/ui/screens/nutritionalInfo/NutritionalInfoSheetPageFragment;",name="A4",
     parameters=listOf("Landroid/os/Bundle;"),returnType="V")
 private object HealthDelivery : Fingerprint(definingClass=HEALTH_CW,name="rA",
@@ -53,17 +51,7 @@ val productHealthScore = patch(
     dependsOn(inAppIconPicker)
     extendWith("extensions/extension.mpe")
     execute {
-        // Raw PDP transformer: p1 contains Gson JsonElement before decoding,
-        // then holds the typed response after CHECK_CAST. The alternate
-        // transformed response uses v1, preserving the original in v2.
-        val raw=HealthRawPdp.method
-        check(raw.accessFlags==17 && raw.implementation?.registerCount==4)
-        val ri=checkNotNull(raw.implementation).instructions.toList()
-        check(ri.size==13 && ri[5].opcode==Opcode.CHECK_CAST &&
-            ri[10].opcode==Opcode.MOVE_RESULT_OBJECT && ri[11].opcode==Opcode.RETURN_OBJECT && ri[12].opcode==Opcode.RETURN_OBJECT)
-        raw.addInstructions(11,"invoke-static {v2, v1}, $HEALTH_EXT->carryRaw(Ljava/lang/Object;Ljava/lang/Object;)V")
-        raw.addInstructions(6,"invoke-static {p1}, $HEALTH_EXT->bindRaw(Ljava/lang/Object;)V")
-        raw.addInstructions(0,"invoke-static {p1}, $HEALTH_EXT->captureRaw(Ljava/lang/Object;)V")
+        // Raw transformer hook was not reached on device; remove it from the critical path.
         val nutritionAttach=HealthNutritionAttach.method
         check(nutritionAttach.accessFlags==17 && nutritionAttach.implementation?.registerCount==2)
         val na=checkNotNull(nutritionAttach.implementation).instructions.toList()

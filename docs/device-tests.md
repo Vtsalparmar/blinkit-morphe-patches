@@ -63,3 +63,6 @@ Target: Blinkit 18.45.1, build 280180451, ARM64-v8a APKM. Existing 18.44.0 appro
 
 ### 18.45.1 glass navigation selection regression
 Open Insights from Home, Order Again, Categories and Print. The existing native selection pill must spring to Insights; the prior tab must no longer retain the pill. Tap every native tab, use back, rapidly alternate tabs, and repeat with system animations disabled, dark theme and after rotation. Ensure native bar background, glass treatment, cart and other tabs are unchanged. The new hook feeds only the measured local View into the native spring geometry; it does not add a fake native tab or change selected models. Legacy indicator rendering is retained when glass mode is off. Device verification remains required.
+
+### Insights tap feedback regression
+Tap and hold Insights, release, cancel a drag outside its bounds, and alternate with native tabs. No independent rectangular or circular ripple/flash should appear on Insights; only the existing native moving selection pill should animate. Confirm touch and accessibility activation remain functional.

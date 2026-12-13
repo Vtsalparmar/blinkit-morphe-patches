@@ -70,3 +70,11 @@ assert "LEDGER.size()+parsed.rows.size()>HistorySyncPolicy.MAX_ROWS" in sources[
 assert "pages>=HistorySyncPolicy.MAX_PAGES" in sources["SpendingHistoryCapture.java"]
 assert "setAccessibilityHeading(true)" in settings
 print("Bounded history, coalesced dashboard refresh and settings accessibility guards passed")
+
+# Insights must not add a separate tap flash on top of the stock moving pill.
+local_tab = nav.split("static final class LocalTab extends FrameLayout", 1)[1]
+assert "RippleDrawable" not in nav
+assert "setBackground(null);" in local_tab and "setForeground(null);" in local_tab
+assert "setFocusable(true);setClickable(true);" in local_tab
+assert "t.performClick()" in nav and "t.setPressed(t.localGesture)" in nav
+print("Native-only selection feedback and preserved click/accessibility source guards passed")

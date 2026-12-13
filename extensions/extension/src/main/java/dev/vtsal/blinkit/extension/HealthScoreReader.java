@@ -144,13 +144,15 @@ final class HealthScoreReader {
         }
         return ids;
     }
-    private static Set<Integer> firstPrice(Object x,int depth,int[] limit){
+    private static Set<Integer> firstPrice(Object x,Category category,int depth,int[] limit){
         if(x==null||depth>5||--limit[0]<0)return Collections.emptySet();
         x=unwrap(x);
         Set<Integer> ids=priceGroup(x);if(!ids.isEmpty())return ids;
-        if(container(x))for(Object child:items(x)){
-            ids=firstPrice(child,depth+1,limit);if(!ids.isEmpty())return ids;
-        }
+        if(container(x)){
+            for(Object child:items(x)){
+                ids=firstPrice(child,category,depth+1,limit);if(!ids.isEmpty())return ids;
+            }
+        }else category(x,category,depth,limit);
         return Collections.emptySet();
     }
     static final class PageInfo{
@@ -171,9 +173,8 @@ final class HealthScoreReader {
         Set<Integer> ids=Collections.emptySet();int count=0;
         for(Object item:rows){
             if(++count>12||limit[0]<0)break;
-            ids=firstPrice(item,0,limit);
+            ids=firstPrice(item,category,0,limit);
             if(!ids.isEmpty())break;
-            category(item,category,0,limit);
         }
         boolean food=category.food&&!category.unknown&&limit[0]>=0;
         if(!food)return new PageInfo(false,ids,null);

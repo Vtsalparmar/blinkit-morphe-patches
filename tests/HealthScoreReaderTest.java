@@ -35,6 +35,9 @@ public class HealthScoreReaderTest{
         prices.items=Arrays.asList(price);
         HealthScoreReader.PageInfo food=HealthScoreReader.inspect(page(type,prices));
         check(food.food&&food.priceIds.contains(732917)&&!food.result.rated());
+        VerticalRvContainerData outer=new VerticalRvContainerData();outer.items=Arrays.asList(type,prices);
+        check(HealthScoreReader.inspect(page(outer)).food);
+        check(HealthScoreReader.inspect(page(outer)).priceIds.contains(732917));
         check(HealthScoreReader.inspect(page(type,prices,heading,fat,sat,sug,salt)).result.score==100);
         type.subtitle=text("Face wash");
         check(!HealthScoreReader.inspect(page(type,prices,heading,fat,sat,sug,salt)).food);

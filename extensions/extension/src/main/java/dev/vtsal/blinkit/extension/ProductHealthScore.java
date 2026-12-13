@@ -151,7 +151,7 @@ public final class ProductHealthScore {
             if(l==null||r==null||!l.isAttachedToWindow()||info==null||!info.food||
                 info.priceIds.isEmpty()||!RuntimePreferences.enabled("health_score")){remove();return;}
             LinearLayout a=find(l,0,new int[]{250});
-            if(a==null){remove();return;}
+            if(a==null){remove();lastCheck="Food confirmed; waiting for matching price view";return;}
             String sig=info.result.signature()+":"+SettingsStyle.dark(a.getContext());
             if(a==anchor.get()&&sig.equals(shown)&&card.get()!=null&&card.get().getParent()==a)return;
             remove();

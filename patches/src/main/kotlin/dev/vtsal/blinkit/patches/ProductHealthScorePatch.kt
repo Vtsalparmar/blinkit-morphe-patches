@@ -86,8 +86,9 @@ val productHealthScore = patch(
         val cc=checkNotNull(container.implementation).instructions.toList()
         check(cc.size==2 && cc[0].opcode==Opcode.IPUT_OBJECT && cc[1].opcode==Opcode.RETURN_VOID)
         container.addInstructions(0,"invoke-static {p0}, $HEALTH_EXT->beforeContainerBind(Ljava/lang/Object;)V")
-        // Add only on the fresh decor-inset calculation path, before the
-        // native cache is marked clean. Cached early-return paths stay intact.
+        // Add only on the fresh decor-inset calculation path. The loop
+        // branches to the original cache-clean instruction; hook after that
+        // instruction so both loop exits execute it. Cached returns stay intact.
         val inset=HealthInsets.method
         check(inset.accessFlags==17 && inset.implementation?.registerCount==12)
         val ic=checkNotNull(inset.implementation).instructions.toList()
@@ -96,13 +97,16 @@ val productHealthScore = patch(
         val dirty=(ic[ic.lastIndex-1] as? ReferenceInstruction)?.reference as? FieldReference
         check(ic[ic.lastIndex-1].opcode==Opcode.IPUT_BOOLEAN &&
             dirty?.definingClass=="Landroidx/recyclerview/widget/d1;" && dirty.name=="c")
-        inset.addInstructions(ic.lastIndex-1,"invoke-static {p0, p1, v2}, $HEALTH_EXT->reserve(Landroid/view/ViewGroup;Landroid/view/View;Landroid/graphics/Rect;)V")
-        // Read-only drawing in the reserved area after stock content/decorations.
+        inset.addInstructions(ic.lastIndex,"invoke-static {p0, p1, v2}, $HEALTH_EXT->reserve(Landroid/view/ViewGroup;Landroid/view/View;Landroid/graphics/Rect;)V")
+        // View.draw has already rendered children after its first super call.
+        // Hook there, not at the final return (a stock branch jumps to that return).
         val draw=HealthDraw.method
         check(draw.accessFlags==1 && draw.implementation?.registerCount==10)
         val dc=checkNotNull(draw.implementation).instructions.toList()
         check(dc.count{it.opcode==Opcode.RETURN_VOID}==1 && dc.last().opcode==Opcode.RETURN_VOID)
-        draw.addInstructions(dc.lastIndex,"invoke-static {p0, p1}, $HEALTH_EXT->drawRating(Landroid/view/ViewGroup;Landroid/graphics/Canvas;)V")
+        val superDraw=(dc.first() as? ReferenceInstruction)?.reference as? MethodReference
+        check(dc.first().opcode==Opcode.INVOKE_SUPER && superDraw?.definingClass=="Landroid/view/View;" && superDraw.name=="draw")
+        draw.addInstructions(1,"invoke-static {p0, p1}, $HEALTH_EXT->drawRating(Landroid/view/ViewGroup;Landroid/graphics/Canvas;)V")
         document("AndroidManifest.xml").use{markInstalled(it,"health_score")}
         installCallback("RuntimePreferences")
     }

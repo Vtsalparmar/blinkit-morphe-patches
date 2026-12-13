@@ -172,6 +172,24 @@ public final class ProductHealthScore {
             }
             String s=text(v);
             if(boundary(s)){stop=true;return;}
+            String key=HealthScorePolicy.clean(s);
+            if(key.equals("type")||key.equals("category")||key.equals("product type")){
+                // A small native attribute card may be implemented with a
+                // different view class. Still require a paired visible label
+                // and value in the same small ancestor, not a product name.
+                View at=v;
+                for(int n=0;n<3&&at.getParent() instanceof ViewGroup;n++){
+                    at=(View)at.getParent();
+                    ArrayList<String> words=new ArrayList<>();collectText(at,words,0);
+                    if(words.size()<2)continue;
+                    if(words.size()>4)break;
+                    for(int a=0;a+1<words.size();a++)if(key.equals(HealthScorePolicy.clean(words.get(a)))){
+                        if(HealthScoreReader.foodType(words.get(a+1)))food=true;else nonFood=true;
+                        break;
+                    }
+                    break;
+                }
+            }
             if(candidate!=null&&isPrice(s)&&!nonFood&&
                 (food||(modelFood&&(top==knownTop||knownTop<0&&top<=3)))&&
                 (knownTop<0||top==knownTop)&&candidate.valid()){
@@ -252,7 +270,7 @@ public final class ProductHealthScore {
         WeakReference<View> targetRow=new WeakReference<>(null);
         HealthScoreReader.PageInfo info;
         HealthScorePolicy.Result displayResult;
-        View card;int cardHeight,baseBottom,targetPosition=-1,knownTop=-1;
+        View card;Ring ring;ValueAnimator ringAnimator;int cardHeight,baseBottom,targetPosition=-1,knownTop=-1;
         String priceText="",shown="";
         boolean queued,registered,knownFood;
         final Runnable update=()->{queued=false;try{render();}catch(RuntimeException|LinkageError ignored){remove();layoutStatus="Price layout unsupported";}};
@@ -287,7 +305,8 @@ public final class ProductHealthScore {
         void remove(){
             ViewGroup rv=targetRv.get();
             if(rv!=null&&DECORATIONS.get(rv)==this)DECORATIONS.remove(rv);
-            targetRv.clear();targetRow.clear();card=null;displayResult=null;cardHeight=0;baseBottom=0;targetPosition=-1;priceText="";shown="";
+            if(ringAnimator!=null){ringAnimator.cancel();ringAnimator=null;}
+            ring=null;targetRv.clear();targetRow.clear();card=null;displayResult=null;cardHeight=0;baseBottom=0;targetPosition=-1;priceText="";shown="";
             dirty(rv);
         }
         void render(){
@@ -322,6 +341,17 @@ public final class ProductHealthScore {
             targetRv=new WeakReference<>(t.rv);targetRow=new WeakReference<>(t.row);
             targetPosition=t.pos;priceText=scan.matchedPrice;shown=sig;displayResult=result;
             DECORATIONS.put(t.rv,this);
+            if(result.rated()&&ValueAnimator.areAnimatorsEnabled()&&card instanceof ViewGroup){
+                View row=((ViewGroup)card).getChildAt(1);
+                if(row instanceof ViewGroup&&((ViewGroup)row).getChildAt(0) instanceof Ring){
+                    ring=(Ring)((ViewGroup)row).getChildAt(0);
+                    ring.progress=0f;ringAnimator=ValueAnimator.ofFloat(0f,result.score);
+                    ringAnimator.setDuration(420);
+                    ringAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                    ringAnimator.addUpdateListener(a->{if(ring!=null){ring.progress=(Float)a.getAnimatedValue();ViewGroup current=targetRv.get();if(current!=null)current.invalidate();}});
+                    ringAnimator.start();
+                }
+            }
             dirty(t.rv);
             layoutStatus="Food confirmed; reserved price row";
         }

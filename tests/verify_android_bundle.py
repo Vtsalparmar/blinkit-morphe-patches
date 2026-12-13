@@ -26,7 +26,7 @@ with zipfile.ZipFile(path) as archive:
                 "OptionalUpdatePatchKt", "OrderHistoryPatchKt", "PrivacyPatchesKt",
                 "SystemAppearancePatchKt"):
         assert ("Ldev/vtsal/blinkit/patches/" + cls + ";").encode() in dex, cls
-    for marker in (b"com.grofers.customerapp", b"18.44.0"):
+    for marker in (b"com.grofers.customerapp", b"18.45.1"):
         assert marker in dex, marker
     assert ("morphe blinkit " + version).encode() in ext, "Settings version"
     print("Android patch DEX and extension verified:", len(dex), len(ext))

@@ -59,9 +59,9 @@ val productHealthScore = patch(
         val raw=HealthRawPdp.method
         check(raw.accessFlags==17 && raw.implementation?.registerCount==4)
         val ri=checkNotNull(raw.implementation).instructions.toList()
-        check(ri.size==12 && ri[5].opcode==Opcode.CHECK_CAST &&
-            ri[9].opcode==Opcode.MOVE_RESULT_OBJECT && ri[10].opcode==Opcode.RETURN_OBJECT && ri[11].opcode==Opcode.RETURN_OBJECT)
-        raw.addInstructions(10,"invoke-static {v2, v1}, $HEALTH_EXT->carryRaw(Ljava/lang/Object;Ljava/lang/Object;)V")
+        check(ri.size==13 && ri[5].opcode==Opcode.CHECK_CAST &&
+            ri[10].opcode==Opcode.MOVE_RESULT_OBJECT && ri[11].opcode==Opcode.RETURN_OBJECT && ri[12].opcode==Opcode.RETURN_OBJECT)
+        raw.addInstructions(11,"invoke-static {v2, v1}, $HEALTH_EXT->carryRaw(Ljava/lang/Object;Ljava/lang/Object;)V")
         raw.addInstructions(6,"invoke-static {p1}, $HEALTH_EXT->bindRaw(Ljava/lang/Object;)V")
         raw.addInstructions(0,"invoke-static {p1}, $HEALTH_EXT->captureRaw(Ljava/lang/Object;)V")
         val nutritionAttach=HealthNutritionAttach.method

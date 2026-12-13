@@ -25,11 +25,16 @@ final class HealthRawCapture {
     }
     static void bind(Object page){
         HealthDetailsReader.Outcome out=PENDING.get();PENDING.remove();
-        if(page!=null&&out!=null)put(page,out);
+        if(page!=null&&out!=null)bindPage(page,out);
     }
     static void carry(Object from,Object to){
         HealthDetailsReader.Outcome out=get(from);
-        if(to!=null&&out!=null)put(to,out);
+        if(to!=null&&out!=null)bindPage(to,out);
+    }
+    private static void bindPage(Object page,HealthDetailsReader.Outcome out){
+        put(page,out);
+        Object response=HealthDetailsReader.get(page,"response");
+        if(response!=null)put(response,out);
     }
     private static synchronized void put(Object page,HealthDetailsReader.Outcome out){
         for(int i=PAGES.size()-1;i>=0;i--){

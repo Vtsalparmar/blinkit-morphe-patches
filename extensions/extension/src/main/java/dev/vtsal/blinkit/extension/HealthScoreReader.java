@@ -196,8 +196,7 @@ final class HealthScoreReader {
         if(!is(page,PAGE)||!Boolean.TRUE.equals(field(page,"isSuccess")))return null;
         Object response=field(page,"response");
         if(!is(response,RESPONSE))return null;
-        PageInfo typed=inspectResponse(response);
-        return HealthRawCapture.merge(page,typed);
+        return inspectResponse(response);
     }
     static PageInfo inspectResponse(Object response){
         if(!is(response,RESPONSE))return null;
@@ -231,7 +230,7 @@ final class HealthScoreReader {
         HealthScorePolicy.Result result=s.overflow||s.result==null?HealthScorePolicy.unavailable():s.result;
         HealthDetailsReader.Outcome details=HealthDetailsReader.fromPrimary(scoped);
         if(details.result!=null&&details.result.rated())result=details.result;
-        return new PageInfo(!category.unknown&&(food||details.nutritionRoute||details.result!=null&&details.result.rated()),ids,result,details.status,details.params);
+        return HealthRawCapture.merge(response,new PageInfo(!category.unknown&&(food||details.nutritionRoute||details.result!=null&&details.result.rated()),ids,result,details.status,details.params));
     }
     static HealthScorePolicy.Result read(Object page){
         if(!is(page,PAGE)||!Boolean.TRUE.equals(field(page,"isSuccess")))return null;

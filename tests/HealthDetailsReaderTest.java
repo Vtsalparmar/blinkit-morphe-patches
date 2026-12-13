@@ -48,6 +48,13 @@ public class HealthDetailsReaderTest{
         check(HealthDetailsReader.fromRawPage(raw).result.score==25);
         Object related=m("is_success",true,"response",m("snippets",Arrays.asList(m("recommended_products",Arrays.asList(action(page))))));
         check(HealthDetailsReader.fromRawPage(related).result==null);
+        HealthRawCapture.capture(raw);
+        Object typedPage=new Object(),transformed=new Object();
+        HealthRawCapture.bind(typedPage);
+        HealthRawCapture.carry(typedPage,transformed);
+        HealthScoreReader.PageInfo unknown=new HealthScoreReader.PageInfo(false,Collections.emptySet(),HealthScorePolicy.unavailable(),"test",null);
+        check(HealthRawCapture.merge(transformed,unknown).result.score==25);
+        check(!HealthRawCapture.merge(new Object(),unknown).result.rated());
         System.out.println("Native details payload, exact 100 g selection, updater ID and screenshot nutrition fixture passed");
     }
 }

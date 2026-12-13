@@ -17,6 +17,19 @@ final class HealthDetailsReader {
     private static final Set<String> OPEN=new HashSet<>(Arrays.asList("open_bottom_sheet","open_bottom_sheet_v2","open_cw_dialog","open_cw_dialog_v2"));
     private static final String[] CONTENT={"items","snippets","data","expandedData","expandedContent","expandedContainerData","expandedStateContainer","curatedExpandedSnippets","itemsList","verticalSubtitles","verticalTitlesList","expandedVerticalTitlesList","subtitlesList","headerData","topContainerData","accordion","content","header","children","leftTitle","rightTitle","leftTitleData","rightTitleData","titleData","subtitleData","subtitle1Data","subtitle2Data","subtitle3Data","title","subtitle","subtitle1","subtitle2","subtitle3","bottomTitle","bottomSubtitle","rightSubtitle","rightSubTitleData","leftSubtitle","rightText","text","rightButtonData","rightButton","buttonData","button","collapsedButtonData","expandedButtonData"};
     private static final String[] TEXT_FIELDS={"title","titleData","leftTitle","leftTitleData","subtitle","subtitleData","subtitle1","subtitle1Data","subtitle2","subtitle2Data","subtitle3","subtitle3Data","rightTitle","rightTitleData","rightText","rightSubtitle","rightSubTitleData","leftSubtitle","bottomTitle","bottomSubtitle","text"};
+    /** Native response wrappers hold an obfuscated Gson JsonElement. APK
+     * repository helper calls serialization.gson.j.a().c(element, Type).
+     * Decode only an already-received details object; no requests/actions. */
+    private static Object materialize(Object x){
+        if(x==null||x instanceof Map||model(x))return x;
+        try{
+            Class<?> element=Class.forName("com.google.gson.n");
+            if(!element.isInstance(x))return x;
+            if(x.toString().length()>512000)return null;
+            Object gson=Class.forName("com.blinkit.base.utility.serialization.gson.j").getMethod("a").invoke(null);
+            return gson.getClass().getMethod("c",element,java.lang.reflect.Type.class).invoke(gson,x,Map.class);
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
+    }
     private static String snake(String n){return n.replaceAll("([a-z0-9])([A-Z])","$1_$2").toLowerCase(Locale.ROOT);}
     static Object get(Object obj,String name){
         if(obj instanceof Map){Map<?,?> m=(Map<?,?>)obj;return m.containsKey(name)?m.get(name):m.get(snake(name));}
@@ -65,13 +78,13 @@ final class HealthDetailsReader {
             if(x instanceof List){for(Object a:list(x))actions(a);return;}
             if(x==null||!HealthScoreReader.is(x,ACTION)&&!(x instanceof Map))return;
             String type=str(get(x,"actionType"));if(!OPEN.contains(type))return;
-            Object p=get(x,"actionData");if(p==null)return;
+            Object p=materialize(get(x,"actionData"));if(p==null)return;
             if(!(p instanceof Map)&&!p.getClass().getName().startsWith(BOTTOM)&&
                 !p.getClass().getName().startsWith("com.blinkit.commonwidgetized.ui.models.actions.dialog.OpenCwDialogData"))return;
-            Object data=get(p,"data"),wrapper=get(p,"response");
+            Object data=materialize(get(p,"data")),wrapper=materialize(get(p,"response"));
             if(data!=null)payloads.add(data);
             if(wrapper!=null){
-                Object body=get(wrapper,"data");
+                Object body=materialize(get(wrapper,"data"));
                 if(body!=null)payloads.add(body);
             }
             if(data==null&&wrapper==null&&get(p,"apiParams")!=null)remote=true;
@@ -110,7 +123,7 @@ final class HealthDetailsReader {
         for(int i=0;i<4&&x!=null;i++){
             if(get(x,"snippets") instanceof List)return x;
             if(Boolean.FALSE.equals(get(x,"isSuccess")))return null;
-            Object next=get(x,"response");if(next==null)next=get(x,"data");
+            Object next=materialize(get(x,"response"));if(next==null)next=materialize(get(x,"data"));
             if(next==x)return null;x=next;
         }
         return null;
@@ -208,7 +221,7 @@ final class HealthDetailsReader {
     }
     private static void updateIds(Object state,Set<String> ids){
         for(Object a:list(get(state,"actions"))){
-            Object d=get(a,"actionData");
+            Object d=materialize(get(a,"actionData"));
             for(Object id:list(get(d,"snippetListUpdaterIds")))if(id instanceof String&&((String)id).length()<=128)ids.add((String)id);
         }
     }

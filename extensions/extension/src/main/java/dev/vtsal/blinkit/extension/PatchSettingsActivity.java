@@ -78,7 +78,7 @@ public final class PatchSettingsActivity extends Activity {
         if(installed("cart_value")||installed("health_score")){
             section("Shopping");
             if(installed("cart_value"))toggle("Show live cart value","cart_value");
-            if(installed("health_score"))toggle("Show product health score","health_score","Show the label-based score on supported product pages.");
+            if(installed("health_score"))toggle("Show product health score","health_score","Label-based score on supported pages. Last check: "+ProductHealthScore.status());
         }
         if(installed("hide_district")||installed("spending_dashboard")){
             section("Navigation");

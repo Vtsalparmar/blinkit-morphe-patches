@@ -26,6 +26,11 @@ public class HealthScorePolicyTest{
         List<List<String>> split=rows("Nutritional information","Per 100 g");
         split.add(Arrays.asList("Total fat","3 g"));split.add(Arrays.asList("Saturated fat","1 g"));split.add(Arrays.asList("Total sugar","4 g"));split.add(Arrays.asList("Salt","0.2 g"));
         check(HealthScorePolicy.parse(split).score==100);
+        List<List<String>> bullets=rows("## Nutritional Information (Per 100 g)","• Energy: 456 kcal","• Protein: 7.1 g","• Total carbohydrates: 72.8 g","• Total sugars: 28.3 g","• Added sugars: 25.5 g","• Total fat: 15.3 g","• Saturated fat: 6.8 g","• Sodium: 357 mg");
+        check(HealthScorePolicy.parse(bullets).score==25);
+        List<List<String>> mixed=rows("Nutrition facts (per 100 g)","Fat 3 g","Saturated fat 1 g","Sugars 5 g");
+        mixed.add(Arrays.asList("Salt","0.2 g","0.8 g"));
+        check(!HealthScorePolicy.parse(mixed).rated());
         System.out.println("Nutrition threshold, missing data, section boundary, sodium conversion and mixed basis tests passed");
     }
 }

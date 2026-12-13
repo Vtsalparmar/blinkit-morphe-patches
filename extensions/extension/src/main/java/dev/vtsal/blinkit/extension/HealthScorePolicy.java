@@ -32,7 +32,7 @@ public final class HealthScorePolicy {
     public static Result unavailable(){return new Result(-1,"Not enough data",new String[]{"Complete values per 100 g needed"},new int[]{1});}
     static String clean(String raw){
         if(raw==null||raw.length()>4000)return "";
-        return raw.replace('\u00a0',' ').replace('\u202f',' ').replace("**","").replace("__","").trim().replaceAll("[ \\t]+"," ").toLowerCase(Locale.ROOT);
+        return raw.replace('\u00a0',' ').replace('\u202f',' ').replace("**","").replace("__","").trim().replaceFirst("^(?:[•*–-]\\s+|#{1,6}\\s+)","").replaceAll("[ \\t]+"," ").toLowerCase(Locale.ROOT);
     }
     private static boolean heading(String s){return HEADING.matcher(s).matches();}
     private static boolean basis(String s){return BASIS.matcher(s.replace("(","").replace(")","")).matches();}
@@ -95,7 +95,12 @@ public final class HealthScorePolicy {
                     section.add(line.replaceAll(":$","")+" "+lines.get(++i));continue;
                 }
                 if(section.add(line))continue;
-                if(OTHER_NUTRIENT.matcher(line).matches()){
+                // A second numeric cell (e.g. a serving column) cannot be
+                // silently treated as the end of an otherwise complete label.
+                if(AMOUNT.matcher(line).matches()||LABEL.matcher(line).matches()){
+                    section.invalid=true;continue;
+                }
+                if(OTHER_NUTRIENT.matcher(line.replaceAll("([:=]\\s*)<\\s*(?=\\d)","$1")).matches()){
                     if(i+1<lines.size()&&AMOUNT.matcher(lines.get(i+1)).matches())i++;
                     continue;
                 }

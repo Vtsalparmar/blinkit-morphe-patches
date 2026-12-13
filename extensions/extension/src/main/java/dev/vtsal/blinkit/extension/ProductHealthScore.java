@@ -27,6 +27,8 @@ public final class ProductHealthScore {
     private static final String TAG="BlinkitHealthScore";
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final WeakHashMap<Object,State> STATES=new WeakHashMap<>();
+    private static volatile String lastCheck="Not checked yet";
+    public static String status(){return lastCheck;}
     private ProductHealthScore(){}
     private static boolean exact(Object o,String s){return o!=null&&s.equals(o.getClass().getName());}
     private static void main(Runnable task){if(Looper.myLooper()==Looper.getMainLooper())task.run();else MAIN.post(task);}
@@ -46,7 +48,8 @@ public final class ProductHealthScore {
         catch(RuntimeException|LinkageError ignored){}
         final HealthScorePolicy.Result result=r;
         main(()->{State s=state(vm);s.result=result;s.render();
-            Log.d(TAG,result==null?"No recognized nutrition section":result.rated()?"Complete label recognized":"Incomplete or ambiguous label");});
+            lastCheck=result==null?"No supported nutrition section":result.rated()?"Complete nutrition label":"Incomplete or ambiguous nutrition label";
+            Log.d(TAG,lastCheck);});
     }
     public static void attach(Object fragment){
         if(!exact(fragment,FRAGMENT))return;
@@ -102,7 +105,7 @@ public final class ProductHealthScore {
                 // DEX ConstraintLayout.z0 verifies j is TOP-to-BOTTOM.
                 // Refuse unknown layout or an already altered top anchor.
                 Field top=w.getLayoutParams().getClass().getField("j");
-                if(top.getInt(w.getLayoutParams())!=t.getId())return;
+                if(top.getInt(w.getLayoutParams())!=t.getId()){lastCheck="Product layout not supported";return;}
                 newCard=create(r.getContext(),result);newCard.setId(View.generateViewId());
                 ViewGroup.LayoutParams p=(ViewGroup.LayoutParams)w.getLayoutParams().getClass().getConstructor(int.class,int.class).newInstance(-1,-2);
                 top.setInt(p,t.getId());
@@ -113,7 +116,7 @@ public final class ProductHealthScore {
             }catch(ReflectiveOperationException|RuntimeException|LinkageError e){
                 remove();
                 if(newCard!=null&&newCard.getParent()==r)r.removeView(newCard);
-                Log.d(TAG,"PDP layout unsupported");
+                lastCheck="Product layout not supported";Log.d(TAG,"PDP layout unsupported");
             }
         }
     }

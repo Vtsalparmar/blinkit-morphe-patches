@@ -30,6 +30,8 @@ public class HealthDetailsReaderTest{
         check(HealthScoreReader.foodTitle("MOM Roasted Flavoured Makhana Cheddar Cheese"));
         check(HealthScoreReader.foodTitle("Too Yumm Spicy Korean Banana Chips (No Palm Oil)"));
         check(!HealthScoreReader.foodTitle("Chocolate body wash"));
+        Object actionItem=m("title_data",text("View details"),"action_item_data",m("action_type","open_bottom_sheet_v2","action_data",m("config",m("page_type","nutritional_info_bottom_sheet"),"data",page)));
+        check(HealthDetailsReader.fromPrimary(Arrays.asList(m("rows",Arrays.asList(actionItem)))).result.score==25);
         System.out.println("Native details payload, exact 100 g selection, updater ID and screenshot nutrition fixture passed");
     }
 }

@@ -91,7 +91,10 @@ public final class ProductHealthScore {
                 State s=state(vm);
                 // Do not overwrite an earlier complete table with a transformed
                 // response that no longer includes the detail payload.
-                if(s.info==null||s.info.result==null||!s.info.result.rated()||rendered.result.rated())s.info=rendered;
+                if(s.info==null||s.info.result==null||!s.info.result.rated()||rendered.result.rated()){
+                    if(s.info!=null&&s.info.detailsParams!=null&&rendered.detailsParams==null)s.boundParams=s.info.detailsParams;
+                    s.info=rendered;
+                }
                 responseStatus=s.info.result!=null&&s.info.result.rated()?"Complete 100 g label":s.info.detailsStatus;
                 s.schedule();
             });
@@ -208,12 +211,15 @@ public final class ProductHealthScore {
     private static final class Scan{
         final ViewGroup root;final boolean modelFood;
         final int knownTop;int budget=500;boolean food,nonFood,stop,dietaryHint,edibleTitle;Target price;
-        String matchedPrice="";
+        String matchedPrice="";Object detailModel;
         Scan(ViewGroup root,boolean modelFood,int knownTop){this.root=root;this.modelFood=modelFood;this.knownTop=knownTop;}
         void visit(View v,Target candidate,int depth,int top){
             if(stop||price!=null||depth>16||--budget<0||!visible(v))return;
             if(exact(v,BOX_VIEW)){
-                int category=HealthScoreReader.foodAttribute(HealthScoreReader.field(v,"d"));
+                Object model=HealthScoreReader.field(v,"d");
+                int category=HealthScoreReader.foodAttribute(model);
+                ArrayList<String> visibleWords=new ArrayList<>();collectText(v,visibleWords,0);
+                for(String word:visibleWords)if("view details".equals(HealthScorePolicy.clean(word)))detailModel=model;
                 if(category>0)food=true;else if(category<0)nonFood=true;
                 // Converted attribute data may use bottomTitle rather than subtitle.
                 // Exact paired visible text is a secondary proof, never product-name inference.
@@ -333,7 +339,8 @@ public final class ProductHealthScore {
         String detailPrice="";
         View card;Ring ring;ValueAnimator ringAnimator;int cardHeight,baseBottom,targetPosition=-1,knownTop=-1;
         String priceText="",shown="";
-        boolean queued,registered,knownFood;Object fetchedParams;long generation;
+        boolean queued,registered,knownFood;Object fetchedParams,boundParams;long generation;
+        WeakReference<Object> examinedDetails=new WeakReference<>(null);
         final Runnable update=()->{queued=false;try{render();}catch(RuntimeException|LinkageError ignored){remove();layoutStatus="Price layout unsupported";}};
         void bind(ViewGroup r,ViewGroup l){
             if(root.get()!=r||list.get()!=l){unbind();root=new WeakReference<>(r);list=new WeakReference<>(l);}
@@ -362,7 +369,7 @@ public final class ProductHealthScore {
             if(l==null||queued)return;
             queued=true;if(!l.post(update))queued=false;
         }
-        void resetProduct(){generation++;fetchedParams=null;knownFood=false;knownTop=-1;detailResult=null;detailPrice="";remove();}
+        void resetProduct(){generation++;fetchedParams=null;boundParams=null;examinedDetails.clear();knownFood=false;knownTop=-1;detailResult=null;detailPrice="";remove();}
         void remove(){
             ViewGroup rv=targetRv.get();
             if(rv!=null&&DECORATIONS.get(rv)==this)DECORATIONS.remove(rv);
@@ -391,6 +398,15 @@ public final class ProductHealthScore {
             Scan scan=new Scan(l,modelFood||knownFood,knownTop);
             scan.visit(l,null,0,-1);
             if(scan.nonFood){resetProduct();layoutStatus="Non-food or unsupported category";return;}
+            if(scan.detailModel!=null&&examinedDetails.get()!=scan.detailModel){
+                examinedDetails=new WeakReference<>(scan.detailModel);
+                HealthDetailsReader.Outcome outcome=HealthDetailsReader.fromPrimary(Collections.singletonList(scan.detailModel));
+                if(outcome.nutritionRoute||outcome.result!=null&&outcome.result.rated())knownFood=true;
+                if(outcome.params!=null)boundParams=outcome.params;
+                if(outcome.result!=null&&outcome.result.rated()){detailResult=outcome.result;detailPrice="";responseStatus="Bound details 100 g table read";}
+                else if(outcome.nutritionRoute)responseStatus=outcome.status;
+                if(knownFood&&!scan.food&&scan.price==null){scan=new Scan(l,true,knownTop);scan.visit(l,null,0,-1);}
+            }
             if(scan.food)knownFood=true;
             if(scan.price==null){
                 // Keep the existing decoration while it is scrolled off-screen.
@@ -401,8 +417,9 @@ public final class ProductHealthScore {
             Target t=scan.price;
             if(!knownFood&&!modelFood)return;
             knownTop=t.top;
-            if(info!=null&&info.detailsParams!=null&&!info.result.rated()&&fetchedParams==null){
-                fetchedParams=info.detailsParams;long token=generation;String requestedPrice=scan.matchedPrice;
+            Object params=boundParams!=null?boundParams:info==null?null:info.detailsParams;
+            if(params!=null&&detailResult==null&&(info==null||!info.result.rated())&&fetchedParams==null){
+                fetchedParams=params;long token=generation;String requestedPrice=scan.matchedPrice;
                 NativeNutritionFetch.fetch(fetchedParams,(result,status)->{
                     if(generation!=token||!RuntimePreferences.enabled("health_score"))return;
                     responseStatus=status;

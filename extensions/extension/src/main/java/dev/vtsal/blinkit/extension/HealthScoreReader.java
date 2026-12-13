@@ -88,7 +88,7 @@ final class HealthScoreReader {
     private static List<?> items(Object x){Object v=field(x,"items");return v instanceof List?(List<?>)v:Collections.emptyList();}
     private static String textField(Object x,String f){Object v=field(x,f);if(v instanceof String)return (String)v;return text(v);}
     private static final Set<String> FOOD_TYPES=new HashSet<>(Arrays.asList(
-        "namkeen & mixtures","bhujia & mixtures","namkeen snacks","namkeen","bhujia","chips & wafers","potato chips","chips","nachos","popcorn","papad & fryums","healthy snacks",
+        "makhana","roasted makhana","banana chips","fox nuts","snacks","namkeens","dry fruits, nuts & seeds","namkeen & mixtures","bhujia & mixtures","namkeen snacks","namkeen","bhujia","chips & wafers","potato chips","chips","nachos","popcorn","papad & fryums","healthy snacks",
         "biscuits","cookies","biscuits & cookies","crackers","rusk","bread","breads & buns","cakes","cake","bakery","breakfast cereals","oats","rolled oats","muesli","granola","corn flakes",
         "peanut butter","nut butter","jam","jams & spreads","honey","chocolate","chocolates","candy","sweets","indian sweets","ice cream","frozen desserts","desserts",
         "rice","atta","wheat flour","flour","poha","sooji","dalia","dal","pulses","lentils","millets","grains","dry fruits","nuts","seeds","dry fruits & nuts",
@@ -230,7 +230,7 @@ final class HealthScoreReader {
         HealthScorePolicy.Result result=s.overflow||s.result==null?HealthScorePolicy.unavailable():s.result;
         HealthDetailsReader.Outcome details=HealthDetailsReader.fromPrimary(scoped);
         if(details.result!=null&&details.result.rated())result=details.result;
-        return new PageInfo(!category.unknown&&(food||details.nutritionRoute||result.rated()),ids,result,details.status,details.params);
+        return new PageInfo(!category.unknown&&(food||details.nutritionRoute||details.result!=null&&details.result.rated()),ids,result,details.status,details.params);
     }
     static HealthScorePolicy.Result read(Object page){
         if(!is(page,PAGE)||!Boolean.TRUE.equals(field(page,"isSuccess")))return null;

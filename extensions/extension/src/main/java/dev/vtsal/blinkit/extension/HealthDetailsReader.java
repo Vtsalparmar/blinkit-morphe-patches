@@ -15,8 +15,8 @@ final class HealthDetailsReader {
     private static final String RESPONSE="com.blinkit.commonwidgetized.ui.models.response.CwResponse";
     private static final String TOGGLE="com.blinkit.commons.ui.ui.snippets.bTextToggleSnippet.BTextToggleSnippetData";
     private static final Set<String> OPEN=new HashSet<>(Arrays.asList("open_bottom_sheet","open_bottom_sheet_v2","open_cw_dialog","open_cw_dialog_v2"));
-    private static final String[] CONTENT={"expandedContainerData","expandableData","baseNutritionalData","headerTitle","rightTitleData","subtitle4Data","subtitle5Data","subtitle6Data","leftContainerData","rightContainerData","topContainer","bottomContainer","textData","item","items","snippets","data","expandedData","expandedContent","expandedContainerData","expandedStateContainer","curatedExpandedSnippets","itemsList","verticalSubtitles","verticalTitlesList","expandedVerticalTitlesList","subtitlesList","headerData","topContainerData","accordion","content","header","children","leftTitle","rightTitle","leftTitleData","rightTitleData","titleData","subtitleData","subtitle1Data","subtitle2Data","subtitle3Data","title","subtitle","subtitle1","subtitle2","subtitle3","bottomTitle","bottomSubtitle","rightSubtitle","rightSubTitleData","leftSubtitle","rightText","text","rightButtonData","rightButton","buttonData","button","collapsedButtonData","expandedButtonData"};
-    private static final String[] TEXT_FIELDS={"headerTitle","subtitle4Data","subtitle5Data","subtitle6Data","title","titleData","leftTitle","leftTitleData","subtitle","subtitleData","subtitle1","subtitle1Data","subtitle2","subtitle2Data","subtitle3","subtitle3Data","rightTitle","rightTitleData","rightText","rightSubtitle","rightSubTitleData","leftSubtitle","bottomTitle","bottomSubtitle","text"};
+    private static final String[] CONTENT={"rows","rowData","itemsData","verticalTitlesData","subtitleItemsData","expandableSubtitles","bottomContainerData","middleContainerData","rightButton2Data","topRightButtonData","zTitleData","zSubtitleData","subtitleData2","expandedContainerData","expandableData","baseNutritionalData","headerTitle","rightTitleData","subtitle4Data","subtitle5Data","subtitle6Data","leftContainerData","rightContainerData","topContainer","bottomContainer","textData","item","items","snippets","data","expandedData","expandedContent","expandedContainerData","expandedStateContainer","curatedExpandedSnippets","itemsList","verticalSubtitles","verticalTitlesList","expandedVerticalTitlesList","subtitlesList","headerData","topContainerData","accordion","content","header","children","leftTitle","rightTitle","leftTitleData","rightTitleData","titleData","subtitleData","subtitle1Data","subtitle2Data","subtitle3Data","title","subtitle","subtitle1","subtitle2","subtitle3","bottomTitle","bottomSubtitle","rightSubtitle","rightSubTitleData","leftSubtitle","rightText","text","rightButtonData","rightButton","buttonData","button","collapsedButtonData","expandedButtonData"};
+    private static final String[] TEXT_FIELDS={"subtitleData2","zTitleData","zSubtitleData","headerTitle","subtitle4Data","subtitle5Data","subtitle6Data","title","titleData","leftTitle","leftTitleData","subtitle","subtitleData","subtitle1","subtitle1Data","subtitle2","subtitle2Data","subtitle3","subtitle3Data","rightTitle","rightTitleData","rightText","rightSubtitle","rightSubTitleData","leftSubtitle","bottomTitle","bottomSubtitle","text"};
     /** Native response wrappers hold an obfuscated Gson JsonElement. APK
      * repository helper calls serialization.gson.j.a().c(element, Type).
      * Decode only an already-received details object; no requests/actions. */
@@ -86,9 +86,10 @@ final class HealthDetailsReader {
                 Object typed=p;
                 try{
                     Class<?> element=Class.forName("com.google.gson.n");
-                    if(element.isInstance(raw)){
+                    if(element.isInstance(raw)||raw instanceof Map){
                         Object gson=Class.forName("com.blinkit.base.utility.serialization.gson.j").getMethod("a").invoke(null);
-                        typed=gson.getClass().getMethod("c",element,java.lang.reflect.Type.class).invoke(gson,raw,Class.forName(BOTTOM+"OpenCwBottomSheetDataV2"));
+                        Object json=element.isInstance(raw)?raw:gson.getClass().getMethod("o",Object.class).invoke(gson,raw);
+                        typed=gson.getClass().getMethod("c",element,java.lang.reflect.Type.class).invoke(gson,json,Class.forName(BOTTOM+"OpenCwBottomSheetDataV2"));
                     }
                 }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
                 Object candidate=get(typed,"apiParams");
@@ -118,12 +119,12 @@ final class HealthDetailsReader {
             if(x instanceof List){for(Object child:list(x))find(child,depth+1);return;}
             // The native nutrition page type is itself a positive identity.
             // Other bottom sheets still require the explicit View details label.
-            for(String f:new String[]{"clickAction","secondaryClickActions"}){
+            for(String f:new String[]{"clickAction","actionItemData","secondaryClickActions","defaultClickAction"}){
                 Object a=get(x,f);
                 if(nutritionAction(a))actions(a);
             }
             if(words(x).contains("view details")){
-                actions(get(x,"clickAction"));actions(get(x,"secondaryClickActions"));
+                actions(get(x,"clickAction"));actions(get(x,"actionItemData"));actions(get(x,"secondaryClickActions"));
                 // TextData itself can carry a clickAction; the parent still has the label.
                 for(String f:TEXT_FIELDS){Object t=get(x,f);if("view details".equals(str(t))){actions(get(t,"clickAction"));actions(get(t,"secondaryClickActions"));}}
             }

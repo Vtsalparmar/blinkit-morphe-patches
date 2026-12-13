@@ -1,0 +1,11 @@
+# Product health score · 0.0.6 development
+
+Target: Blinkit 18.45.1 ARM64 build 280180451. The tested 0.0.5 branch remains unchanged. No release approval.
+
+- Single circular score and short reasons, no pop-up or expand action. Native PDP below-toolbar region; no overlay on buttons or changes to cart actions.
+- Local-only four-nutrient estimate from an explicitly labeled per-100-g food nutrition section. Unknown, missing, conflicting, mixed-unit and multi-section labels are not scored. No assumed ingredients, no safety claims, no external requests.
+- UK front-of-pack low/medium/high thresholds (NHS https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/how-to-read-food-labels/). Low=2, medium=1, high=0, equal weights, rounded sum/8 ×100. This composite is a community heuristic, not a validated overall health score, official Nutri-Score, or a dietary recommendation. Displayed reasons refer to the four actual nutrient levels. No beverage scoring or serving-size extrapolation.
+- APK static evidence: PDPViewModel.xz(ApiRequestType,Z,String) six registers, two accepted super requests; CwViewModel.rA(api,mode,CwPageResponse) ten registers, direct/deferred carousel delivery; PdpFragment.A4(Bundle) sixteen registers, attach after CwFragment.A4; b3() two registers, clears view binding on stock path. cw_fragment.xml root 0x7f0b05aa, toolbar 0x7f0b16aa, swipe container 0x7f0b1508. ConstraintLayout.z0 uses layout params j for TOP-to-BOTTOM. The UI only changes this verified anchor and restores it on detach/clear. No fake native tab or adapter identity.
+- Real server payload samples and physical device tests are outstanding. The parser supports only verified model classes and explicit text label shapes, not nutrition images or inaccessible response data. Live coverage may be low or zero. Debug log records only generic recognized/incomplete/no section status (no raw text or product identifiers).
+
+Device checklist: test patch apply, open a packaged product with explicit per-100-g values, verify reasons against actual label, switch variants and swipe carousel, navigate back and reopen, try missing/serving-only/100ml labels, non-food, rotation, dark mode, disabled animations, setting on/off, loading and errors, and all prior 14 patches. Do not publish before exact bundle approval.

@@ -11,8 +11,9 @@ expected = {
     "Hide app-rating dialog", "In-app patch settings", "Fixed Order Again tab",
     "Force highest refresh rate", "Reduce app haptic feedback", "Reduce nonessential analytics",
     "Show live cart value", "Hide District shortcut", "Show spending dashboard",
+    "Show product health score",
 }
-assert len(metadata["patches"]) == 14 and set(patches) == expected, set(patches)
+assert len(metadata["patches"]) == 15 and set(patches) == expected, set(patches)
 for p in patches.values():
     assert p["default"] is True, p["name"]
     pkgs = p["compatiblePackages"]
@@ -47,9 +48,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert b"Ldev/vtsal/blinkit/extension/HistorySyncPolicy;" in ext
     assert b"Ldev/vtsal/blinkit/extension/LiveCartValue;" in ext
     assert b"Ldev/vtsal/blinkit/extension/CartValuePolicy;" in ext
+    assert b"Ldev/vtsal/blinkit/patches/ProductHealthScorePatchKt;" in dex
+    assert b"Ldev/vtsal/blinkit/extension/ProductHealthScore;" in ext
+    assert b"Ldev/vtsal/blinkit/extension/HealthScorePolicy;" in ext
     for name in expected:
         assert name.encode() in dex, name
-print("14 candidate patches, exact compatibility, original icon default, cart, District and Insights UI preview verified.")
+print("15 candidate patches, exact compatibility, original icon default, cart, District and Insights UI preview verified.")
 
 settings=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/PatchSettingsActivity.java").read_text()
 runtime=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/RuntimePreferences.java").read_text()
@@ -57,7 +61,7 @@ assert settings.count('toggle("Insights · Spending dashboard","spending_dashboa
 assert 'addRow("Insights",' not in settings
 assert 'applied.getBoolean(PREFIX+key,false)&&p.getBoolean(key,true)' in runtime
 assert 'p.edit().putBoolean(key,value).apply()' in runtime
-print("All 14 patches default ON; merged Insights toggle and applied-patch runtime defaults verified")
+print("All 15 patches default ON; merged Insights toggle and applied-patch runtime defaults verified")
 
 profile=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/NativeProfileSettings.java").read_text()
 legacy=Path("extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ProfileSettingsEntry.java").read_text()

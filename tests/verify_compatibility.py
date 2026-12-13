@@ -5,7 +5,7 @@ metadata = json.loads(Path("patches-list.json").read_text())
 expected_version = next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.split("=", 1)[0].strip() == "version")
 assert metadata["version"] == expected_version, metadata["version"]
 patches = metadata["patches"]
-assert len(patches) == 14, len(patches)
+assert len(patches) == 15, len(patches)
 for patch in patches:
     assert patch["default"] is True, patch["name"]
     packages = patch["compatiblePackages"]
@@ -20,4 +20,4 @@ for patch in patches:
     assert target["versionCodes"] == {"ARM64_V8A": 280180451}, patch["name"]
     assert target["isExperimental"] is False, patch["name"]
     print("Supported exact target:", patch["name"])
-print("All fourteen patches validated against generated metadata.")
+print("All fifteen patches validated against generated metadata.")

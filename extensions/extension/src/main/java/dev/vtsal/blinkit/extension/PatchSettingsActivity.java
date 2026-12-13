@@ -75,9 +75,10 @@ public final class PatchSettingsActivity extends Activity {
         toggle("Force highest refresh rate","refresh");
         section("Feedback");
         toggle("Reduce haptic feedback","haptics");
-        if(installed("cart_value")){
+        if(installed("cart_value")||installed("health_score")){
             section("Shopping");
-            toggle("Show live cart value","cart_value");
+            if(installed("cart_value"))toggle("Show live cart value","cart_value");
+            if(installed("health_score"))toggle("Show product health score","health_score","Show the label-based score on supported product pages.");
         }
         if(installed("hide_district")||installed("spending_dashboard")){
             section("Navigation");
@@ -87,7 +88,7 @@ public final class PatchSettingsActivity extends Activity {
             }
         }
         createCard(24);
-        addLinkRow("vts:) patches","morphe blinkit 0.0.5",SettingsGlyph.REPOSITORY,
+        addLinkRow("vts:) patches","morphe blinkit 0.0.6",SettingsGlyph.REPOSITORY,
             SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
         addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
             renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");

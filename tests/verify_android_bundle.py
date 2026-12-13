@@ -24,7 +24,7 @@ with zipfile.ZipFile(path) as archive:
     ext = read_dex("extensions/extension.mpe")
     for cls in ("BrandingPatchesKt", "ComfortPatchesKt", "ExperiencePatchesKt",
                 "OptionalUpdatePatchKt", "OrderHistoryPatchKt", "PrivacyPatchesKt",
-                "SystemAppearancePatchKt"):
+                "SystemAppearancePatchKt", "ProductHealthScorePatchKt"):
         assert ("Ldev/vtsal/blinkit/patches/" + cls + ";").encode() in dex, cls
     for marker in (b"com.grofers.customerapp", b"18.45.1"):
         assert marker in dex, marker

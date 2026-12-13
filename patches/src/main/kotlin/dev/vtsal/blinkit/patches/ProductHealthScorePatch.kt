@@ -1,0 +1,75 @@
+package dev.vtsal.blinkit.patches
+
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.document
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+
+private const val HEALTH_VM = "Lcom/blinkit/quickdelivery/ui/screens/pdp/PDPViewModel;"
+private const val HEALTH_FRAGMENT = "Lcom/blinkit/quickdelivery/ui/screens/pdp/PdpFragment;"
+private const val HEALTH_CW = "Lcom/blinkit/commonwidgetized/ui/ui/viewmodel/CwViewModel;"
+private const val HEALTH_MODE = "Lcom/blinkit/commons/core/loadingoverlays/ApiRequestType;"
+private const val HEALTH_PAGE = "Lcom/blinkit/commonwidgetized/ui/models/page/response/CwPageResponse;"
+private const val HEALTH_EXT = "Ldev/vtsal/blinkit/extension/ProductHealthScore;"
+private object HealthDelivery : Fingerprint(definingClass=HEALTH_CW,name="rA",
+    parameters=listOf("Lcom/blinkit/commons/core/services/api/interfaces/d;",HEALTH_MODE,HEALTH_PAGE),returnType="V")
+private object HealthRequest : Fingerprint(definingClass=HEALTH_VM,name="xz",
+    parameters=listOf(HEALTH_MODE,"Z","Ljava/lang/String;"),returnType="V")
+private object HealthAttach : Fingerprint(definingClass=HEALTH_FRAGMENT,name="A4",
+    parameters=listOf("Landroid/os/Bundle;"),returnType="V")
+private object HealthDetach : Fingerprint(definingClass=HEALTH_FRAGMENT,name="b3",
+    parameters=emptyList(),returnType="V")
+
+@Suppress("unused")
+val productHealthScore = patch(
+    name="Show product health score",
+    description="Shows a nutrition score and short reasons when enough product information is available.",
+    default=true
+){
+    compatibleWith(blinkitCompatibility())
+    dependsOn(inAppIconPicker)
+    extendWith("extensions/extension.mpe")
+    execute {
+        val delivery=HealthDelivery.method
+        check(delivery.accessFlags==1 && delivery.implementation?.registerCount==10)
+        val body=checkNotNull(delivery.implementation).instructions.toList()
+        check(body.take(3).all{
+            val ref=(it as? ReferenceInstruction)?.reference as? MethodReference
+            it.opcode==Opcode.INVOKE_VIRTUAL && ref?.definingClass=="Ljava/lang/Object;" && ref.name=="getClass"
+        })
+        // Both direct and deferred carousel responses invoke this stock base method.
+        // Extension checks exact PDPViewModel and full request mode before doing work.
+        delivery.addInstructions(3,"invoke-static {p0, p2, p3}, $HEALTH_EXT->receive(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V")
+        val req=HealthRequest.method
+        check(req.accessFlags==17 && req.implementation?.registerCount==6)
+        val reqCode=checkNotNull(req.implementation).instructions.toList()
+        val starts=reqCode.indices.filter{
+            val ref=(reqCode[it] as? ReferenceInstruction)?.reference as? MethodReference
+            reqCode[it].opcode==Opcode.INVOKE_SUPER &&
+                ref?.definingClass=="Lcom/blinkit/commons/core/viewmodel/BaseApiVMImpl;" && ref.name=="xz" &&
+                ref.parameterTypes.map{p->p.toString()}==listOf(HEALTH_MODE,"Z","Ljava/lang/String;")
+        }
+        check(starts.size==2)
+        starts.asReversed().forEach{req.addInstructions(it,"invoke-static {p0, p1}, $HEALTH_EXT->clear(Ljava/lang/Object;Ljava/lang/Object;)V")}
+        val attach=HealthAttach.method
+        check(attach.accessFlags==17 && attach.implementation?.registerCount==16)
+        val attachCode=checkNotNull(attach.implementation).instructions.toList()
+        val superCall=attachCode.indices.single{
+            val ref=(attachCode[it] as? ReferenceInstruction)?.reference as? MethodReference
+            attachCode[it].opcode==Opcode.INVOKE_SUPER && ref?.definingClass=="Lcom/blinkit/commonwidgetized/ui/ui/view/fragment/CwFragment;" && ref.name=="A4"
+        }
+        attach.addInstructions(superCall+1,"invoke-static {p0}, $HEALTH_EXT->attach(Ljava/lang/Object;)V")
+        val detach=HealthDetach.method
+        check(detach.accessFlags==17 && detach.implementation?.registerCount==2)
+        check(checkNotNull(detach.implementation).instructions.any{
+            val ref=(it as? ReferenceInstruction)?.reference as? MethodReference
+            it.opcode==Opcode.INVOKE_SUPER && ref?.definingClass=="Lcom/blinkit/commonwidgetized/ui/ui/view/fragment/CwFragment;" && ref.name=="b3"
+        })
+        detach.addInstructions(0,"invoke-static {p0}, $HEALTH_EXT->detach(Ljava/lang/Object;)V")
+        document("AndroidManifest.xml").use{markInstalled(it,"health_score")}
+        installCallback("RuntimePreferences")
+    }
+}

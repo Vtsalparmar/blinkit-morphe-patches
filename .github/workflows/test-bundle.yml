@@ -1,7 +1,7 @@
 name: Test bundle
 on:
   push:
-    branches: [blinkit-development]
+    branches: [blinkit-development, blinkit-health-development]
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -75,6 +75,11 @@ jobs:
           mkdir -p /tmp/blinkit-shopping-habits
           javac -d /tmp/blinkit-shopping-habits extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ShoppingHabits.java tests/ShoppingHabitsTest.java
           java -cp /tmp/blinkit-shopping-habits ShoppingHabitsTest
+      - name: Test product nutrition score and conservative parsing
+        run: |
+          mkdir -p /tmp/blinkit-health-test
+          javac -d /tmp/blinkit-health-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HealthScorePolicy.java tests/HealthScorePolicyTest.java
+          java -cp /tmp/blinkit-health-test HealthScorePolicyTest
       - name: Verify Insights integration source contracts
         run: python3 tests/verify_insights_integration.py
       - name: Verify cart glow drawing scope

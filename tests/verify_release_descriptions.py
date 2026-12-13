@@ -94,7 +94,8 @@ expected = {
     "AppsFlyer advertising identifier opt-out": "Requests advertising identifier opt-out from AppsFlyer.",
     "Reduce nonessential analytics": "Reduces selected AppsFlyer analytics events.",
     "Show spending dashboard": "Adds an Insights tab to view spending, order trends and shopping habits.",
-    "Default to system appearance": "Follows your device theme by default and keeps your manual theme choice."
+    "Default to system appearance": "Follows your device theme by default and keeps your manual theme choice.",
+    "Show product health score": "Shows a nutrition score and short reasons when enough product information is available."
 }
 development = len(sys.argv) > 1 and sys.argv[1] == "--development"
 if development:
@@ -115,7 +116,7 @@ if len(sys.argv) > 1:
     metadata = json.loads(Path("patches-list.json").read_text())
     actual = {patch["name"]: patch["description"] for patch in metadata["patches"]}
     expected_version = next(line.split("=", 1)[1].strip() for line in Path("gradle.properties").read_text().splitlines() if line.split("=", 1)[0].strip() == "version") if development else "0.0.4"
-    assert metadata["version"] == expected_version and len(metadata["patches"]) == 14
+    assert metadata["version"] == expected_version and len(metadata["patches"]) == (15 if development else 14)
     assert actual == expected, actual
     with zipfile.ZipFile(sys.argv[1]) as bundle:
         dex = bundle.read("classes.dex")
@@ -128,5 +129,5 @@ if len(sys.argv) > 1:
             markers += (b"Alpha 37",)
         for marker in markers:
             assert marker in ext, marker
-    print("All 14 names and descriptions match MPP and metadata.")
+    print("All patch names and descriptions match MPP and metadata.")
 print("Development metadata verified; runtime changes allowed only in development checks." if development else "Alpha 37 runtime source frozen; only patch description changes.")

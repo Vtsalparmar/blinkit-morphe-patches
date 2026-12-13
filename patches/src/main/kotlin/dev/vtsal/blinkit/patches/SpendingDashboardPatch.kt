@@ -7,6 +7,8 @@ import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -26,6 +28,8 @@ private object InsightsLegacyBack : Fingerprint(definingClass = "Landroidx/navig
 private const val INSIGHTS_INDICATOR = "Lcom/blinkit/consumerapp/ui/bottomnavbar/indicators/BottomNavBarIndicator;"
 private object InsightsDraw : Fingerprint(definingClass = INSIGHTS_INDICATOR, name = "onDraw",
     parameters = listOf("Landroid/graphics/Canvas;"), returnType = "V")
+private object InsightsPillTarget : Fingerprint(definingClass = INSIGHTS_BAR, name = "g",
+    parameters = listOf("Z"), returnType = "V")
 private object InsightsCollapse : Fingerprint(definingClass = INSIGHTS_BAR, name = "setCollapseProgress",
     parameters = listOf("F"), returnType = "V")
 private object InsightsIntercept : Fingerprint(definingClass = INSIGHTS_BAR, name = "dispatchTouchEvent",
@@ -106,6 +110,37 @@ val spendingDashboard = patch(
             ImmutableMethodReference(INSIGHTS_EXT, "drawNativeIndicator",
                 listOf("Landroid/graphics/Canvas;", "Landroid/graphics/Path;", "Landroid/graphics/Paint;"), "V")
         ))
+        // 18.45.1 glass mode draws its own round rect (field x) in BottomNavBar.onDraw.
+        // g(Z) selects a stock tab, then computes a RectF and starts the native spring.
+        // Substitute only its geometry input AFTER the final BottomNavTabView cast.
+        // The remainder uses v4 as a generic View, not a native model or tab identity.
+        val pill = InsightsPillTarget.method
+        check(pill.accessFlags == 17 && pill.implementation?.registerCount == 10)
+        val pillCode = checkNotNull(pill.implementation).instructions.toList()
+        val targetSite = pillCode.indices.single { i ->
+            val ins = pillCode[i]
+            val ref = (ins as? ReferenceInstruction)?.reference as? TypeReference
+            val next = pillCode.getOrNull(i + 1)
+            ins.opcode == Opcode.CHECK_CAST &&
+                ref?.type == "Lcom/blinkit/consumerapp/ui/bottomnavbar/tabs/BottomNavTabView;" &&
+                (ins as? OneRegisterInstruction)?.registerA == 4 &&
+                next?.opcode == Opcode.IF_NEZ &&
+                (next as? OneRegisterInstruction)?.registerA == 4
+        }
+        check(targetSite == 21)
+        check(pillCode.drop(targetSite + 1).none {
+            val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass == "Lcom/blinkit/consumerapp/ui/bottomnavbar/tabs/BottomNavTabView;"
+        })
+        check(pillCode.any {
+            val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass == "Landroidx/dynamicanimation/animation/m;" && ref.name == "b" &&
+                ref.parameterTypes.map { p -> p.toString() } == listOf("F")
+        })
+        pill.addInstructions(targetSite + 1, """
+            invoke-static {p0, v4}, $INSIGHTS_EXT->pillTarget(Landroid/view/ViewGroup;Landroid/view/View;)Landroid/view/View;
+            move-result-object v4
+        """.trimIndent())
         val collapse = InsightsCollapse.method
         check(collapse.accessFlags == 17 && collapse.implementation?.registerCount == 14)
         val collapseCode = checkNotNull(collapse.implementation).instructions.toList()

@@ -40,7 +40,19 @@ assert "drawNativeIndicator" in nav and "path!=s.nativePath" in nav
 assert "canvas.translate(dx,0f)" in nav and "canvas.restoreToCount(save)" in nav
 assert "findIndicator(bar)" in nav and 'getDeclaredMethod("getIndicator")' in nav
 assert "invalidateIndicator()" in nav
-assert "drawRoundRect" not in patch
+assert "drawRoundRect" not in patch  # reuse the stock draw, no synthetic pill
+# New glass navigation has its own spring: preserve native drawing and identity.
+assert 'name = "g"' in patch and "targetSite == 21" in patch
+assert 'pill.addInstructions(targetSite + 1' in patch
+assert 'pillTarget(Landroid/view/ViewGroup;Landroid/view/View;)Landroid/view/View;' in patch
+assert 'move-result-object v4' in patch
+assert 'getMethod("g",boolean.class).invoke(bar,true)' in nav
+assert 'if(!nativePill)captureIndicator();' in nav
+assert 's==null||s.nativePill||s.indicatorProgress' in nav
+assert 'if(nativePill&&pillTargeted)requestNativePill(bar);' in nav
+assert 's.local.getParent()!=bar' in nav and 'return s.local;' in nav
+assert 'left==pillLeft&&width==pillWidth&&height==pillHeight&&pillTargeted' in nav
+print("18.45.1 native spring geometry integration source guards passed")
 assert "animateClose" in nav and "ValueAnimator.areAnimatorsEnabled()" in nav
 assert "InsightsHeader" in nav and "Color.TRANSPARENT" in controller
 

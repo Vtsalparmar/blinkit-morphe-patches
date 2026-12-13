@@ -36,7 +36,7 @@ public final class InsightsNavigation {
     private static Session active,exiting;
     private static WeakReference<Activity> boundActivity=new WeakReference<>(null);
     private static String lastOpen="Not opened";
-    static String diagnostic(){Session s=active;return lastOpen+(s==null?"":s.indicatorView==null?" · Indicator view missing":s.nativePath==null?" · Indicator path missing":s.indicatorDrawn?" · Indicator rendered":" · Indicator waiting");}
+    static String diagnostic(){Session s=active;return lastOpen+(s==null?"":s.nativePill?(s.pillTargeted?" · Native spring pill targeted":" · Native spring pill waiting"):s.indicatorView==null?" · Indicator view missing":s.nativePath==null?" · Indicator path missing":s.indicatorDrawn?" · Indicator rendered":" · Indicator waiting");}
     private InsightsNavigation(){}
     static boolean coveringStockCart(){return active!=null||exiting!=null;}
     private static Object field(Object obj,String name)throws ReflectiveOperationException{
@@ -161,12 +161,32 @@ public final class InsightsNavigation {
         Session s=active;if(s==null)return;
         finishExit();active=null;exiting=s;s.exit();
     }
+    /** Geometry only: never change stock selected tab, model, list or click handler.
+     * Native g(Z) uses the returned View's measured bounds to drive its own spring. */
+    public static View pillTarget(ViewGroup bar,View stock){
+        Session s=active;
+        if(s==null||s.bar!=bar||!s.nativePill||s.local==null||
+            s.local.getParent()!=bar||!s.local.isShown()||s.local.getWidth()<=0)return stock;
+        s.pillTargeted=true;
+        return s.local;
+    }
+    private static boolean glassMode(ViewGroup bar){
+        try{return Boolean.TRUE.equals(field(bar,"g"));}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
+    }
+    private static boolean requestNativePill(ViewGroup bar){
+        if(bar==null||!bar.isAttachedToWindow()||!glassMode(bar))return false;
+        try{
+            bar.getClass().getMethod("g",boolean.class).invoke(bar,true);
+            return true;
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
+    }
     /** The actual indicator is a separate native view. Preserve its path,
      * paint, original tab index and own animation state. Translate only
      * this active session's native draw, not other bottom navigation views. */
     public static void drawNativeIndicator(android.graphics.Canvas canvas,android.graphics.Path path,android.graphics.Paint paint){
         Session s=active!=null?active:exiting;
-        if(s==null||s.indicatorProgress<=0f||s.indicatorView==null||path!=s.nativePath||s.local==null){
+        if(s==null||s.nativePill||s.indicatorProgress<=0f||s.indicatorView==null||path!=s.nativePath||s.local==null){
             canvas.drawPath(path,paint);return;
         }
         float dx=0f;
@@ -219,7 +239,14 @@ public final class InsightsNavigation {
         android.graphics.Path nativePath;
         final android.graphics.RectF indicatorBounds=new android.graphics.RectF();
         final int[] indicatorPosition=new int[2],localPosition=new int[2];
-        boolean indicatorDrawn;
+        boolean indicatorDrawn,nativePill,pillTargeted;
+        int pillLeft=Integer.MIN_VALUE,pillWidth=-1,pillHeight=-1;
+        void updatePill(){
+            if(!nativePill||active!=this||local==null||local.getWidth()<=0||bar.getHeight()<=0)return;
+            int left=local.getLeft(),width=local.getWidth(),height=bar.getHeight();
+            if(left==pillLeft&&width==pillWidth&&height==pillHeight&&pillTargeted)return;
+            if(requestNativePill(bar)){pillLeft=left;pillWidth=width;pillHeight=height;}
+        }
         void captureIndicator(){
             indicatorView=findIndicator(bar);nativePath=null;
             if(indicatorView==null)return;
@@ -244,7 +271,8 @@ public final class InsightsNavigation {
             lastOpen="Check native tabs";
             local=bar.findViewWithTag(TAG);if(!(local instanceof LocalTab))return false;
             for(int i=0;i<4;i++){original[i]=bar.getChildAt(i);if(!TAB.equals(original[i].getClass().getName()))return false;}
-            captureIndicator();
+            nativePill=glassMode(bar);
+            if(!nativePill)captureIndicator();
             lastOpen="Check dashboard bounds";
             FrameLayout.LayoutParams lp=geometry();if(lp==null)return false;
             // Keep the original native bar in its original hierarchy. Only
@@ -277,6 +305,7 @@ public final class InsightsNavigation {
             lastOpen="Render dashboard";
             dashboard=new SpendingDashboardActivity(activity,mount,InsightsNavigation::animateClose);dashboard.attach();
             localCart=LocalCartStrip.attachInsights(activity,mount,bar,()->active==this);
+            updatePill();
             animate(true);
             content.getViewTreeObserver().addOnPreDrawListener(this);drawRegistered=true;
             activity.getApplication().registerActivityLifecycleCallbacks(this);lifecycleRegistered=true;
@@ -321,6 +350,7 @@ public final class InsightsNavigation {
                 if(!RuntimePreferences.showDashboard()||bar.findViewWithTag(TAG)!=local||activity.isFinishing()||activity.isDestroyed()){abort();return true;}
                 FrameLayout.LayoutParams next=geometry();if(next==null){abort();return true;}
                 for(int i=0;i<4;i++)if(bar.getChildAt(i)!=original[i]){abort();return true;}
+                updatePill();
                 FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)mount.getLayoutParams();
                 if(mount.getPaddingTop()!=statusTop)mount.setPadding(0,statusTop,0,0);
                 if(lp.topMargin!=next.topMargin||lp.bottomMargin!=next.bottomMargin){mount.setLayoutParams(next);return false;}
@@ -332,6 +362,9 @@ public final class InsightsNavigation {
             if(visualsRestored)return;visualsRestored=true;
             for(Map.Entry<View,Object> entry:visualStates.entrySet())if(entry.getKey().getParent()==bar)try{visual(entry.getKey(),entry.getValue());}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             if(local instanceof LocalTab)styleLocal((LocalTab)local,false);
+            // active has already been cleared, so the very same spring now
+            // targets the true stock selection. A native tap may retarget it again.
+            if(nativePill&&pillTargeted)requestNativePill(bar);
         }
         void animate(boolean entering){
             if(transition!=null){transition.removeAllListeners();transition.cancel();transition=null;}

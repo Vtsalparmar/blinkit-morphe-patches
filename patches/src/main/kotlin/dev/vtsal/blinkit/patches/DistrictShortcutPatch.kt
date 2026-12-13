@@ -22,7 +22,7 @@ private object StickerUI : Fingerprint(
 private object NavigationBind : Fingerprint(
     definingClass = BAR, name = "f", returnType = "V",
     parameters = listOf("Landroidx/fragment/app/FragmentActivity;", CONFIG,
-        "Lcom/blinkit/consumerapp/ui/bottomnavbar/j;")
+        "Lcom/blinkit/consumerapp/ui/bottomnavbar/k;")
 )
 
 @Suppress("unused")

@@ -31,7 +31,7 @@ val themedAppIcon = patch(
     compatibleWith(target)
     execute {
         document("AndroidManifest.xml").use { markInstalled(it, "themed_icon") }
-        listOf("ic_launcher_hfs", "ic_launcher_hfs_round").forEach { name ->
+        listOf("ic_launcher_hfs", "ic_launcher_hfs_round", "ic_launcher_christmas", "ic_launcher_christmas_round").forEach { name ->
             document("res/mipmap-anydpi-v26/$name.xml").use { doc ->
                 val icon = doc.documentElement
                 check(icon.tagName == "adaptive-icon")

@@ -25,19 +25,19 @@ private const val BVIEW = "Lcom/blinkit/blink/elements/ui/atoms/text/BlinkitText
 private object V2Title : Fingerprint(definingClass = LEGACY + "cartStripV2/CartStripV2;",
     name = "setData", parameters = listOf(LEGACY + "cartStripV2/CartStripSnippetV2Data;"), returnType = "V")
 private object V3Title : Fingerprint(definingClass = LEGACY + "cartStripV3/CartStripV3;",
-    name = "w", parameters = emptyList(), returnType = "V")
+    name = "v", parameters = emptyList(), returnType = "V")
 private object V3Restore : Fingerprint(definingClass = LEGACY + "cartStripV3/CartStripV3;",
     name = "e", parameters = emptyList(), returnType = "V")
 private object ThreeDTitle : Fingerprint(definingClass = LEGACY + "cartStrip3D/CartStrip3D;",
-    name = "w", parameters = emptyList(), returnType = "V")
+    name = "v", parameters = emptyList(), returnType = "V")
 private object ComposeTitle : Fingerprint(definingClass = COMPOSE + "composable/a;",
-    name = "G", parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), returnType = "Ljava/lang/Object;")
+    name = "I", parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), returnType = "Ljava/lang/Object;")
 private object ThreeDCount : Fingerprint(definingClass = LEGACY + "cartStrip3D/CartStrip3D;",
-    name = "u", parameters = emptyList(), returnType = "V")
+    name = "t", parameters = emptyList(), returnType = "V")
 private object V3Count : Fingerprint(definingClass = LEGACY + "cartStripV3/CartStripV3;",
-    name = "u", parameters = emptyList(), returnType = "V")
+    name = "t", parameters = emptyList(), returnType = "V")
 private object V3Update : Fingerprint(definingClass = LEGACY + "cartStripV3/CartStripV3;",
-    name = "y", parameters = listOf(LEGACY + "cartStripV3/CartStripUpdateData;"), returnType = "V")
+    name = "x", parameters = listOf(LEGACY + "cartStripV3/CartStripUpdateData;"), returnType = "V")
 private object CartChange : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/service/store/cart/modifiers/CartStateModifier;",
     name = "c", parameters = listOf("Ljava/util/LinkedHashMap;", "Lcom/blinkit/droidflux/interfaces/a;"),

@@ -17,11 +17,11 @@ private object Haptic : Fingerprint(
 
 private const val RATING_CLASS = "Lcom/blinkit/commons/ui/ui/popup/BlinkitAppRatingDialogFragment;"
 private object DialogDispatcher : Fingerprint(
-    definingClass = "Lcom/blinkit/quickdelivery/base/action/i;",
+    definingClass = "Lcom/blinkit/quickdelivery/base/action/h;",
     name = "h",
     parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;",
         "Lcom/blinkit/commons/ui/ui/popup/BlinkitGenericDialogData;",
-        "Landroidx/fragment/app/w0;", "Ljava/lang/Integer;"),
+        "Landroidx/fragment/app/x0;", "Ljava/lang/Integer;"),
     returnType = "V"
 )
 
@@ -63,8 +63,8 @@ val hideRatingDialog = patch(
         check(m.parameterTypes.map { it.toString() } == listOf(
             "Landroid/content/Context;", "Ljava/lang/String;",
             "Lcom/blinkit/commons/ui/ui/popup/BlinkitGenericDialogData;",
-            "Landroidx/fragment/app/w0;", "Ljava/lang/Integer;"))
-        check(m.accessFlags == 9 && m.implementation?.registerCount == 37)
+            "Landroidx/fragment/app/x0;", "Ljava/lang/Integer;"))
+        check(m.accessFlags == 9 && m.implementation?.registerCount == 33)
         val instructions = checkNotNull(m.implementation).instructions
         val matches = instructions.withIndex().filter { (_, ins) ->
             ins.opcode == Opcode.NEW_INSTANCE &&

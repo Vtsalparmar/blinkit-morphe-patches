@@ -14,8 +14,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private object FollowSystemPreference : Fingerprint(
-    definingClass = "Lorg/chromium/support_lib_boundary/util/b;",
-    name = "b0", parameters = emptyList(), returnType = "Z"
+    definingClass = "Lcom/zomato/android/zmediakit/utils/a;",
+    name = "S", parameters = emptyList(), returnType = "Z"
 )
 
 @Suppress("unused")

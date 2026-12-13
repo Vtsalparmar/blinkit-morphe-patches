@@ -11,6 +11,6 @@ internal fun blinkitCompatibility() = Compatibility(
     packageName = "com.grofers.customerapp",
     apkFileType = ApkFileType.APKM,
     appIconColor = 0xF8CB46,
-    targets = listOf(AppTarget(version = "18.44.0",
-        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180440), isExperimental = false))
+    targets = listOf(AppTarget(version = "18.45.1",
+        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180451), isExperimental = true))
 )

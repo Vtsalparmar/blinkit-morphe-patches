@@ -11,7 +11,7 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 private const val UPDATE = "Lcom/blinkit/app/update/playstore/b;"
 private const val TYPE = "Lcom/blinkit/app/update/core/constants/AppUpdateType;"
 private object StartUpdate : Fingerprint(
-    definingClass = UPDATE, name = "H0",
+    definingClass = UPDATE, name = "d0",
     parameters = listOf("Ljava/lang/Integer;", "Lcom/google/android/play/core/appupdate/a;"),
     returnType = "V"
 )
@@ -29,10 +29,10 @@ val disableOptionalUpdateReminders = patch(
         check(m.accessFlags == 17 && m.implementation?.registerCount == 13)
         check(checkNotNull(m.implementation).instructions.any {
             val ref = (it as? ReferenceInstruction)?.reference as? FieldReference
-            it.opcode == Opcode.IGET_OBJECT && ref?.definingClass == UPDATE && ref.name == "e" && ref.type == TYPE
+            it.opcode == Opcode.IGET_OBJECT && ref?.definingClass == UPDATE && ref.name == "f" && ref.type == TYPE
         })
         m.addInstructions(0, """
-            iget-object v0, p0, $UPDATE->e:$TYPE
+            iget-object v0, p0, $UPDATE->f:$TYPE
             sget-object v1, $TYPE->OPTIONAL:$TYPE
             if-ne v0, v1, :original_update
             return-void

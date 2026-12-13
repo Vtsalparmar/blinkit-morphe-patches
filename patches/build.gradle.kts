@@ -16,7 +16,7 @@ patches {
     // TODO: Update this section with your project details.
     about {
         name = "vts:) patches"
-        description = "Unofficial privacy, appearance and navigation patches for Blinkit 18.44.0, compatible with Morphe"
+        description = "Unofficial privacy, appearance and navigation patches for Blinkit 18.45.1, compatible with Morphe"
         source = "https://github.com/Vtsalparmar/blinkit-morphe-patches"
         author = "Vtsalparmar"
         contact = "na"

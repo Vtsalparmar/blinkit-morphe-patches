@@ -18,6 +18,6 @@ for patch in patches:
     target = targets[0]
     assert target["version"] == "18.45.1", patch["name"]
     assert target["versionCodes"] == {"ARM64_V8A": 280180451}, patch["name"]
-    assert target["isExperimental"] is True, patch["name"]
-    print("Experimental exact target:", patch["name"])
+    assert target["isExperimental"] is False, patch["name"]
+    print("Supported exact target:", patch["name"])
 print("All fourteen patches validated against generated metadata.")

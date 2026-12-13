@@ -20,9 +20,9 @@ for p in patches.values():
     assert pkgs[0]["apkFileType"] == "APKM"
     targets = pkgs[0]["targets"]
     assert len(targets) == 1
-    assert targets[0]["version"] == "18.44.0"
-    assert targets[0]["versionCodes"] == {"ARM64_V8A": 280180440}
-    assert targets[0]["isExperimental"] is False
+    assert targets[0]["version"] == "18.45.1"
+    assert targets[0]["versionCodes"] == {"ARM64_V8A": 280180451}
+    assert targets[0]["isExperimental"] is True
 assert not patches["Custom app icon"].get("options"), "Icon choices must be in-app only"
 branding = Path("patches/src/main/kotlin/dev/vtsal/blinkit/patches/BrandingPatches.kt").read_text()
 assert 'dependsOn(inAppIconPicker)' in branding

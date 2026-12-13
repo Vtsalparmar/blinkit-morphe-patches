@@ -42,12 +42,12 @@ assert "setClipChildren(" not in glow and "setClipToPadding(" not in glow
 assert all(x not in glow for x in ["getDecorView","WindowManager","setBackground(","setPadding(","setLayoutParams("])
 print("Cart border-only drawing, exact modifier, lifecycle and bounded pulse source guards passed")
 
-# Raw instruction words re-read from target 18.44.0 original APK.
+# Raw instruction words re-read from target 18.45.1 original APK.
 # Both have the same method reference; only the earlier call belongs to pill.
-fixture=[(499,[0x2071,0x4f91,0x0083,0x030c]),(949,[0x2071,0x4f91,0x006e,0x060c])]
+fixture=[(499,[0x2071,0x4f13,0x0083,0x030c]),(949,[0x2071,0x4f13,0x006e,0x060c])]
 def clip_match(entry):
     offset,(opcode,method,args,result)=entry
-    return offset<543 and opcode==0x2071 and method==0x4f91 and (args&15)==3 and ((args>>4)&15)==8 and (result&255)==0x0c and (result>>8)==3
+    return offset<543 and opcode==0x2071 and method==0x4f13 and (args&15)==3 and ((args>>4)&15)==8 and (result&255)==0x0c and (result>>8)==3
 assert [offset for offset,words in fixture if clip_match((offset,words))]==[499]
 print("Original APK duplicate clip operand fixture passed")
 

@@ -86,6 +86,9 @@ jobs:
           python3 tests/verify_android_bundle.py "release-staging/$filename" "$VERSION"
           python3 tests/verify_0_0_4_candidate.py "release-staging/$filename"
           python3 tests/verify_compatibility.py
+          if [[ "${{ inputs.publish }}" == "true" ]]; then
+            jq -e 'all(.patches[].compatiblePackages[].targets[]; .isExperimental == false)' patches-list.json
+          fi
           python3 tests/verify_release_descriptions.py --development "release-staging/$filename"
           if [[ -f morphe-signing.pub ]]; then
             python3 .github/scripts/bundle_signature.py verify "release-staging/$filename" --public morphe-signing.pub

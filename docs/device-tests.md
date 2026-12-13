@@ -56,3 +56,7 @@ Device checklist:
 Full-year inference, account-switch UI handling and unknown-versus-zero display policy are unchanged by project decision. Actual device, network, battery and memory profiling remain pending.
 
 Themed icon expectation: when both Custom app icon and Complete themed app icon support are selected, themed launchers use the original Blinkit monochrome glyph for the four custom artwork variants; normal-color launchers retain the exact approved artwork. Check all four custom choices in normal and themed modes, plus the themed-only and custom-only patch combinations. No new custom monochrome artwork was inferred from opaque images.
+
+## 18.45.1 port candidate (unreleased; device verification required)
+
+Target: Blinkit 18.45.1, build 280180451, ARM64-v8a APKM. Existing 18.44.0 approval does not apply to the new target. Verify all 14 patches on Morphe Manager 2.10.2 / Patcher 2.8.2. Check update installation from the old patched version with the same APK signing key, sign-in, Home and Profile, new Christmas icon and legacy seasonal launcher recovery, native Order Again, all cart variants and checkout, Insights automatic history sync, theme switching, optional updates, haptics and refresh rate. Do not publish while compatibility is experimental.

@@ -80,8 +80,9 @@ jobs:
           mkdir -p /tmp/blinkit-health-test
           javac -d /tmp/blinkit-health-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HealthScorePolicy.java tests/HealthScorePolicyTest.java
           java -cp /tmp/blinkit-health-test HealthScorePolicyTest
-          javac -cp /tmp/blinkit-health-test -d /tmp/blinkit-health-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HealthScoreReader.java $(find tests/order-card-fixtures tests/health-score-fixtures -name '*.java') tests/HealthScoreReaderTest.java
+          javac -cp /tmp/blinkit-health-test -d /tmp/blinkit-health-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HealthScoreReader.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/HealthDetailsReader.java $(find tests/order-card-fixtures tests/health-score-fixtures -name '*.java') tests/HealthScoreReaderTest.java tests/HealthDetailsReaderTest.java
           java -cp /tmp/blinkit-health-test dev.vtsal.blinkit.extension.HealthScoreReaderTest
+          java -cp /tmp/blinkit-health-test dev.vtsal.blinkit.extension.HealthDetailsReaderTest
       - name: Verify Insights integration source contracts
         run: python3 tests/verify_insights_integration.py
       - name: Verify cart glow drawing scope

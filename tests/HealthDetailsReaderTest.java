@@ -1,0 +1,29 @@
+package dev.vtsal.blinkit.extension;
+import java.util.*;
+public class HealthDetailsReaderTest{
+    static Map<String,Object> m(Object... args){Map<String,Object> m=new LinkedHashMap<>();for(int i=0;i<args.length;i+=2)m.put((String)args[i],args[i+1]);return m;}
+    static Object text(String t){return m("text",t);}
+    static Object row(String a,String b){return m("title_data",text(a),"right_title_data",text(b));}
+    static Object option(String t,boolean selected,Object... actions){return m("is_selected",selected,"selected_state",m("text",text(t),"actions",Arrays.asList(actions)),"unselected_state",m("text",text(t),"actions",Arrays.asList(actions)));}
+    static void check(boolean v){if(!v)throw new AssertionError();}
+    static List<Object> bhujia(){return Arrays.asList(row("Energy","604 kcal"),row("Protein","11.3 g"),row("Total carbohydrates","37 g"),row("Total sugar","0 g"),row("Added sugar","0 g"),row("Total fat","45.4 g"),row("Saturated fat","10.7 g"),row("Trans fat","0.2 g"),row("Sodium","1114 mg"));}
+    static Object payload(Object toggle,List<Object> values){List<Object> list=new ArrayList<>();list.add(toggle);list.addAll(values);return m("is_success",true,"response",m("snippets",Arrays.asList(m("data",m("items",list)))));}
+    static Object action(Object page){return m("title",text("View details"),"click_action",m("action_type","open_bottom_sheet_v2","action_data",m("data",page)));}
+    public static void main(String[] args){
+        Object toggle=m("title",text("Nutrition Info"),"first_option",option("1 serve (12 g)",false),"second_option",option("100 g",true));
+        Object page=payload(toggle,bhujia());
+        check(HealthDetailsReader.fromResponse(page).score==25);
+        check(HealthDetailsReader.fromPrimary(Arrays.asList(action(page))).result.score==25);
+        check(HealthDetailsReader.fromPrimary(Arrays.asList(m("title",text("Similar products"),"items",Arrays.asList(action(page))))).result==null);
+        List<Object> bad=new ArrayList<>(bhujia());bad.add(row("Sodium","20 mg"));
+        check(HealthDetailsReader.fromResponse(payload(toggle,bad))==null);
+        Object serving=m("title",text("Nutrition Info"),"first_option",option("1 serve (12 g)",true),"second_option",option("100 g",false));
+        check(HealthDetailsReader.fromResponse(payload(serving,bhujia()))==null);
+        Object idAction=m("action_data",m("snippet_list_updater_ids",Arrays.asList("100g")));
+        Object withUpdater=m("title",text("Nutrition Info"),"first_option",option("1 serve (12 g)",true),"second_option",option("100 g",false,idAction));
+        Object updaterPage=m("snippets",Arrays.asList(withUpdater),"snippet_list_updater_data",m("100g",Arrays.asList(m("payload",m("snippets",bhujia()))),"serving",m("payload",m("snippets",bad))));
+        check(HealthDetailsReader.fromResponse(updaterPage).score==25);
+        check(HealthDetailsReader.fromPrimary(Arrays.asList(m("title",text("View details"),"click_action",m("action_type","open_bottom_sheet_v2","action_data",m("api_params",m("url","test")))))).status.equals("Details require server response"));
+        System.out.println("Native details payload, exact 100 g selection, updater ID and screenshot nutrition fixture passed");
+    }
+}

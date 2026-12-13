@@ -69,9 +69,29 @@ public final class ProductHealthScore {
         catch(RuntimeException|LinkageError ignored){}
         final HealthScoreReader.PageInfo info=parsed;
         main(()->{State s=state(vm);s.info=info;
-            responseStatus=info==null?"Response not recognized":!info.food?"Food metadata not confirmed":
-                info.result.rated()?"Complete label found":"Nutrition label incomplete";
+            responseStatus=info==null?"Response not recognized":
+                info.result!=null&&info.result.rated()?"Complete 100 g label":info.detailsStatus;
             s.schedule();Log.d(TAG,responseStatus);});
+    }
+    /** Read the actual response delivered to the visible PDP fragment, after
+     * the native transformation pipeline. Pre-delivery hook remains useful
+     * for details actions stripped by the transformer. */
+    public static void receiveRendered(Object fragment,Object mode,Object response){
+        if(!exact(fragment,FRAGMENT)||!fullRequest(mode))return;
+        try{
+            Object vm=fragment.getClass().getMethod("w5").invoke(fragment);
+            if(!exact(vm,VM))return;
+            HealthScoreReader.PageInfo rendered=HealthScoreReader.inspectResponse(response);
+            if(rendered==null)return;
+            main(()->{
+                State s=state(vm);
+                // Do not overwrite an earlier complete table with a transformed
+                // response that no longer includes the detail payload.
+                if(s.info==null||s.info.result==null||!s.info.result.rated()||rendered.result.rated())s.info=rendered;
+                responseStatus=s.info.result!=null&&s.info.result.rated()?"Complete 100 g label":s.info.detailsStatus;
+                s.schedule();
+            });
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
     public static void attach(Object fragment){
         if(!exact(fragment,FRAGMENT))return;
@@ -328,7 +348,7 @@ public final class ProductHealthScore {
             knownTop=t.top;
             // A visible food attribute may establish eligibility even when the
             // response reader cannot recognize it; it does not invent nutrition.
-            HealthScorePolicy.Result result=modelFood&&info.result!=null?info.result:HealthScorePolicy.unavailable();
+            HealthScorePolicy.Result result=info!=null&&info.result!=null?info.result:HealthScorePolicy.unavailable();
             String sig=result.signature()+":"+SettingsStyle.dark(t.rv.getContext())+":"+t.row.getWidth()+":"+scan.matchedPrice;
             if(targetRv.get()==t.rv&&targetRow.get()==t.row&&targetPosition==t.pos&&sig.equals(shown))return;
             remove();

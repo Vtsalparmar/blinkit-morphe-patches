@@ -18,6 +18,8 @@ private const val HEALTH_PAGE = "Lcom/blinkit/commonwidgetized/ui/models/page/re
 private const val HEALTH_EXT = "Ldev/vtsal/blinkit/extension/ProductHealthScore;"
 private object HealthDelivery : Fingerprint(definingClass=HEALTH_CW,name="rA",
     parameters=listOf("Lcom/blinkit/commons/core/services/api/interfaces/d;",HEALTH_MODE,HEALTH_PAGE),returnType="V")
+private object HealthRendered : Fingerprint(definingClass="Lcom/blinkit/commonwidgetized/ui/ui/view/fragment/CwFragment;",name="u4",
+    parameters=listOf(HEALTH_MODE,"Lcom/blinkit/commonwidgetized/ui/models/response/CwResponse;"),returnType="V")
 private object HealthRequest : Fingerprint(definingClass=HEALTH_VM,name="xz",
     parameters=listOf(HEALTH_MODE,"Z","Ljava/lang/String;"),returnType="V")
 private object HealthAttach : Fingerprint(definingClass=HEALTH_FRAGMENT,name="A4",
@@ -53,6 +55,12 @@ val productHealthScore = patch(
         // Both direct and deferred carousel responses invoke this stock base method.
         // Extension checks exact PDPViewModel and full request mode before doing work.
         delivery.addInstructions(3,"invoke-static {p0, p2, p3}, $HEALTH_EXT->receive(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V")
+        val rendered=HealthRendered.method
+        check(rendered.accessFlags==1 && rendered.implementation?.registerCount==31)
+        val rc=checkNotNull(rendered.implementation).instructions.toList()
+        val rs=(rc[2] as? ReferenceInstruction)?.reference as? MethodReference
+        check(rc[2].opcode==Opcode.INVOKE_SUPER_RANGE && rs?.definingClass=="Lcom/blinkit/commonwidgetized/ui/ui/view/fragment/base/BaseCwFragment;" && rs.name=="u4")
+        rendered.addInstructions(0,"invoke-static/range {p0 .. p2}, $HEALTH_EXT->receiveRendered(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V")
         val req=HealthRequest.method
         check(req.accessFlags==17 && req.implementation?.registerCount==6)
         val reqCode=checkNotNull(req.implementation).instructions.toList()

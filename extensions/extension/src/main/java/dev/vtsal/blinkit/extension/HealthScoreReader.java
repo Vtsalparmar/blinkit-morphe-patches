@@ -171,9 +171,9 @@ final class HealthScoreReader {
         return Collections.emptySet();
     }
     static final class PageInfo{
-        final boolean food;final Set<Integer> priceIds;final HealthScorePolicy.Result result;
-        PageInfo(boolean food,Set<Integer> ids,HealthScorePolicy.Result result){
-            this.food=food;this.priceIds=Collections.unmodifiableSet(new LinkedHashSet<>(ids));this.result=result;
+        final boolean food;final Set<Integer> priceIds;final HealthScorePolicy.Result result;final String detailsStatus;
+        PageInfo(boolean food,Set<Integer> ids,HealthScorePolicy.Result result,String status){
+            this.food=food;this.priceIds=Collections.unmodifiableSet(new LinkedHashSet<>(ids));this.result=result;this.detailsStatus=status;
         }
     }
     /** Primary header only: do not infer food from package weight, price, title,
@@ -181,6 +181,10 @@ final class HealthScoreReader {
     static PageInfo inspect(Object page){
         if(!is(page,PAGE)||!Boolean.TRUE.equals(field(page,"isSuccess")))return null;
         Object response=field(page,"response");
+        if(!is(response,RESPONSE))return null;
+        return inspectResponse(response);
+    }
+    static PageInfo inspectResponse(Object response){
         if(!is(response,RESPONSE))return null;
         Object data=field(response,"snippets");if(!(data instanceof List))return null;
         List<?> rows=(List<?>)data;
@@ -192,7 +196,8 @@ final class HealthScoreReader {
             if(!ids.isEmpty())break;
         }
         boolean food=category.food&&!category.unknown&&limit[0]>=0;
-        if(!food)return new PageInfo(false,ids,null);
+        // Food eligibility remains a separate UI gate. A converted header may
+        // prove food visually even when this model cannot classify its type.
         // The label reader still rejects incomplete or multiple nutrition sections.
         // Only use a section within the initial PDP detail portion, not a later
         // recommendation or product grid. If label scope is ambiguous, no score.
@@ -208,7 +213,9 @@ final class HealthScoreReader {
         }
         Scan s=new Scan();s.visit(scoped,0);
         HealthScorePolicy.Result result=s.overflow||s.result==null?HealthScorePolicy.unavailable():s.result;
-        return new PageInfo(true,ids,result);
+        HealthDetailsReader.Outcome details=HealthDetailsReader.fromPrimary(scoped);
+        if(details.result!=null&&details.result.rated())result=details.result;
+        return new PageInfo(food,ids,result,details.status);
     }
     static HealthScorePolicy.Result read(Object page){
         if(!is(page,PAGE)||!Boolean.TRUE.equals(field(page,"isSuccess")))return null;

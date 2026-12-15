@@ -52,6 +52,19 @@ public final class PricingContract {
             default:return 0;
         }
     }
+    // Fixed UI labels only. Never retain arbitrary native text or values.
+    public static int label(String text){
+        if(text==null||text.length()>64)return 0;
+        switch(text.trim().toLowerCase(Locale.ROOT)){
+            case "grand total": case "amount payable": case "total payable": return 2;
+            case "bill details": return 4;
+            case "delivery charge": case "delivery fee": return 8;
+            case "handling charge": case "handling fee": return 16;
+            case "small cart charge": case "small cart fee": return 32;
+            case "surge charge": case "rain surge charge": case "high demand surge": return 64;
+            default:return 0;
+        }
+    }
     public static String fields(int flags){
         String[] names={"bill total","grand/payable total","bill details","delivery fee","handling fee","small-cart fee","surge fee"};
         StringBuilder b=new StringBuilder();

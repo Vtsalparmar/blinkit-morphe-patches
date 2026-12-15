@@ -75,6 +75,7 @@ public final class PatchSettingsActivity extends Activity {
         if(installed("cart_value")){
             section("Shopping");
             toggle("Show live cart value","cart_value");
+            addRow("Cart bill details","Recent confirmed bill and charge breakdown",()->LiveCartValue.showBill(this));
         }
         if(installed("hide_district")||installed("spending_dashboard")){
             section("Navigation");

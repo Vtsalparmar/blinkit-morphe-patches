@@ -50,14 +50,6 @@ private object PricingRepositoryResponse : Fingerprint(
     definingClass = "Lcom/blinkit/commonwidgetized/core/repository/o;", name = "y",
     parameters = listOf("Lcom/blinkit/commons/core/models/ApiParams;", "Lcom/blinkit/commons/core/models/CacheParams;", "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"),
     returnType = "Ljava/io/Serializable;")
-private object PricingBillRow : Fingerprint(
-    definingClass = "Lcom/blinkit/commons/ui/ui/snippets/typeCartBillItem/viewholders/BillDetailItemVH;", name = "setData",
-    parameters = listOf("Lcom/blinkit/commons/ui/ui/snippets/typeCartBillItem/data/BillDetailItemData;"),
-    returnType = "V")
-private object PricingNativeBill : Fingerprint(
-    definingClass = "Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/a;", name = "a",
-    parameters = listOf("Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/models/CartResponse;"),
-    returnType = "Lcom/blinkit/commonwidgetized/ui/models/page/response/CwPageResponse;")
 private object CartChange : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/service/store/cart/modifiers/CartStateModifier;",
     name = "c", parameters = listOf("Ljava/util/LinkedHashMap;", "Lcom/blinkit/droidflux/interfaces/a;"),
@@ -66,7 +58,7 @@ private object CartChange : Fingerprint(
 @Suppress("unused")
 val liveCartValue = patch(
     name = "Show live cart value",
-    description = "Shows the cart subtotal and an animated glow on the View cart button across the bottom tabs. Excludes checkout charges.",
+    description = "Shows the cart subtotal or a recent matching checkout bill, with an animated glow on the cart button.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
@@ -211,50 +203,24 @@ val liveCartValue = patch(
         returns.asReversed().forEach { i ->
             change.addInstructions(i, "invoke-static {}, $HELPER->changed()V")
         }
-        // Temporary opt-in discovery; all original calls and return values retained.
-        val probe = "Ldev/vtsal/blinkit/extension/NativePricingProbe;"
+        // Observe existing native checkout calls only. The observed PATCH
+        // endpoint is not proven to be a non-mutating pricing request.
+        val bill = "Ldev/vtsal/blinkit/extension/NativeCheckoutBill;"
         val entry = PricingRepositoryEntry.method
         check(entry.accessFlags == 0x1 && entry.implementation?.registerCount == 5)
-        entry.addInstructions(0, "invoke-static/range {p1 .. p1}, $probe->request(Ljava/lang/Object;)V")
-        // Both stock callback implementations (Compose g and legacy m) are
-        // called through this shared interface. Observe arguments immediately
-        // before dispatch, not at a specific implementation or coroutine resume.
-        val raw = PricingRepositoryResponse.method
-        check(raw.accessFlags == 0x11 && raw.implementation?.registerCount == 20)
-        val dispatches = checkNotNull(raw.implementation).instructions.toList().withIndex().filter { (_, ins) ->
+        entry.addInstructions(0, "invoke-static/range {p1 .. p1}, $bill->request(Ljava/lang/Object;)V")
+        val response = PricingRepositoryResponse.method
+        check(response.accessFlags == 0x11 && response.implementation?.registerCount == 20)
+        val dispatch = checkNotNull(response.implementation).instructions.toList().withIndex().single { (_, ins) ->
             val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
             ins.opcode == Opcode.INVOKE_INTERFACE &&
                 ref?.definingClass == "Lcom/blinkit/commonwidgetized/core/init/callback/b;" &&
-                ref.name in listOf("c", "u")
+                ref.name == "u"
         }
-        val jsonCalls = dispatches.filter { (_, ins) ->
-            ((ins as ReferenceInstruction).reference as MethodReference).name == "c"
-        }
-        val pageCalls = dispatches.filter { (_, ins) ->
-            ((ins as ReferenceInstruction).reference as MethodReference).name == "u"
-        }
-        check(jsonCalls.size == 2 && pageCalls.size == 1)
-        jsonCalls.forEach { (_, ins) ->
-            val call = ins as FiveRegisterInstruction
-            check(call.registerCount == 5 && call.registerD == 0 && call.registerE in listOf(3, 6))
-        }
-        pageCalls.forEach { (_, ins) ->
-            val call = ins as FiveRegisterInstruction
-            check(call.registerCount == 5 && call.registerD == 0 && call.registerE == 3)
-        }
-        dispatches.asReversed().forEach { (index, ins) ->
-            val call = ins as FiveRegisterInstruction
-            val name = ((ins as ReferenceInstruction).reference as MethodReference).name
-            val method = if (name == "c") "response" else "page"
-            raw.addInstructions(index, "invoke-static {v${call.registerD}, v${call.registerE}}, $probe->$method(Ljava/lang/Object;Ljava/lang/Object;)V")
-        }
-        val nativeBill = PricingNativeBill.method
-        check(nativeBill.accessFlags == 0x9 && nativeBill.implementation?.registerCount == 44)
-        nativeBill.addInstructions(0, "invoke-static/range {p0 .. p0}, $probe->checkout(Ljava/lang/Object;)V")
-        // Exact native renderer entry, verified against the original 18.44.0 DEX.
-        val billRow = PricingBillRow.method
-        check(billRow.accessFlags == 0x1 && billRow.implementation?.registerCount == 74)
-        billRow.addInstructions(0, "invoke-static/range {p1 .. p1}, $probe->billRow(Ljava/lang/Object;)V")
+        val call = dispatch.value as FiveRegisterInstruction
+        check(call.registerCount == 5 && call.registerD == 0 && call.registerE == 3)
+        response.addInstructions(dispatch.index, "invoke-static {v0, v3}, $bill->page(Ljava/lang/Object;Ljava/lang/Object;)V")
+        change.addInstructions(0, "invoke-static/range {p2 .. p2}, $bill->mutation(Ljava/lang/Object;)V")
         installCallback("LiveCartValue")
         document("AndroidManifest.xml").use { markInstalled(it, "cart_value") }
     }

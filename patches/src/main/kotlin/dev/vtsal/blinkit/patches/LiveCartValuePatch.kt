@@ -50,6 +50,10 @@ private object PricingRepositoryResponse : Fingerprint(
     definingClass = "Lcom/blinkit/commonwidgetized/core/repository/o;", name = "y",
     parameters = listOf("Lcom/blinkit/commons/core/models/ApiParams;", "Lcom/blinkit/commons/core/models/CacheParams;", "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"),
     returnType = "Ljava/io/Serializable;")
+private object PricingBillRow : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/ui/ui/snippets/typeCartBillItem/viewholders/BillDetailItemVH;", name = "setData",
+    parameters = listOf("Lcom/blinkit/commons/ui/ui/snippets/typeCartBillItem/data/BillDetailItemData;"),
+    returnType = "V")
 private object PricingNativeBill : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/a;", name = "a",
     parameters = listOf("Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/models/CartResponse;"),
@@ -247,6 +251,10 @@ val liveCartValue = patch(
         val nativeBill = PricingNativeBill.method
         check(nativeBill.accessFlags == 0x9 && nativeBill.implementation?.registerCount == 44)
         nativeBill.addInstructions(0, "invoke-static/range {p0 .. p0}, $probe->checkout(Ljava/lang/Object;)V")
+        // Exact native renderer entry, verified against the original 18.44.0 DEX.
+        val billRow = PricingBillRow.method
+        check(billRow.accessFlags == 0x1 && billRow.implementation?.registerCount == 74)
+        billRow.addInstructions(0, "invoke-static/range {p1 .. p1}, $probe->billRow(Ljava/lang/Object;)V")
         installCallback("LiveCartValue")
         document("AndroidManifest.xml").use { markInstalled(it, "cart_value") }
     }

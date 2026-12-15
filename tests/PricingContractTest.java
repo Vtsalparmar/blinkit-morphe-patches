@@ -18,6 +18,11 @@ public final class PricingContractTest {
         eq(PricingContract.field("delivery_fee"),8);
         eq(PricingContract.field("address"),0);
         eq(PricingContract.fields(3),"bill total, grand/payable total");
-        System.out.println("16 native pricing discovery privacy and contract checks passed.");
+        eq(PricingContract.label("Grand total"),2);
+        eq(PricingContract.label("Delivery charge"),8);
+        eq(PricingContract.label("Small cart charge"),32);
+        eq(PricingContract.label("₹129"),0);
+        eq(PricingContract.label("Private address"),0);
+        System.out.println("21 native pricing discovery privacy and contract checks passed.");
     }
 }

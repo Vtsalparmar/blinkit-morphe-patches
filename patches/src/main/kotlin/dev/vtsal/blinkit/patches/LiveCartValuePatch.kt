@@ -46,10 +46,10 @@ private object PricingRepositoryEntry : Fingerprint(
     definingClass = "Lcom/blinkit/commonwidgetized/core/repository/o;", name = "i",
     parameters = listOf("Lcom/blinkit/commons/core/models/ApiParams;", "Lcom/blinkit/commons/core/models/CacheParams;", "Z", "Lkotlin/coroutines/d;"),
     returnType = "Ljava/lang/Object;")
-private object PricingRawResponse : Fingerprint(
-    definingClass = "Lcom/blinkit/quickdelivery/init/callbacks/m;", name = "c",
-    parameters = listOf("Lcom/google/gson/n;", "Lcom/blinkit/commons/core/models/ApiParams;", "Ljava/lang/Integer;", "Lkotlin/coroutines/d;"),
-    returnType = "Ljava/lang/Object;")
+private object PricingRepositoryResponse : Fingerprint(
+    definingClass = "Lcom/blinkit/commonwidgetized/core/repository/o;", name = "y",
+    parameters = listOf("Lcom/blinkit/commons/core/models/ApiParams;", "Lcom/blinkit/commons/core/models/CacheParams;", "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"),
+    returnType = "Ljava/io/Serializable;")
 private object PricingNativeBill : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/a;", name = "a",
     parameters = listOf("Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/models/CartResponse;"),
@@ -212,9 +212,38 @@ val liveCartValue = patch(
         val entry = PricingRepositoryEntry.method
         check(entry.accessFlags == 0x1 && entry.implementation?.registerCount == 5)
         entry.addInstructions(0, "invoke-static/range {p1 .. p1}, $probe->request(Ljava/lang/Object;)V")
-        val raw = PricingRawResponse.method
-        check(raw.accessFlags == 0x11 && raw.implementation?.registerCount == 7)
-        raw.addInstructions(0, "invoke-static/range {p1 .. p2}, $probe->response(Ljava/lang/Object;Ljava/lang/Object;)V")
+        // Both stock callback implementations (Compose g and legacy m) are
+        // called through this shared interface. Observe arguments immediately
+        // before dispatch, not at a specific implementation or coroutine resume.
+        val raw = PricingRepositoryResponse.method
+        check(raw.accessFlags == 0x11 && raw.implementation?.registerCount == 20)
+        val dispatches = checkNotNull(raw.implementation).instructions.toList().withIndex().filter { (_, ins) ->
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            ins.opcode == Opcode.INVOKE_INTERFACE &&
+                ref?.definingClass == "Lcom/blinkit/commonwidgetized/core/init/callback/b;" &&
+                ref.name in listOf("c", "u")
+        }
+        val jsonCalls = dispatches.filter { (_, ins) ->
+            ((ins as ReferenceInstruction).reference as MethodReference).name == "c"
+        }
+        val pageCalls = dispatches.filter { (_, ins) ->
+            ((ins as ReferenceInstruction).reference as MethodReference).name == "u"
+        }
+        check(jsonCalls.size == 2 && pageCalls.size == 1)
+        jsonCalls.forEach { (_, ins) ->
+            val call = ins as FiveRegisterInstruction
+            check(call.registerCount == 5 && call.registerD == 0 && call.registerE in listOf(3, 6))
+        }
+        pageCalls.forEach { (_, ins) ->
+            val call = ins as FiveRegisterInstruction
+            check(call.registerCount == 5 && call.registerD == 0 && call.registerE == 3)
+        }
+        dispatches.asReversed().forEach { (index, ins) ->
+            val call = ins as FiveRegisterInstruction
+            val name = ((ins as ReferenceInstruction).reference as MethodReference).name
+            val method = if (name == "c") "response" else "page"
+            raw.addInstructions(index, "invoke-static {v${call.registerD}, v${call.registerE}}, $probe->$method(Ljava/lang/Object;Ljava/lang/Object;)V")
+        }
         val nativeBill = PricingNativeBill.method
         check(nativeBill.accessFlags == 0x9 && nativeBill.implementation?.registerCount == 44)
         nativeBill.addInstructions(0, "invoke-static/range {p0 .. p0}, $probe->checkout(Ljava/lang/Object;)V")

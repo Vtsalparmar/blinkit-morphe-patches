@@ -17,8 +17,8 @@ public final class NativePricingProbe {
     private static int generation;
     private static final Map<String,Record> records=new LinkedHashMap<>();
     private static int checkoutBills,failures;
-    private static final class Record {int entries,responses,fields,numericTotals;}
-    private static final class Shape {int flags,numeric;}
+    private static final class Record {int entries,responses,pages,fields,numericTotals,labelFlags;}
+    private static final class Shape {int flags,numeric,labels;}
     private NativePricingProbe(){}
     private static boolean active(){return SystemClock.elapsedRealtime()<until;}
     private static boolean enabled(){return active()&&RuntimePreferences.enabled("cart_value");}
@@ -68,10 +68,10 @@ public final class NativePricingProbe {
         Shape shape=new Shape();
         ArrayDeque<Node> queue=new ArrayDeque<>();
         if(json!=null)queue.add(new Node(json,0));
-        int budget=768;
+        int budget=3072;
         while(!queue.isEmpty()&&budget-->0){
             Node n=queue.removeFirst();
-            if(n.depth>9)continue;
+            if(n.depth>16)continue;
             String type=n.value.getClass().getName();
             if("com.google.gson.p".equals(type)){
                 Object map=field(n.value,"a");
@@ -83,9 +83,15 @@ public final class NativePricingProbe {
                     if(entry.getKey() instanceof String&&value!=null){
                         int flag=PricingContract.field((String)entry.getKey());
                         shape.flags|=flag;
+                        if("text".equals(entry.getKey())||"title".equals(entry.getKey())||"label".equals(entry.getKey())){
+                            if("com.google.gson.q".equals(value.getClass().getName())){
+                                Object primitive=field(value,"a");
+                                if(primitive instanceof String)shape.labels|=PricingContract.label((String)primitive);
+                            }
+                        }
                         if((flag&3)!=0&&number(value))shape.numeric|=flag;
                     }
-                    if(value!=null&&queue.size()<768)queue.addLast(new Node(value,n.depth+1));
+                    if(value!=null&&queue.size()<3072)queue.addLast(new Node(value,n.depth+1));
                 }
             }else if("com.google.gson.l".equals(type)){
                 Object list=field(n.value,"a");
@@ -93,7 +99,7 @@ public final class NativePricingProbe {
                 int count=0;
                 for(Object value:(List<?>)list){
                     if(++count>48)break;
-                    if(value!=null&&queue.size()<768)queue.addLast(new Node(value,n.depth+1));
+                    if(value!=null&&queue.size()<3072)queue.addLast(new Node(value,n.depth+1));
                 }
             }
         }
@@ -105,12 +111,25 @@ public final class NativePricingProbe {
         try{
             String path=route(params);
             Shape shape=inspect(json);
-            if(!PricingContract.relevant(path)&&shape.flags==0)return;
+            if(!PricingContract.relevant(path)&&shape.flags==0&&shape.labels==0)return;
             String key=method(params)+" "+path;
             synchronized(NativePricingProbe.class){
                 if(e!=generation||!active())return;
                 Record row=record(key);
-                if(row!=null){row.responses++;row.fields|=shape.flags;row.numericTotals|=shape.numeric;}
+                if(row!=null){row.responses++;row.fields|=shape.flags;row.numericTotals|=shape.numeric;row.labelFlags|=shape.labels;}
+            }
+        }catch(Exception|LinkageError ignored){failure(e);}
+    }
+    public static void page(Object response,Object params){
+        if(!enabled()||response==null)return;
+        int e=epoch();
+        try{
+            String path=route(params);
+            if(!PricingContract.relevant(path))return;
+            String key=method(params)+" "+path;
+            synchronized(NativePricingProbe.class){
+                if(e!=generation||!active())return;
+                Record row=record(key);if(row!=null)row.pages++;
             }
         }catch(Exception|LinkageError ignored){failure(e);}
     }
@@ -130,12 +149,12 @@ public final class NativePricingProbe {
     }
     private static synchronized void stop(){generation++;until=0;}
     private static synchronized String report(){
-        StringBuilder b=new StringBuilder(active()?"Recording: "+Math.max(0,(until-SystemClock.elapsedRealtime())/1000)+" seconds left":"Recording stopped");
+        StringBuilder b=new StringBuilder("Discovery v2 · ").append(active()?"Recording: "+Math.max(0,(until-SystemClock.elapsedRealtime())/1000)+" seconds left":"Recording stopped");
         b.append("\nNative checkout bill responses: ").append(checkoutBills).append("\nProbe errors: ").append(failures);
         for(Map.Entry<String,Record> entry:records.entrySet()){
             Record r=entry.getValue();
-            b.append("\n\n").append(entry.getKey()).append("\nRepository entries: ").append(r.entries).append(" · raw callbacks: ").append(r.responses)
-                .append("\nFields: ").append(PricingContract.fields(r.fields)).append("\nNumeric totals: ").append(PricingContract.fields(r.numericTotals));
+            b.append("\n\n").append(entry.getKey()).append("\nRepository entries: ").append(r.entries).append(" · raw callbacks: ").append(r.responses).append(" · parsed pages: ").append(r.pages)
+                .append("\nFields: ").append(PricingContract.fields(r.fields)).append("\nNumeric totals: ").append(PricingContract.fields(r.numericTotals)).append("\nBill labels: ").append(PricingContract.fields(r.labelFlags));
         }
         b.append("\n\nCounts are observations, not network-request counts or verified quotes. No amounts, account data or raw responses retained.");
         return b.toString();

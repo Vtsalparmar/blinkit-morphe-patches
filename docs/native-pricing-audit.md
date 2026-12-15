@@ -1,0 +1,19 @@
+# Native pricing request audit (Blinkit 18.44.0, 280180440)
+
+Original APKM SHA-256: d433a0655859ad21a3cdd37d34ccfc6a52541c5b4a01733a3453b41897d83c04. Inspected base.apk classes.dex through classes5.dex, API annotations, route strings and referenced methods.
+
+| Native entry | Static evidence | Decision |
+| --- | --- | --- |
+| v5/carts; v5/carts/{cart_id} | common/deeplink/g.b code units 1905–1941; POST creates, PATCH updates. cart/utils/a.c also builds POST/PATCH requests and wraps them in native actions. | Not verified non-mutating pricing. |
+| v1/layout/cart; v1/layout/cart/{cart_id} | views/cwCart/a.a code units 51–75 selects POST/PATCH; initial call and shared-cart parameters. | Not verified non-mutating pricing. |
+| /v1/layout/cart_preview_unmodified; /v1/layout/cart_preview_modified | cart_preview/h static initializer defines ApiParams; cart_preview/f.a reads assets/cart/preview_template.json; CartPreview repository C reads cache. Bundled template has no bill, fee, charge or payable keys. | Preview is not proven to return a server-calculated bill. |
+| v5/carts/{cart_id}/validate | Native API interface cart/a.o has a native HTTP annotation (validation semantics not verified); validation is not a verified standalone quote. | Do not invoke in background. |
+| v5/carts/{cart_id}/order_status | Native API interface cart/a.w; order status is not cart pricing. | Excluded. |
+
+The actual numeric total getter is CartResponse.s() -> CartData.b() -> CartData.BillDetails.a(). A getter alone cannot obtain a new server quote. No independently verified read-only dedicated pricing route was identified in the inspected APK. A server-provided route may exist at runtime; this audit cannot establish server behavior.
+
+## Discovery candidate
+
+Based on device-tested v0.0.5 commit 06c9de93533243b1cc2ece55e91ef441a5de2c19, not the unsuccessful last-bill feature branch. Opt-in three-minute in-memory recording observes the native repository entry, raw Gson response callback and numeric CartResponse getter. Records only sanitized route shapes, method categories and fixed billing-field presence/counts. No raw payloads, query values, amounts, account/address identifiers, credentials, network requests, cart writes or payment operations. It is not a pricing implementation.
+
+A successful observation is not proof of non-mutating behavior. Verify the actual request contract, response completeness, side effects, identity and cart freshness before making any new request. The limited page-repository hooks may miss other native network paths.

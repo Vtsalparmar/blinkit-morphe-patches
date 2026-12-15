@@ -42,6 +42,18 @@ private object V3Count : Fingerprint(definingClass = LEGACY + "cartStripV3/CartS
     name = "u", parameters = emptyList(), returnType = "V")
 private object V3Update : Fingerprint(definingClass = LEGACY + "cartStripV3/CartStripV3;",
     name = "y", parameters = listOf(LEGACY + "cartStripV3/CartStripUpdateData;"), returnType = "V")
+private object PricingRepositoryEntry : Fingerprint(
+    definingClass = "Lcom/blinkit/commonwidgetized/core/repository/o;", name = "i",
+    parameters = listOf("Lcom/blinkit/commons/core/models/ApiParams;", "Lcom/blinkit/commons/core/models/CacheParams;", "Z", "Lkotlin/coroutines/d;"),
+    returnType = "Ljava/lang/Object;")
+private object PricingRawResponse : Fingerprint(
+    definingClass = "Lcom/blinkit/quickdelivery/init/callbacks/m;", name = "c",
+    parameters = listOf("Lcom/google/gson/n;", "Lcom/blinkit/commons/core/models/ApiParams;", "Ljava/lang/Integer;", "Lkotlin/coroutines/d;"),
+    returnType = "Ljava/lang/Object;")
+private object PricingNativeBill : Fingerprint(
+    definingClass = "Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/a;", name = "a",
+    parameters = listOf("Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/models/CartResponse;"),
+    returnType = "Lcom/blinkit/commonwidgetized/ui/models/page/response/CwPageResponse;")
 private object CartChange : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/service/store/cart/modifiers/CartStateModifier;",
     name = "c", parameters = listOf("Ljava/util/LinkedHashMap;", "Lcom/blinkit/droidflux/interfaces/a;"),
@@ -195,6 +207,17 @@ val liveCartValue = patch(
         returns.asReversed().forEach { i ->
             change.addInstructions(i, "invoke-static {}, $HELPER->changed()V")
         }
+        // Temporary opt-in discovery; all original calls and return values retained.
+        val probe = "Ldev/vtsal/blinkit/extension/NativePricingProbe;"
+        val entry = PricingRepositoryEntry.method
+        check(entry.accessFlags == 0x1 && entry.implementation?.registerCount == 5)
+        entry.addInstructions(0, "invoke-static/range {p1 .. p1}, $probe->request(Ljava/lang/Object;)V")
+        val raw = PricingRawResponse.method
+        check(raw.accessFlags == 0x11 && raw.implementation?.registerCount == 7)
+        raw.addInstructions(0, "invoke-static/range {p1 .. p2}, $probe->response(Ljava/lang/Object;Ljava/lang/Object;)V")
+        val nativeBill = PricingNativeBill.method
+        check(nativeBill.accessFlags == 0x9 && nativeBill.implementation?.registerCount == 44)
+        nativeBill.addInstructions(0, "invoke-static/range {p0 .. p0}, $probe->checkout(Ljava/lang/Object;)V")
         installCallback("LiveCartValue")
         document("AndroidManifest.xml").use { markInstalled(it, "cart_value") }
     }

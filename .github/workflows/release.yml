@@ -49,6 +49,7 @@ jobs:
           mkdir -p /tmp/pricing-probe-test
           javac -d /tmp/pricing-probe-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/PricingContract.java tests/PricingContractTest.java
           java -cp /tmp/pricing-probe-test PricingContractTest
+          python3 tests/verify_parsed_pricing.py
       - name: Test spending ledger
         run: |
           mkdir -p /tmp/blinkit-spending-test

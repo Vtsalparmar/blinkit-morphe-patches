@@ -22,6 +22,48 @@ public final class ParsedPricingShape {
         "primaryText","secondaryText","leftText","rightText","content","body",
         "button","buttonData","rightButton","container","top","bottom"));
     public int kind,visited,labels,fields,numeric,currencyTexts,errors,wrappers,billRows;
+    private final java.util.List<CartBillPolicy.Row> rows=new java.util.ArrayList<>();
+    private java.math.BigDecimal total;
+    private boolean ambiguous;
+    public CartBillPolicy.Bill bill(long captured){
+        return kind==1&&errors==0&&!truncated&&!ambiguous&&total!=null?
+            new CartBillPolicy.Bill(total,captured,rows):null;
+    }
+    private static Object read(Object o,String name)throws ReflectiveOperationException{
+        Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);
+    }
+    private static String header(Object value)throws ReflectiveOperationException{
+        if(value==null)return null;
+        if(value.getClass().getName().equals("com.blinkit.commons.core.models.MarkdownTextData"))
+            value=read(value,"textData");
+        if(value==null||!value.getClass().getName().equals("com.zomato.ui.atomiclib.data.text.TextData"))return null;
+        Object raw=read(value,"text");
+        if(!(raw instanceof String))return null;
+        String s=((String)raw).trim();
+        if(s.isEmpty()||s.length()>160)return null;
+        for(int i=0;i<s.length();i++)if(Character.isISOControl(s.charAt(i)))return null;
+        return s;
+    }
+    private void billRow(Object row){
+        try{
+            String left=header(read(row,"leftHeader")),right=header(read(row,"rightHeader"));
+            if(left==null)left=header(read(row,"leftHeaderV2"));
+            if(left==null||right==null)return;
+            if(CartBillPolicy.totalLabel(left)){
+                java.math.BigDecimal amount=CartBillPolicy.payable(right);
+                if(amount==null||(total!=null&&total.compareTo(amount)!=0))ambiguous=true;
+                else total=amount;
+            }
+            // Keep native fee labels and display text verbatim rather than
+            // calculating the amount from a subset of fees. Exclude other
+            // text, arbitrary markup rendering, and unknown payloads.
+            if(right.contains("₹")||right.equalsIgnoreCase("free")||right.equalsIgnoreCase("waived")){
+                if(rows.size()>=64){truncated=true;return;}
+                for(CartBillPolicy.Row prior:rows)if(prior.title.equals(left)&&prior.value.equals(right))return;
+                rows.add(new CartBillPolicy.Row(left,right));
+            }
+        }catch(ReflectiveOperationException|RuntimeException ignored){errors++;}
+    }
     public boolean truncated;
     private static final class Node {
         final Object value;final int depth;
@@ -75,7 +117,7 @@ public final class ParsedPricingShape {
             }
             String name=obj.getClass().getName();
             if(name.equals("com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel"))s.wrappers++;
-            if(name.equals("com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData"))s.billRows++;
+            if(name.equals("com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData")){s.billRows++;s.billRow(obj);}
             if(obj!=page&&!uiType(name))continue;
             for(Class<?> c=obj.getClass();c!=null&&c!=Object.class;c=c.getSuperclass()){
                 if(c!=page.getClass()&&!uiType(c.getName()))break;

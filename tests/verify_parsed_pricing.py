@@ -46,7 +46,7 @@ public class CwResponse {
 }""",
 "com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData":"""
 public class BillDetailItemData {
-  public Object leftHeader,rightHeader;
+  public Object leftHeader,leftHeaderV2,rightHeader;
 }""",
 "com.zomato.ui.atomiclib.data.text.TextData":"""
 public class TextData {
@@ -57,6 +57,7 @@ public class TextData {
 test="""
 import dev.vtsal.blinkit.extension.ParsedPricingShape;
 import dev.vtsal.blinkit.extension.PricingContract;
+import dev.vtsal.blinkit.extension.NativeBillSnapshot;
 import com.blinkit.commonwidgetized.compose.models.page.response.CwPageResponseV2;
 import com.blinkit.commonwidgetized.compose.models.response.CwResponseV2;
 import com.blinkit.commonwidgetized.compose.models.component.CwComposeComponentModel;
@@ -92,6 +93,20 @@ public class ParsedPricingTest {
     wrapper.data=row;wrapper.tracking=new com.zomato.ui.atomiclib.data.text.TextData("Surge charge");
     lr.snippets.add(wrapper);
     s=ParsedPricingShape.inspect(lp);ok(s.kind==1&&s.labels==2&&s.currencyTexts==1&&s.errors==0&&s.wrappers==1&&s.billRows==1);
+    NativeBillSnapshot bill=NativeBillSnapshot.extract(lp);
+    ok(bill!=null&&bill.total.compareTo(new java.math.BigDecimal("129"))==0);
+    com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData fee=new com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData();
+    fee.leftHeader=new com.zomato.ui.atomiclib.data.text.TextData("Handling charge");
+    fee.rightHeader=new com.zomato.ui.atomiclib.data.text.TextData("₹11");
+    lr.snippets.add(fee);
+    bill=NativeBillSnapshot.extract(lp);ok(bill!=null&&bill.rows.size()==1&&bill.rows.get(0).value.equals("₹11"));
+    fee.rightHeader=new com.zomato.ui.atomiclib.data.text.TextData("₹35 ₹11");
+    bill=NativeBillSnapshot.extract(lp);ok(bill!=null&&bill.rows.get(0).value.equals("Not available"));
+    fee.leftHeader=new com.zomato.ui.atomiclib.data.text.TextData("Grand total");
+    fee.rightHeader=new com.zomato.ui.atomiclib.data.text.TextData("₹999");
+    ok(NativeBillSnapshot.extract(lp)==null);
+    ok(NativeBillSnapshot.money("₹1,234.56").compareTo(new java.math.BigDecimal("1234.56"))==0);
+    ok(NativeBillSnapshot.money("₹35 ₹0")==null);
     ok(PricingContract.currencyText("₹1,234.56"));
     ok(!PricingContract.currencyText("Add ₹86 more"));
     ok(!PricingContract.currencyText("1234567890"));
@@ -108,5 +123,5 @@ with tempfile.TemporaryDirectory() as d:
         file.write_text("package "+package+";\n"+body,encoding="utf-8")
         sources.append(str(file))
     file=p/"ParsedPricingTest.java";file.write_text(test,encoding="utf-8");sources.append(str(file))
-    subprocess.run(["javac","-encoding","UTF-8","-d",d,str(root/"PricingContract.java"),str(root/"ParsedPricingShape.java"),*sources],check=True)
+    subprocess.run(["javac","-encoding","UTF-8","-d",d,str(root/"PricingContract.java"),str(root/"ParsedPricingShape.java"),str(root/"NativeBillSnapshot.java"),*sources],check=True)
     subprocess.run(["java","-cp",d,"ParsedPricingTest"],check=True)

@@ -23,7 +23,7 @@ See the [patch reference](../PATCHES.md) for current supported versions. v0.0.4 
 - Fix maps restores address selection and live delivery tracking using OpenStreetMap data through OpenFreeMap. No personal API key is needed. Map detail depends on available regional data. Tile requests reveal the viewed map area to the tile service; Blinkit's original address and delivery APIs remain in use.
 
 - Insights replaces District while enabled; spending insights depend on available history.
-- Live cart value excludes checkout charges.
+- Live cart shows the item subtotal and, when a matching recent native bill is available, the last confirmed checkout total. Long-press supported cart pills or open Profile → Patches Settings → Cart bill details to view available native charge lines. Prices and fees may change; the patch does not request new checkout quotes in the background.
 - Privacy patches reduce selected AppsFlyer analytics, not all tracking.
 - Refresh rate depends on your Android device.
 - Runtime icon switching requires Android 13 or later; the original icon is default.

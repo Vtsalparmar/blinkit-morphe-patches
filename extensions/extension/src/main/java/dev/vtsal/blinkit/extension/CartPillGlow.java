@@ -234,6 +234,7 @@ public final class CartPillGlow {
                     if(watch==null){watch=new Legacy(target,label);legacy.put(target,watch);target.addOnAttachStateChangeListener(watch);legacyReport(v2?"V2 pill bound":v3?"V3 pill bound":"3D pill bound");}
                     else watch.label=new WeakReference<>(label);
                     if(target.isAttachedToWindow())watch.attach(target);
+                    NativeCartBill.attachDetails(target);
                     watch.update();return;
                 }
                 owner=owner.getParent() instanceof View?(View)owner.getParent():null;

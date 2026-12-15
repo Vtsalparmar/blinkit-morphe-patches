@@ -35,6 +35,11 @@ public class CwPageResponse {
   public Boolean isSuccess=true;
   public Object response;
 }""",
+"com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel":"""
+public class CwBaseSnippetModel {
+  public Object data;
+  public Object tracking;
+}""",
 "com.blinkit.commonwidgetized.ui.models.response.CwResponse":"""
 public class CwResponse {
   public java.util.List<Object> snippets=new java.util.ArrayList<>();
@@ -83,8 +88,10 @@ public class ParsedPricingTest {
     com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData row=new com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData();
     row.leftHeader=new com.zomato.ui.atomiclib.data.text.TextData("Grand total");
     row.rightHeader=new com.zomato.ui.atomiclib.data.text.TextData("₹129");
-    lr.snippets.add(row);
-    s=ParsedPricingShape.inspect(lp);ok(s.kind==1&&s.labels==2&&s.currencyTexts==1&&s.errors==0);
+    com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel wrapper=new com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel();
+    wrapper.data=row;wrapper.tracking=new com.zomato.ui.atomiclib.data.text.TextData("Surge charge");
+    lr.snippets.add(wrapper);
+    s=ParsedPricingShape.inspect(lp);ok(s.kind==1&&s.labels==2&&s.currencyTexts==1&&s.errors==0&&s.wrappers==1&&s.billRows==1);
     ok(PricingContract.currencyText("₹1,234.56"));
     ok(!PricingContract.currencyText("Add ₹86 more"));
     ok(!PricingContract.currencyText("1234567890"));

@@ -47,7 +47,10 @@ final class NativeCartBill {
     }
     private static Object field(Object o,String name)throws ReflectiveOperationException{
         if(o==null)return null;
-        Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);
+        for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass())try{
+            Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(o);
+        }catch(NoSuchFieldException ignored){}
+        throw new NoSuchFieldException(name);
     }
     private static String hash(String value)throws Exception{
         byte[] digest=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));

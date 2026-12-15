@@ -132,7 +132,7 @@ public final class NativeCheckoutBill {
                 if(key!=null&&!duplicate&&pending.size()<8)pending.add(new Ticket(params,key,now,generation));
             }
             LiveCartValue.changed();
-        }catch(Exception|LinkageError ignored){clear();}
+        }catch(Exception|LinkageError ignored){clear();LiveCartValue.changed();}
     }
     public static void page(Object page,Object params){
         if(!enabled())return;
@@ -141,8 +141,9 @@ public final class NativeCheckoutBill {
             Ticket t=null;
             synchronized(NativeCheckoutBill.class){
                 for(Ticket x:pending)if(x.params.get()==params){if(t!=null)return;t=x;}
-                if(t==null||t.version!=generation)return;
+                if(t==null)return;
                 pending.remove(t);
+                if(t.version!=generation)return;
             }
             long now=SystemClock.elapsedRealtime();
             if(now<t.time||now-t.time>=TTL||!t.context.equals(context()))return;
@@ -154,6 +155,11 @@ public final class NativeCheckoutBill {
             }
             LiveCartValue.billChanged();
         }catch(Exception|LinkageError ignored){clear();}
+    }
+    static synchronized boolean validCached(NativeBillSnapshot b){
+        if(b==null||quote==null||quote.bill!=b||!enabled())return false;
+        long age=SystemClock.elapsedRealtime()-quote.time;
+        return age>=0&&age<TTL;
     }
     static NativeBillSnapshot current(){
         Quote q;

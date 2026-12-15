@@ -1,7 +1,7 @@
-name: Native pricing discovery candidate
+name: Native checkout bill candidate
 on:
   push:
-    branches: [feature/native-pricing-discovery]
+    branches: [feature/native-cart-pricing]
   workflow_dispatch:
 concurrency:
   group: blinkit-release-${{ github.ref }}
@@ -119,14 +119,14 @@ jobs:
       - name: Upload verified MPP
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.5-pricing-discovery-mpp
+          name: blinkit-0.0.5-native-checkout-bill-mpp
           path: release-staging/patches-0.0.5.mpp
           if-no-files-found: error
           retention-days: 14
       - name: Upload generated metadata
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.5-pricing-discovery-metadata
+          name: blinkit-0.0.5-native-checkout-bill-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14

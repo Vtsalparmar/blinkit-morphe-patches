@@ -129,7 +129,7 @@ public final class LiveCartValue {
         String label(String old){
             BigDecimal subtotal=forCount(CartValuePolicy.count(old));
             if(subtotal==null)return CartValuePolicy.label(old,null);
-            return bill==null?CartValuePolicy.label(old,subtotal)+" items":CartValuePolicy.label(old,bill.total)+" last bill";
+            return !NativeCheckoutBill.validCached(bill)?CartValuePolicy.label(old,subtotal)+" items":CartValuePolicy.label(old,bill.total)+" last bill";
         }
         boolean sameSubtotal(Snapshot x){return quantity==x.quantity&&distinct==x.distinct&&java.util.Objects.equals(amount,x.amount);}
         BigDecimal forCount(int count){return count>0&&(count==quantity||count==distinct)?amount:null;}
@@ -243,7 +243,7 @@ public final class LiveCartValue {
             // Prefer the richer active model when quantity agrees; otherwise use
             // the current local native rows and verify against the displayed count.
             if(active.amount!=null&&(local.amount==null||active.quantity==local.quantity&&active.distinct==local.distinct)){
-                report("Native cart ready");return active.withBill(NativeCheckoutBill.current());
+                report("Native cart ready");return active.withBill(local.amount!=null&&active.sameSubtotal(local)?NativeCheckoutBill.current():null);
             }
             if(local.amount!=null){report("Live cart repository ready");return local.withBill(NativeCheckoutBill.current());}
             report("Waiting for cart data");

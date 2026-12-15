@@ -230,6 +230,7 @@ final class LocalCartStrip {
             pill.setPadding(dp(7),0,dp(8),0);
             pill.setBackground(new RippleDrawable(ColorStateList.valueOf(0x24ffffff),SettingsStyle.rounded(a,0xff008a00,28),null));
             pill.setClickable(true);pill.setFocusable(true);pill.setOnClickListener(v->click.run());
+            NativeCartBill.attachDetails(pill);
             pictures=new FrameLayout(a);pill.addView(pictures,new LinearLayout.LayoutParams(dp(36),dp(36)));
             LinearLayout labels=new LinearLayout(a);labels.setOrientation(LinearLayout.VERTICAL);labels.setGravity(Gravity.CENTER_VERTICAL);
             TextView title=SettingsStyle.text(a,"View cart",14,Color.WHITE,true);

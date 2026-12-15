@@ -1,13 +1,8 @@
-name: Verified release candidate
+name: Live cart bill candidate
 on:
   push:
-    branches: [main, release/0.0.5-candidate]
+    branches: [feature/live-cart-bill]
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish 0.0.5 only after device validation
-        type: boolean
-        default: false
 concurrency:
   group: blinkit-release-${{ github.ref }}
   cancel-in-progress: false
@@ -27,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Verify device-tested address and unrelated patch scope
-        run: python3 tests/verify_0_0_5_scope.py
+        run: python3 tests/verify_live_cart_bill_scope.py
       - name: Test OSM geometry and JavaScript syntax
         run: |
           mkdir -p /tmp/osm-test
@@ -49,6 +44,11 @@ jobs:
           mkdir -p /tmp/blinkit-cart-test
           javac -d /tmp/blinkit-cart-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/CartValuePolicy.java tests/CartValuePolicyTest.java
           java -cp /tmp/blinkit-cart-test CartValuePolicyTest
+      - name: Test native bill money, expiry and context policies
+        run: |
+          mkdir -p /tmp/cart-bill-test
+          javac -d /tmp/cart-bill-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/CartValuePolicy.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/CartBillPolicy.java tests/CartBillPolicyTest.java
+          java -cp /tmp/cart-bill-test CartBillPolicyTest
       - name: Test spending ledger
         run: |
           mkdir -p /tmp/blinkit-spending-test
@@ -118,37 +118,14 @@ jobs:
       - name: Upload verified MPP
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.5-candidate-mpp
+          name: blinkit-0.0.5-live-cart-bill-mpp
           path: release-staging/patches-0.0.5.mpp
           if-no-files-found: error
           retention-days: 14
       - name: Upload generated metadata
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.5-candidate-metadata
+          name: blinkit-0.0.5-live-cart-bill-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14
-  publish:
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@v4
-        with:
-          name: blinkit-0.0.5-candidate-mpp
-          path: release-staging
-      - uses: actions/download-artifact@v4
-        with:
-          name: blinkit-0.0.5-candidate-metadata
-          path: release-metadata
-      - name: Publish immutable verified bundle and source index
-        run: bash scripts/publish-0.0.5.sh

@@ -17,7 +17,7 @@ public final class NativePricingProbe {
     private static int generation;
     private static final Map<String,Record> records=new LinkedHashMap<>();
     private static int checkoutBills,failures;
-    private static final class Record {int entries,responses,pages,fields,numericTotals,labelFlags;}
+    private static final class Record {int entries,responses,pages,fields,numericTotals,labelFlags,composePages,legacyPages,unknownPages,parsedNodes,parsedLabels,parsedFields,parsedNumeric,currencyTexts,scanErrors,truncated;}
     private static final class Shape {int flags,numeric,labels;}
     private NativePricingProbe(){}
     private static boolean active(){return SystemClock.elapsedRealtime()<until;}
@@ -127,9 +127,17 @@ public final class NativePricingProbe {
             String path=route(params);
             if(!PricingContract.relevant(path))return;
             String key=method(params)+" "+path;
+            ParsedPricingShape shape=ParsedPricingShape.inspect(response);
             synchronized(NativePricingProbe.class){
                 if(e!=generation||!active())return;
-                Record row=record(key);if(row!=null)row.pages++;
+                Record row=record(key);
+                if(row!=null){
+                    row.pages++;
+                    if(shape.kind==2)row.composePages++;else if(shape.kind==1)row.legacyPages++;else row.unknownPages++;
+                    row.parsedNodes+=shape.visited;row.parsedLabels|=shape.labels;row.parsedFields|=shape.fields;
+                    row.parsedNumeric|=shape.numeric;row.currencyTexts+=shape.currencyTexts;row.scanErrors+=shape.errors;
+                    if(shape.truncated)row.truncated++;
+                }
             }
         }catch(Exception|LinkageError ignored){failure(e);}
     }
@@ -149,12 +157,18 @@ public final class NativePricingProbe {
     }
     private static synchronized void stop(){generation++;until=0;}
     private static synchronized String report(){
-        StringBuilder b=new StringBuilder("Discovery v2 · ").append(active()?"Recording: "+Math.max(0,(until-SystemClock.elapsedRealtime())/1000)+" seconds left":"Recording stopped");
+        StringBuilder b=new StringBuilder("Discovery v3 · ").append(active()?"Recording: "+Math.max(0,(until-SystemClock.elapsedRealtime())/1000)+" seconds left":"Recording stopped");
         b.append("\nNative checkout bill responses: ").append(checkoutBills).append("\nProbe errors: ").append(failures);
         for(Map.Entry<String,Record> entry:records.entrySet()){
             Record r=entry.getValue();
             b.append("\n\n").append(entry.getKey()).append("\nRepository entries: ").append(r.entries).append(" · raw callbacks: ").append(r.responses).append(" · parsed pages: ").append(r.pages)
-                .append("\nFields: ").append(PricingContract.fields(r.fields)).append("\nNumeric totals: ").append(PricingContract.fields(r.numericTotals)).append("\nBill labels: ").append(PricingContract.fields(r.labelFlags));
+                .append("\nFields: ").append(PricingContract.fields(r.fields)).append("\nNumeric totals: ").append(PricingContract.fields(r.numericTotals)).append("\nBill labels: ").append(PricingContract.fields(r.labelFlags))
+                .append("\nParsed model: Compose ").append(r.composePages).append(" · legacy ").append(r.legacyPages).append(" · other ").append(r.unknownPages)
+                .append("\nParsed nodes: ").append(r.parsedNodes).append(" · currency text: ").append(r.currencyTexts)
+                .append("\nParsed bill labels: ").append(PricingContract.fields(r.parsedLabels))
+                .append("\nParsed bill fields: ").append(PricingContract.fields(r.parsedFields))
+                .append("\nParsed numeric totals: ").append(PricingContract.fields(r.parsedNumeric))
+                .append("\nScan errors: ").append(r.scanErrors).append(" · truncated: ").append(r.truncated);
         }
         b.append("\n\nCounts are observations, not network-request counts or verified quotes. No amounts, account data or raw responses retained.");
         return b.toString();
@@ -162,7 +176,7 @@ public final class NativePricingProbe {
     static void show(Activity a){
         if(a==null||a.isFinishing()||a.isDestroyed())return;
         new AlertDialog.Builder(a).setTitle("Native pricing discovery")
-            .setMessage("Start a 3-minute recording, return to shopping and add/remove items. Open Checkout once, then return here and stop. No additional requests are sent.\n\n"+report())
+            .setMessage("Start once. Add/remove products, take a shopping-only snapshot here, then close without resetting. Open Checkout once and return here to stop. No additional requests are sent.\n\n"+report())
             .setPositiveButton("Start / reset",(d,w)->start())
             .setNeutralButton("Stop",(d,w)->{stop();show(a);})
             .setNegativeButton("Close",null).show();

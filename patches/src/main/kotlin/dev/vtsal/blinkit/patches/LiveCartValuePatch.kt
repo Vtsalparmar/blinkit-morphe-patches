@@ -42,6 +42,11 @@ private object V3Count : Fingerprint(definingClass = LEGACY + "cartStripV3/CartS
     name = "u", parameters = emptyList(), returnType = "V")
 private object V3Update : Fingerprint(definingClass = LEGACY + "cartStripV3/CartStripV3;",
     name = "y", parameters = listOf(LEGACY + "cartStripV3/CartStripUpdateData;"), returnType = "V")
+private object NativeBillResponse : Fingerprint(
+    definingClass = "Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/a;",
+    name = "a",
+    parameters = listOf("Lcom/blinkit/quickdelivery/ui/pagetransformer/transformers/cart/models/CartResponse;"),
+    returnType = "Lcom/blinkit/commonwidgetized/ui/models/page/response/CwPageResponse;")
 private object CartChange : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/service/store/cart/modifiers/CartStateModifier;",
     name = "c", parameters = listOf("Ljava/util/LinkedHashMap;", "Lcom/blinkit/droidflux/interfaces/a;"),
@@ -50,7 +55,7 @@ private object CartChange : Fingerprint(
 @Suppress("unused")
 val liveCartValue = patch(
     name = "Show live cart value",
-    description = "Shows the cart subtotal and an animated glow on the View cart button across the bottom tabs. Excludes checkout charges.",
+    description = "Shows the live item subtotal, recent confirmed checkout bill when available, and animated glow on the cart button.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
@@ -195,6 +200,13 @@ val liveCartValue = patch(
         returns.asReversed().forEach { i ->
             change.addInstructions(i, "invoke-static {}, $HELPER->changed()V")
         }
+        // Observe the original server response before the stock checkout
+        // transformer; never fetch or execute checkout/payment actions.
+        val bill = NativeBillResponse.method
+        check(bill.accessFlags == 0x9 && bill.implementation?.registerCount == 44)
+        bill.addInstructions(0, "invoke-static/range {p0 .. p0}, $HELPER->captureBill(Ljava/lang/Object;)V")
+        // p2 is the genuine native cart reducer action.
+        change.addInstructions(0, "invoke-static/range {p2 .. p2}, $HELPER->cartMutation(Ljava/lang/Object;)V")
         installCallback("LiveCartValue")
         document("AndroidManifest.xml").use { markInstalled(it, "cart_value") }
     }

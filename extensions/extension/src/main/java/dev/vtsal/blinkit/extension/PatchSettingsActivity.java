@@ -75,6 +75,7 @@ public final class PatchSettingsActivity extends Activity {
         if(installed("cart_value")){
             section("Shopping");
             toggle("Show live cart value","cart_value");
+            addRow("Native pricing discovery","Temporary opt-in test of existing cart requests",()->NativePricingProbe.show(this));
         }
         if(installed("hide_district")||installed("spending_dashboard")){
             section("Navigation");

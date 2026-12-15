@@ -98,7 +98,7 @@ public final class NativeCartQuote {
         return s==null?"N":"S"+s;
     }
     private static boolean empty(Object o){
-        return o==null||(o instanceof List&&((List<?>)o).isEmpty())||
+        return o==null||(o instanceof String&&((String)o).trim().isEmpty())||(o instanceof List&&((List<?>)o).isEmpty())||
             (o instanceof Map&&((Map<?,?>)o).isEmpty());
     }
     private static String basket(Object source)throws Exception{
@@ -246,6 +246,10 @@ public final class NativeCartQuote {
             synchronized(LOCK){if(revision!=p.revision)return;latest=new Quote(p.key,bill,p.revision);}
             LiveCartValue.quoteChanged();
         }catch(Exception|LinkageError ignored){}
+    }
+    static boolean isCurrent(CartBillPolicy.Bill bill){
+        Quote q=latest;
+        return q!=null&&q.bill==bill&&CartBillPolicy.fresh(bill.captured,SystemClock.elapsedRealtime());
     }
     static CartBillPolicy.Bill current(BigDecimal subtotal){
         Quote q=latest;

@@ -14,21 +14,22 @@ import java.util.Arrays;
  * escape this method. A currency-shaped text is not a confirmed total. */
 public final class ParsedPricingShape {
     private static final Set<String> CHILDREN=new HashSet<>(Arrays.asList(
-        "response","components","snippets","data","objects","items","children",
+        "response","components","snippets","snippet","data","objects","items","children",
         "component","stickyComponents","pageConfig","pageLevelComponents",
         "sticky","stickyFooterSnippets","stickyHeaderSnippets","footer","header",
         "toolbarConfig","title","subtitle","leftHeader","leftHeaderV2","rightHeader",
         "text","textData","billComponents","label","value","valueText",
         "primaryText","secondaryText","leftText","rightText","content","body",
         "button","buttonData","rightButton","container","top","bottom"));
-    public int kind,visited,labels,fields,numeric,currencyTexts,errors;
+    public int kind,visited,labels,fields,numeric,currencyTexts,errors,wrappers,billRows;
     public boolean truncated;
     private static final class Node {
         final Object value;final int depth;
         Node(Object v,int d){value=v;depth=d;}
     }
     private static boolean uiType(String name){
-        return name.startsWith("com.blinkit.commonwidgetized.compose.models.component.")||
+        return name.equals("com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel")||
+            name.startsWith("com.blinkit.commonwidgetized.compose.models.component.")||
             name.startsWith("com.blinkit.commonwidgetized.compose.models.response.")||
             name.startsWith("com.blinkit.commonwidgetized.ui.models.response.")||
             name.startsWith("com.blinkit.commonwidgetized.core.models.page.response.pagelevel.")||
@@ -73,6 +74,8 @@ public final class ParsedPricingShape {
                 continue;
             }
             String name=obj.getClass().getName();
+            if(name.equals("com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel"))s.wrappers++;
+            if(name.equals("com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData"))s.billRows++;
             if(obj!=page&&!uiType(name))continue;
             for(Class<?> c=obj.getClass();c!=null&&c!=Object.class;c=c.getSuperclass()){
                 if(c!=page.getClass()&&!uiType(c.getName()))break;

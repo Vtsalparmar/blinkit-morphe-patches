@@ -26,6 +26,7 @@ public final class LiveCartValue {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static final Runnable REFRESH=LiveCartValue::refresh;
     private static final Runnable REQUEST=LiveCartValue::schedule;
+    private static final Runnable BILL_EXPIRY=LiveCartValue::changed;
     private static long lastBurst, lastComposeRead;
     private static int lastComposeCount=-1;
     private static boolean installed;
@@ -74,7 +75,7 @@ public final class LiveCartValue {
         void apply(View v,Snapshot snapshot) throws ReflectiveOperationException {
             String old=text(v);
             if(old==null)return;
-            String next=CartValuePolicy.label(old,snapshot.forCount(CartValuePolicy.count(old)));
+            String next=snapshot.label(old);
             if(!old.equals(next))setter.invoke(v,next);
             seen=next;
         }
@@ -101,9 +102,16 @@ public final class LiveCartValue {
         });
     }
     static boolean glowEnabled(){return enabled();}
-    static String localLabel(){Snapshot s=latest;return enabled()&&s.amount!=null&&s.quantity>0?CartValuePolicy.label(s.quantity+(s.quantity==1?" item":" items"),s.amount):null;}
+    static String localLabel(){Snapshot s=latest;return enabled()&&s.amount!=null&&s.quantity>0?s.label(s.quantity+(s.quantity==1?" item":" items")):null;}
     static List<String> localImages(){return enabled()?latest.images:java.util.Collections.emptyList();}
     private static boolean enabled(){return RuntimePreferences.enabled("cart_value");}
+    public static void billChanged(){
+        MAIN.post(()->{
+            changed();
+            MAIN.removeCallbacks(BILL_EXPIRY);
+            MAIN.postDelayed(BILL_EXPIRY,60000L);
+        });
+    }
     private static void report(String next){
         if(!next.equals(diagnostic)){diagnostic=next;android.util.Log.i("BlinkitCartValue",next);}
     }
@@ -113,15 +121,24 @@ public final class LiveCartValue {
         final BigDecimal amount;
         final long quantity, distinct;
         final List<String> images;
+        final NativeBillSnapshot bill;
         Snapshot(BigDecimal amount,long quantity,long distinct){this(amount,quantity,distinct,java.util.Collections.emptyList());}
-        Snapshot(BigDecimal amount,long quantity,long distinct,List<String> images){this.amount=amount;this.quantity=quantity;this.distinct=distinct;this.images=java.util.Collections.unmodifiableList(new ArrayList<>(images));}
+        Snapshot(BigDecimal amount,long quantity,long distinct,List<String> images){this(amount,quantity,distinct,images,null);}
+        Snapshot(BigDecimal amount,long quantity,long distinct,List<String> images,NativeBillSnapshot bill){this.amount=amount;this.quantity=quantity;this.distinct=distinct;this.images=java.util.Collections.unmodifiableList(new ArrayList<>(images));this.bill=bill;}
+        Snapshot withBill(NativeBillSnapshot b){return b==null?this:new Snapshot(amount,quantity,distinct,images,b);}
+        String label(String old){
+            BigDecimal subtotal=forCount(CartValuePolicy.count(old));
+            if(subtotal==null)return CartValuePolicy.label(old,null);
+            return bill==null?CartValuePolicy.label(old,subtotal)+" items":CartValuePolicy.label(old,bill.total)+" last bill";
+        }
+        boolean sameSubtotal(Snapshot x){return quantity==x.quantity&&distinct==x.distinct&&java.util.Objects.equals(amount,x.amount);}
         BigDecimal forCount(int count){return count>0&&(count==quantity||count==distinct)?amount:null;}
         @Override public boolean equals(Object o){
             if(!(o instanceof Snapshot))return false;
             Snapshot x=(Snapshot)o;
-            return quantity==x.quantity&&distinct==x.distinct&&java.util.Objects.equals(amount,x.amount);
+            return sameSubtotal(x)&&bill==x.bill;
         }
-        @Override public int hashCode(){return java.util.Objects.hash(amount,quantity,distinct);}
+        @Override public int hashCode(){return java.util.Objects.hash(amount,quantity,distinct,bill);}
     }
     private static boolean validPrice(Object value){
         if(!(value instanceof Number))return false;
@@ -226,9 +243,9 @@ public final class LiveCartValue {
             // Prefer the richer active model when quantity agrees; otherwise use
             // the current local native rows and verify against the displayed count.
             if(active.amount!=null&&(local.amount==null||active.quantity==local.quantity&&active.distinct==local.distinct)){
-                report("Native cart ready");return active;
+                report("Native cart ready");return active.withBill(NativeCheckoutBill.current());
             }
-            if(local.amount!=null){report("Live cart repository ready");return local;}
+            if(local.amount!=null){report("Live cart repository ready");return local.withBill(NativeCheckoutBill.current());}
             report("Waiting for cart data");
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){report("Cart model unavailable");}
         return Snapshot.EMPTY;
@@ -275,13 +292,13 @@ public final class LiveCartValue {
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
     private static void refresh(){
-        if(!enabled())unwatch();
+        if(!enabled()){unwatch();NativeCheckoutBill.clear();MAIN.removeCallbacks(BILL_EXPIRY);}
         Snapshot snapshot=read();
         Snapshot old=latest;
         latest=snapshot;
         // Include the first item added to an empty cart; repeated refreshes of
         // the same snapshot do not restart the pulse.
-        if(snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot))CartPillGlow.valueChanged();
+        if(snapshot.amount!=null&&snapshot.quantity>0&&!old.sameSubtotal(snapshot))CartPillGlow.valueChanged();
         CartPillGlow.refreshLegacy();
         LocalCartStrip.refresh();
         try{
@@ -343,7 +360,7 @@ public final class LiveCartValue {
                     changed(); // publish outside composition; bounded retries
                 }
             }
-            String next=CartValuePolicy.label(old,enabled()?snapshot.forCount(count):null);
+            String next=enabled()?snapshot.label(old):CartValuePolicy.label(old,null);
             if(old.equals(next))return stock;
             for(Method m:type.getDeclaredMethods()){
                 Class<?>[] p=m.getParameterTypes();

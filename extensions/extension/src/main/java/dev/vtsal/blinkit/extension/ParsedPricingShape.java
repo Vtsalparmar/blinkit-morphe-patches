@@ -47,7 +47,9 @@ public final class ParsedPricingShape {
         if(q.size()>=4096||depth>24){result.truncated=true;return;}
         q.addLast(new Node(obj,depth));
     }
-    public static ParsedPricingShape inspect(Object page){
+    interface BillVisitor {void accept(Object row)throws ReflectiveOperationException;}
+    public static ParsedPricingShape inspect(Object page){return inspect(page,null);}
+    static ParsedPricingShape inspect(Object page,BillVisitor visitor){
         ParsedPricingShape s=new ParsedPricingShape();
         if(page==null)return s;
         String root=page.getClass().getName();
@@ -56,7 +58,7 @@ public final class ParsedPricingShape {
         else return s;
         try{
             Field success=page.getClass().getDeclaredField("isSuccess");success.setAccessible(true);
-            if(Boolean.FALSE.equals(success.get(page)))return s;
+            if(!Boolean.TRUE.equals(success.get(page)))return s;
         }catch(ReflectiveOperationException|RuntimeException e){s.errors++;return s;}
         ArrayDeque<Node> q=new ArrayDeque<>();
         IdentityHashMap<Object,Boolean> seen=new IdentityHashMap<>();
@@ -75,7 +77,10 @@ public final class ParsedPricingShape {
             }
             String name=obj.getClass().getName();
             if(name.equals("com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel"))s.wrappers++;
-            if(name.equals("com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData"))s.billRows++;
+            if(name.equals("com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData")){
+                s.billRows++;
+                if(visitor!=null)try{visitor.accept(obj);}catch(ReflectiveOperationException|RuntimeException e){s.errors++;}
+            }
             if(obj!=page&&!uiType(name))continue;
             for(Class<?> c=obj.getClass();c!=null&&c!=Object.class;c=c.getSuperclass()){
                 if(c!=page.getClass()&&!uiType(c.getName()))break;

@@ -16,8 +16,8 @@ public final class NativePricingProbe {
     private static volatile long until;
     private static int generation;
     private static final Map<String,Record> records=new LinkedHashMap<>();
-    private static int checkoutBills,failures;
-    private static final class Record {int entries,responses,pages,fields,numericTotals,labelFlags,composePages,legacyPages,unknownPages,parsedNodes,parsedLabels,parsedFields,parsedNumeric,currencyTexts,scanErrors,truncated;}
+    private static int checkoutBills,failures,renderedRows,renderedLabels,renderedAmounts,renderedPairs;
+    private static final class Record {int entries,responses,pages,fields,numericTotals,labelFlags,composePages,legacyPages,unknownPages,parsedNodes,parsedLabels,parsedFields,parsedNumeric,currencyTexts,scanErrors,truncated,wrappers,billRows;}
     private static final class Shape {int flags,numeric,labels;}
     private NativePricingProbe(){}
     private static boolean active(){return SystemClock.elapsedRealtime()<until;}
@@ -134,6 +134,7 @@ public final class NativePricingProbe {
                 if(row!=null){
                     row.pages++;
                     if(shape.kind==2)row.composePages++;else if(shape.kind==1)row.legacyPages++;else row.unknownPages++;
+                    row.wrappers+=shape.wrappers;row.billRows+=shape.billRows;
                     row.parsedNodes+=shape.visited;row.parsedLabels|=shape.labels;row.parsedFields|=shape.fields;
                     row.parsedNumeric|=shape.numeric;row.currencyTexts+=shape.currencyTexts;row.scanErrors+=shape.errors;
                     if(shape.truncated)row.truncated++;
@@ -152,18 +153,44 @@ public final class NativePricingProbe {
             }
         }catch(Exception|LinkageError ignored){failure(e);}
     }
+    // Observe the actual native bill row binding, independent of page wrappers.
+    // No UI text or monetary value is retained; only fixed label/amount flags.
+    private static String textData(Object value)throws Exception{
+        if(value==null)return null;
+        if("com.blinkit.commons.core.models.MarkdownTextData".equals(value.getClass().getName()))value=field(value,"textData");
+        if(value==null||!"com.zomato.ui.atomiclib.data.text.TextData".equals(value.getClass().getName()))return null;
+        Object raw=field(value,"text");return raw instanceof String?(String)raw:null;
+    }
+    public static void billRow(Object row){
+        if(!enabled()||row==null||!"com.blinkit.commons.ui.ui.snippets.typeCartBillItem.data.BillDetailItemData".equals(row.getClass().getName()))return;
+        int e=epoch();
+        try{
+            int labels=PricingContract.label(textData(field(row,"leftHeader")));
+            labels|=PricingContract.label(textData(field(row,"leftHeaderV2")));
+            boolean amount=PricingContract.currencyText(textData(field(row,"rightHeader")));
+            synchronized(NativePricingProbe.class){
+                if(e!=generation||!active())return;
+                renderedRows++;renderedLabels|=labels;
+                if(amount){renderedAmounts++;renderedPairs|=labels;}
+            }
+        }catch(Exception|LinkageError ignored){failure(e);}
+    }
     private static synchronized void start(){
-        generation++;records.clear();checkoutBills=failures=0;until=SystemClock.elapsedRealtime()+WINDOW;
+        generation++;records.clear();checkoutBills=failures=renderedRows=renderedLabels=renderedAmounts=renderedPairs=0;until=SystemClock.elapsedRealtime()+WINDOW;
     }
     private static synchronized void stop(){generation++;until=0;}
     private static synchronized String report(){
-        StringBuilder b=new StringBuilder("Discovery v3 · ").append(active()?"Recording: "+Math.max(0,(until-SystemClock.elapsedRealtime())/1000)+" seconds left":"Recording stopped");
-        b.append("\nNative checkout bill responses: ").append(checkoutBills).append("\nProbe errors: ").append(failures);
+        StringBuilder b=new StringBuilder("Discovery v4 · ").append(active()?"Recording: "+Math.max(0,(until-SystemClock.elapsedRealtime())/1000)+" seconds left":"Recording stopped");
+        b.append("\nNative checkout bill responses: ").append(checkoutBills).append("\nProbe errors: ").append(failures)
+            .append("\nRendered bill rows: ").append(renderedRows).append(" · currency values: ").append(renderedAmounts)
+            .append("\nRendered labels: ").append(PricingContract.fields(renderedLabels))
+            .append("\nRendered label + amount: ").append(PricingContract.fields(renderedPairs));
         for(Map.Entry<String,Record> entry:records.entrySet()){
             Record r=entry.getValue();
             b.append("\n\n").append(entry.getKey()).append("\nRepository entries: ").append(r.entries).append(" · raw callbacks: ").append(r.responses).append(" · parsed pages: ").append(r.pages)
                 .append("\nFields: ").append(PricingContract.fields(r.fields)).append("\nNumeric totals: ").append(PricingContract.fields(r.numericTotals)).append("\nBill labels: ").append(PricingContract.fields(r.labelFlags))
                 .append("\nParsed model: Compose ").append(r.composePages).append(" · legacy ").append(r.legacyPages).append(" · other ").append(r.unknownPages)
+                .append("\nSnippet wrappers: ").append(r.wrappers).append(" · bill rows: ").append(r.billRows)
                 .append("\nParsed nodes: ").append(r.parsedNodes).append(" · currency text: ").append(r.currencyTexts)
                 .append("\nParsed bill labels: ").append(PricingContract.fields(r.parsedLabels))
                 .append("\nParsed bill fields: ").append(PricingContract.fields(r.parsedFields))

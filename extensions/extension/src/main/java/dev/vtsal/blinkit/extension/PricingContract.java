@@ -65,6 +65,9 @@ public final class PricingContract {
             default:return 0;
         }
     }
+    public static boolean currencyText(String text){
+        return text!=null&&text.length()<=48&&text.trim().matches("[-+]?\\s*(?:₹|Rs\\.?\\s*)\\s*[0-9][0-9,]*(?:\\.[0-9]{1,2})?");
+    }
     public static String fields(int flags){
         String[] names={"bill total","grand/payable total","bill details","delivery fee","handling fee","small-cart fee","surge fee"};
         StringBuilder b=new StringBuilder();

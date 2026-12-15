@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /** Strictly scope the addition to the native cart item-count label. */
 public final class CartValuePolicy {
-    private static final Pattern COUNT = Pattern.compile("(?i)^\\s*([0-9]+)\\s+items?\\s*(?:·\\s*₹[0-9]+(?:\\.[0-9]{1,2})?)?\\s*$");
+    private static final Pattern COUNT = Pattern.compile("(?i)^\\s*([0-9]+)\\s+items?\\s*(?:·\\s*₹[0-9]+(?:\\.[0-9]{1,2})?(?: items| last bill)?)?\\s*$");
     private CartValuePolicy() {}
     public static int count(String value) {
         if(value == null) return -1;

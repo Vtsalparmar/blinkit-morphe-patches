@@ -1,0 +1,54 @@
+name: APK analysis tools
+on:
+  push:
+    branches: [tools/apk-analysis]
+    paths: ['.github/workflows/apk-analysis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install disassembly tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y apktool libsmali-java unzip curl
+          python -m pip install 'androguard==4.1.3'
+          mkdir -p "$RUNNER_TEMP/jadx"
+          curl --fail --location --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
+          echo "$RUNNER_TEMP/jadx/bin" >> "$GITHUB_PATH"
+      - name: Verify installations
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          jadx --version
+          apktool --version
+          python -c 'import androguard; print(androguard.__version__)'
+          test -f /usr/share/java/baksmali.jar
+          java -cp '/usr/share/java/*' org.jf.baksmali.Main --version
+      - name: Smoke-test DEX disassembly
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p smoke
+          printf '%s\n' '.class public LSmoke;' '.super Ljava/lang/Object;' '.method public static value()I' '    .registers 1' '    const/4 v0, 0x1' '    return v0' '.end method' > smoke/Smoke.smali
+          java -cp '/usr/share/java/*' org.jf.smali.Main assemble smoke -o smoke.dex
+          java -cp '/usr/share/java/*' org.jf.baksmali.Main disassemble smoke.dex -o smoke-out
+          jadx -d smoke-java smoke.dex
+          python -c 'from androguard.core.dex import DEX; d=DEX(open("smoke.dex","rb").read()); assert any(c.get_name()=="LSmoke;" for c in d.get_classes())'
+          test -f smoke-out/Smoke.smali

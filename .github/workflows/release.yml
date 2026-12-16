@@ -177,12 +177,21 @@ jobs:
           result=json.loads((work/"result.json").read_text())
           # Print the CLI's structured results for an explicit per-patch audit.
           print("PATCH_RESULT",json.dumps(result))
+          metadata=json.loads(Path("patches-list.json").read_text())
+          expected={p["name"] for p in metadata["patches"] if p["compatiblePackages"][0]["packageName"]=="com.grofers.customerapp.lit"}
+          applied=result["appliedPatches"]
+          assert len(expected)==16 and len(applied)==16 and set(applied)==expected, (expected-set(applied), result["failedPatches"])
+          assert result["success"] and not result["failedPatches"] and all(s["success"] for s in result["stepResults"]), result
           a=APK(str(work/"patched.apk"))
           assert a.get_package()=="com.grofers.customerapp.lit" and a.get_androidversion_name()=="18.45.1"
           root=a.get_android_manifest_xml()
           ns="{http://schemas.android.com/apk/res/android}"
           names={e.attrib.get(ns+"name") for e in root.findall("./application/meta-data")}
           print("PATCH_MARKERS",sorted(x for x in names if x and "vtsal" in x))
+          aliases={e.attrib[ns+"name"]:e.attrib[ns+"targetActivity"] for e in root.findall("./application/activity-alias")}
+          stock={f"com.grofers.customerapp.{x}" for x in ("DEFAULT","HFS","CHRISTMAS")}
+          gallery={f"com.grofers.customerapp.lit.PATCH_{x}" for x in ("MIDNIGHT","GROCERY","ROSE","FESTIVE")}
+          assert stock|gallery <= aliases.keys() and all(aliases[x]=="com.blinkit.home.HomeActivity" for x in stock|gallery), aliases
           assert any("post_delivery_review" in x for x in names if x)
           assert any("cart_value" in x for x in names if x)
           assert any("spending_dashboard" in x for x in names if x)

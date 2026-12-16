@@ -62,3 +62,7 @@ Both targets are ARM64 build 280180451. The user reported that the initial migra
 The audit follow-up checks the exact Lit APK's class definitions and critical runtime reflection contracts, independently executes the shared policy tests against the Lit runtime, corrects stale bundle and Settings version labels, and tests fallback selection for obsolete launcher aliases. Candidate artifacts are uploaded only after the exact Lit APK patching check succeeds. The regular Blinkit functional source remains unchanged; only its two displayed version markers change.
 
 The audited candidate requires a final device smoke test, especially Manager selection, current and removed seasonal icon preferences, maps, cart value, and Insights. Regular Blinkit APK patching and cross-device behavior are not independently re-tested by this workflow. Saved Manager selections may override bundle defaults. Public release metadata stays unchanged until publication is approved.
+
+### Stable 0.0.8 approval
+
+The user reported that all device tests passed and explicitly approved stable publication. Publish the exact audited MPP from run 49877431204, commit `da007d0da477cd586bc8b1ca8106aadf0b26fece`, SHA-256 `f8ccccdb56fe780d25903dcc97594a01862171710ad5babae484efdd67ac0f18`. All 36 CI steps passed. The exact Lit APK was patched with all 16 defaults and zero failures. No runtime source changes after device approval; independent regular Blinkit APK re-patching is not part of this CI run.

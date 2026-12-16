@@ -1,16 +1,17 @@
-name: Lit 18.45.1 stable compatibility candidate
+name: Stable v0.0.8 build and release
 on:
   push:
     branches: [main, feature/lit-18.45.1]
   workflow_dispatch:
 concurrency:
   group: blinkit-release-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
   packages: read
 jobs:
   build:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -206,3 +207,125 @@ jobs:
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14
+
+  publish:
+    if: >-
+      github.repository == 'Vtsalparmar/blinkit-morphe-patches' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && github.event.head_commit.message == 'release: approve stable v0.0.8') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Retrieve exact verified v0.0.8 artifacts
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/49877431204 | jq -e '.conclusion=="success" and .head_sha=="da007d0da477cd586bc8b1ca8106aadf0b26fece"'
+          python3 - <<'PY'
+          import subprocess
+          changed=set(subprocess.check_output(["git","diff","--name-only","da007d0da477cd586bc8b1ca8106aadf0b26fece","HEAD"],text=True).splitlines())
+          allowed={".github/workflows/release.yml","docs/device-tests.md","CHANGELOG.md","patches-list.json","patches-bundle.json","README.md","PATCHES.md"}
+          assert changed <= allowed, changed-allowed
+          PY
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          gh run download 49877431204 --name lit-18.45.1-0.0.8-stable-candidate-mpp --dir release-staging
+          gh run download 49877431204 --name stable-0.0.8-candidate-metadata --dir release-metadata
+          (cd release-staging && sha256sum -c SHA256SUMS)
+          echo "f8ccccdb56fe780d25903dcc97594a01862171710ad5babae484efdd67ac0f18  release-staging/patches-0.0.8.mpp" | sha256sum -c -
+          (cd release-metadata && sha256sum -c <<'EOF'
+          ae460aabfb139a27080cc5a537fa1ac7c6eafc7b596436a3854a244b6987a31d  PATCHES.md
+          772e7b3e2588d554a59ebe671a0ac1a65fdd565979808df335e64c58ebf421a3  README.md
+          60f00d1318ddc0ba6470a84ee069013f545c1e62773adb361459856ed1e1d202  patches-list.json
+          EOF
+          )
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8 18.45.1 0.0.8
+          python3 - <<'PY'
+          import json, collections
+          data=json.load(open("release-metadata/patches-list.json"))
+          assert data["version"]=="0.0.8"
+          packages=collections.Counter()
+          names=set()
+          for patch in data["patches"]:
+              assert patch["default"] is True and len(patch["compatiblePackages"])==1
+              compat=patch["compatiblePackages"][0]
+              pkg=compat["packageName"]
+              assert pkg in ("com.grofers.customerapp","com.grofers.customerapp.lit")
+              assert compat["apkFileType"]==("APK" if pkg.endswith(".lit") else "APKM")
+              assert len(compat["targets"])==1
+              t=compat["targets"][0]
+              assert t["version"]=="18.45.1" and t["versionCodes"]=={"ARM64_V8A":280180451} and t["isExperimental"] is False
+              packages[pkg]+=1
+              assert (pkg,patch["name"]) not in names
+              names.add((pkg,patch["name"]))
+          assert packages=={"com.grofers.customerapp":16,"com.grofers.customerapp.lit":16}
+          PY
+      - name: Publish verified stable release and update Morphe source
+        run: |
+          set -euo pipefail
+          tag=v0.0.8
+          file=patches-0.0.8.mpp
+          digest="$(sha256sum "release-staging/$file" | cut -d' ' -f1)"
+          marker="<!-- candidate-run:49877431204 sha256:$digest -->"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          # vts:) patches v0.0.8
+
+          ### What's new
+          - **Blinkit Lit 18.45.1:** Full compatibility with the latest tested build, including maps, live cart value, Insights and the Order Again tab.
+          - **Automatic patch selection:** All 16 compatible patches per app are enabled by default.
+          - Resolved the experimental compatibility warning for the exact supported builds.
+          - Improved custom icon selection when upgrading from older seasonal icons.
+          - All previous patches and in-app settings are retained.
+
+          ### Compatibility
+          - Blinkit 18.45.1 · ARM64-v8a · APKM
+          - Blinkit Lit 18.45.1 · ARM64-v8a · APK
+          - Build 280180451 · 16 patches per app, 32 total.
+
+          The release uses the exact device-approved candidate. CI completed all 36 steps successfully, and all 16 Lit patches applied automatically with zero failures.
+
+          [Installation](https://github.com/Vtsalparmar/blinkit-morphe-patches#installation) · [Telegram](https://t.me/vtspatches)
+          EOF
+          printf '\nBundle SHA-256: `%s`\n\n%s\n' "$digest" "$marker" >> "$RUNNER_TEMP/release-notes.md"
+          if gh release view "$tag" --json body,isDraft,isPrerelease > "$RUNNER_TEMP/state.json"; then
+            jq -e --arg marker "$marker" '(.body|contains($marker)) and (.isPrerelease|not)' "$RUNNER_TEMP/state.json"
+          else
+            test -z "$(git ls-remote --tags origin "refs/tags/$tag")"
+            gh release create "$tag" "release-staging/$file" --target main --title "vts:) patches v0.0.8" --notes-file "$RUNNER_TEMP/release-notes.md" --draft --latest=false
+            gh release view "$tag" --json isDraft > "$RUNNER_TEMP/state.json"
+          fi
+          mkdir -p "$RUNNER_TEMP/release-check"
+          gh release download "$tag" --pattern "$file" --dir "$RUNNER_TEMP/release-check"
+          echo "$digest  $RUNNER_TEMP/release-check/$file" | sha256sum -c -
+          if jq -e '.isDraft' "$RUNNER_TEMP/state.json"; then
+            gh release edit "$tag" --draft=false --prerelease=false --latest=false
+          fi
+          gh release view "$tag" --json tagName,isDraft,isPrerelease,assets,publishedAt > "$RUNNER_TEMP/published.json"
+          jq -e '.tagName=="v0.0.8" and (.isDraft|not) and (.isPrerelease|not) and ([.assets[].name]==["patches-0.0.8.mpp"])' "$RUNNER_TEMP/published.json"
+          curl --fail --location --retry 3 --silent --show-error "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file" -o "$RUNNER_TEMP/public.mpp"
+          echo "$digest  $RUNNER_TEMP/public.mpp" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp release-metadata/{patches-list.json,PATCHES.md,README.md} .
+          python3 - "$RUNNER_TEMP/published.json" "$RUNNER_TEMP/release-notes.md" <<'PY'
+          import json,sys
+          from pathlib import Path
+          release=json.load(open(sys.argv[1]))
+          metadata={"created_at":release["publishedAt"].removesuffix("Z"),"description":Path(sys.argv[2]).read_text().split("<!-- candidate-run:")[0].strip(),"download_url":release["assets"][0]["url"],"signature_download_url":"","version":"0.0.8"}
+          assert metadata["download_url"].endswith("/v0.0.8/patches-0.0.8.mpp")
+          Path("patches-bundle.json").write_text(json.dumps(metadata,indent=2)+"\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patches-list.json patches-bundle.json README.md PATCHES.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: publish vts:) patches v0.0.8 source metadata [skip ci]"
+            git push origin HEAD:main
+          fi
+          gh release edit "$tag" --prerelease=false --latest
+          gh release view "$tag" --json tagName,isDraft,isPrerelease,url | jq -e '.tagName=="v0.0.8" and (.isDraft|not) and (.isPrerelease|not)'

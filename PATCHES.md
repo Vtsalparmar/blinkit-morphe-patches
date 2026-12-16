@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.0.5** (`main`) · **15 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.0.6** (`main`) · **30 patches** across **2 apps** · back to [README](README.md)
 
 ---
 
@@ -25,5 +25,29 @@
 | **Reduce app haptic feedback** | Reduces vibrations from app feedback. |
 | **Reduce nonessential analytics** | Reduces selected AppsFlyer analytics events. |
 | **AppsFlyer advertising identifier opt-out** | Requests advertising identifier opt-out from AppsFlyer. |
+
+---
+
+## Blinkit Lit (com.grofers.customerapp.lit)
+
+**Supported versions:** `18.43.0`
+
+| Patch | Details |
+|---|---|
+| **Show live cart value (Lit)** | Shows the cart subtotal and an animated glow on the View cart button across the bottom tabs. Excludes checkout charges. |
+| **Show spending dashboard (Lit)** | Adds an Insights tab to view spending, order trends and shopping habits. |
+| **Custom app icon (Lit)** | Choose a launcher icon in Patches Settings. Keeps the original icon by default. |
+| **Fix maps (Lit)** | Displays OpenStreetMap-based maps while preserving Blinkit's native map controls. Uses OpenFreeMap tiles without an API key. |
+| **In-app patch settings (Lit)** | Adds Patches Settings to your profile to manage supported features. |
+| **Fixed Order Again tab (Lit)** | Shows your grocery order history in the Order Again tab. |
+| **Complete themed app icon support (Lit)** | Adds support for themed launcher icons. |
+| **Force highest refresh rate (Lit)** | Requests the highest supported refresh rate, up to 120 Hz. |
+| **Default to system appearance (Lit)** | Follows your device theme by default and keeps your manual theme choice. |
+| **Hide District shortcut (Lit)** | Hides the District shortcut in the bottom navigation. |
+| **Disable optional update reminders (Lit)** | Hides optional update reminders. Required updates are unaffected. |
+| **Hide app-rating dialog (Lit)** | Hides the app rating prompt. |
+| **Reduce app haptic feedback (Lit)** | Reduces vibrations from app feedback. |
+| **Reduce nonessential analytics (Lit)** | Reduces selected AppsFlyer analytics events. |
+| **AppsFlyer advertising identifier opt-out (Lit)** | Requests advertising identifier opt-out from AppsFlyer. |
 
 ---

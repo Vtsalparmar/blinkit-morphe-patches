@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "patches": [
     {
       "name": "Show live cart value",
@@ -21,6 +21,35 @@
               "version": "18.45.1",
               "versionCodes": {
                 "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Show live cart value (Lit)",
+      "description": "Shows the cart subtotal and an animated glow on the View cart button across the bottom tabs. Excludes checkout charges.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
               },
               "isExperimental": false,
               "minSdk": null,
@@ -61,6 +90,35 @@
       "options": []
     },
     {
+      "name": "Show spending dashboard (Lit)",
+      "description": "Adds an Insights tab to view spending, order trends and shopping habits.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Custom app icon",
       "description": "Choose a launcher icon in Patches Settings. Keeps the original icon by default.",
       "default": true,
@@ -79,6 +137,35 @@
               "version": "18.45.1",
               "versionCodes": {
                 "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Custom app icon (Lit)",
+      "description": "Choose a launcher icon in Patches Settings. Keeps the original icon by default.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
               },
               "isExperimental": false,
               "minSdk": null,
@@ -119,6 +206,35 @@
       "options": []
     },
     {
+      "name": "Fix maps (Lit)",
+      "description": "Displays OpenStreetMap-based maps while preserving Blinkit's native map controls. Uses OpenFreeMap tiles without an API key.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "In-app patch settings",
       "description": "Adds Patches Settings to your profile to manage supported features.",
       "default": true,
@@ -137,6 +253,35 @@
               "version": "18.45.1",
               "versionCodes": {
                 "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "In-app patch settings (Lit)",
+      "description": "Adds Patches Settings to your profile to manage supported features.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
               },
               "isExperimental": false,
               "minSdk": null,
@@ -177,6 +322,35 @@
       "options": []
     },
     {
+      "name": "Fixed Order Again tab (Lit)",
+      "description": "Shows your grocery order history in the Order Again tab.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Complete themed app icon support",
       "description": "Adds support for themed launcher icons.",
       "default": true,
@@ -195,6 +369,35 @@
               "version": "18.45.1",
               "versionCodes": {
                 "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Complete themed app icon support (Lit)",
+      "description": "Adds support for themed launcher icons.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
               },
               "isExperimental": false,
               "minSdk": null,
@@ -235,6 +438,35 @@
       "options": []
     },
     {
+      "name": "Force highest refresh rate (Lit)",
+      "description": "Requests the highest supported refresh rate, up to 120 Hz.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Default to system appearance",
       "description": "Follows your device theme by default and keeps your manual theme choice.",
       "default": true,
@@ -253,6 +485,35 @@
               "version": "18.45.1",
               "versionCodes": {
                 "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Default to system appearance (Lit)",
+      "description": "Follows your device theme by default and keeps your manual theme choice.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
               },
               "isExperimental": false,
               "minSdk": null,
@@ -293,6 +554,35 @@
       "options": []
     },
     {
+      "name": "Hide District shortcut (Lit)",
+      "description": "Hides the District shortcut in the bottom navigation.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Disable optional update reminders",
       "description": "Hides optional update reminders. Required updates are unaffected.",
       "default": true,
@@ -311,6 +601,35 @@
               "version": "18.45.1",
               "versionCodes": {
                 "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Disable optional update reminders (Lit)",
+      "description": "Hides optional update reminders. Required updates are unaffected.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
               },
               "isExperimental": false,
               "minSdk": null,
@@ -351,6 +670,35 @@
       "options": []
     },
     {
+      "name": "Hide app-rating dialog (Lit)",
+      "description": "Hides the app rating prompt.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Reduce app haptic feedback",
       "description": "Reduces vibrations from app feedback.",
       "default": true,
@@ -369,6 +717,35 @@
               "version": "18.45.1",
               "versionCodes": {
                 "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Reduce app haptic feedback (Lit)",
+      "description": "Reduces vibrations from app feedback.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
               },
               "isExperimental": false,
               "minSdk": null,
@@ -409,6 +786,35 @@
       "options": []
     },
     {
+      "name": "Reduce nonessential analytics (Lit)",
+      "description": "Reduces selected AppsFlyer analytics events.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "AppsFlyer advertising identifier opt-out",
       "description": "Requests advertising identifier opt-out from AppsFlyer.",
       "default": true,
@@ -427,6 +833,35 @@
               "version": "18.45.1",
               "versionCodes": {
                 "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "AppsFlyer advertising identifier opt-out (Lit)",
+      "description": "Requests advertising identifier opt-out from AppsFlyer.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
               },
               "isExperimental": false,
               "minSdk": null,

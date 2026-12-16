@@ -113,10 +113,17 @@ public final class ProfileIconPicker {
         return result;
     }
     public static String currentLabel(Context c){
-        String chosen=choice(c);
-        try{for(Choice item:choices(c))if(item.alias.equals(chosen))return item.label;}
-        catch(RuntimeException ignored){}
+        try{
+            List<Choice> options=choices(c);
+            int index=selectedIndex(c,options);
+            if(index>=0)return options.get(index).label;
+        }catch(RuntimeException ignored){}
         return "Original Blinkit";
+    }
+    private static int selectedIndex(Context c,List<Choice> options){
+        List<String> aliases=new ArrayList<>();
+        for(Choice option:options)aliases.add(option.alias);
+        return IconChoicePolicy.selectedIndex(choice(c),aliases);
     }
     private static Drawable preview(Activity a,String alias){
         try{
@@ -136,8 +143,8 @@ public final class ProfileIconPicker {
         final List<Choice> options;
         try{options=choices(a);}catch(RuntimeException e){Toast.makeText(a,"Icon gallery unavailable",Toast.LENGTH_SHORT).show();return;}
         if(options.isEmpty()){Toast.makeText(a,"No launcher icons found",Toast.LENGTH_SHORT).show();return;}
-        int initial=0;
-        for(int i=0;i<options.size();i++)if(options.get(i).alias.equals(choice(a)))initial=i;
+        int initial=selectedIndex(a,options);
+        if(initial<0){Toast.makeText(a,"No launcher icons found",Toast.LENGTH_SHORT).show();return;}
         final int[] selected={initial};
         final LinearLayout[] cards=new LinearLayout[options.size()];
         final TextView[] ticks=new TextView[options.size()];

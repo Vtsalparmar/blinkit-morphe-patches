@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * OSM basemap adapter for the verified Blinkit 18.43.0 map-ready callbacks.
+ * OSM basemap adapter for the verified Blinkit 18.45.1 map-ready callbacks.
  * Stock map remains the source of truth for gestures, projection, selection,
  * native camera callbacks and application data. Never synthesize an address,
  * order position or success callback.

@@ -1,7 +1,7 @@
 name: Lit 18.45.1 stable compatibility candidate
 on:
   push:
-    branches: [feature/lit-18.45.1]
+    branches: [main, feature/lit-18.45.1]
   workflow_dispatch:
 concurrency:
   group: blinkit-release-${{ github.ref }}
@@ -21,13 +21,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify stable Blinkit source is unchanged
+      - name: Verify stable Blinkit functional source is unchanged
         run: |
           python3 - <<'PY'
           import subprocess
-          changed=subprocess.check_output(["git","diff","--name-only","df6dd68d485b7838fd2fd641c7178d3623d64347","HEAD"],text=True).splitlines()
-          assert all(p.startswith("patches/src/main/kotlin/dev/vtsal/blinkitlit/") or p.startswith("extensions/extension/src/main/java/dev/vtsal/blinkitlit/") or p in ("gradle.properties",".github/workflows/release.yml","tests/verify_android_bundle.py") for p in changed),changed
-          print("Lit-only migration scope verified")
+          from pathlib import Path
+          base="df6dd68d485b7838fd2fd641c7178d3623d64347"
+          changed=subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines()
+          prefix="extensions/extension/src/main/java/dev/vtsal/blinkit/extension/"
+          version_only={
+              prefix+"PatchSettingsActivity.java":("morphe blinkit 0.0.8","morphe blinkit 0.0.7"),
+              prefix+"NativeHistorySync.java":("Blinkit 0.0.8 ·","Blinkit 0.0.5 ·"),
+          }
+          allowed={"gradle.properties",".github/workflows/release.yml","tests/verify_android_bundle.py",
+                   "patches/build.gradle.kts","tests/verify_0_0_8_candidate.py","tests/verify_lit_runtime.py",
+                   "tests/LitIconChoicePolicyTest.java","tests/verify_lit_apk_contract.py",
+                   "docs/device-tests.md"}
+          assert all(p.startswith("patches/src/main/kotlin/dev/vtsal/blinkitlit/") or p.startswith("extensions/extension/src/main/java/dev/vtsal/blinkitlit/") or p in allowed or p in version_only for p in changed),changed
+          for path,(new,old) in version_only.items():
+              original=subprocess.check_output(["git","show",base+":"+path],text=True)
+              assert Path(path).read_text().replace(new,old)==original,path
+          print("Regular Blinkit functional source unchanged; only version labels updated")
           PY
       - name: Test OSM geometry and JavaScript syntax
         run: |
@@ -87,6 +101,8 @@ jobs:
           mkdir -p /tmp/blinkit-shopping-habits
           javac -d /tmp/blinkit-shopping-habits extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ShoppingHabits.java tests/ShoppingHabitsTest.java
           java -cp /tmp/blinkit-shopping-habits ShoppingHabitsTest
+      - name: Test all 12 Lit runtime policies
+        run: python3 tests/verify_lit_runtime.py
       - name: Verify Insights integration source contracts
         run: python3 tests/verify_insights_integration.py
       - name: Verify cart glow drawing scope
@@ -101,23 +117,15 @@ jobs:
         run: |
           mkdir -p release-staging
           cp patches/build/libs/patches-0.0.8.mpp release-staging/patches-0.0.8.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8 18.45.1 0.0.7
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8 18.45.1 0.0.8
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
       - name: Verify exact 32-patch dual-app test metadata
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          s=Path("tests/verify_unified_candidate.py").read_text().replace("0.0.6","0.0.8").replace("18.43.0","18.45.1").replace("280180430","280180451")
-          s=s.replace('assert len(m["patches"])==30','expected.add("Hide post-delivery review prompt")\nassert len(m["patches"])==32')
-          s=s.replace("30 unique patches, 15 per package","32 unique patches, 16 per package")
-          Path("/tmp/verify_review_candidate.py").write_text(s)
-          PY
-          python3 /tmp/verify_review_candidate.py release-staging/patches-0.0.8.mpp
+        run: python3 tests/verify_0_0_8_candidate.py release-staging/patches-0.0.8.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8 18.45.1 0.0.7
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8 18.45.1 0.0.8
       - name: Generate candidate source metadata and documentation
         run: |
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
@@ -126,23 +134,6 @@ jobs:
       - name: Generate test bundle checksum
         run: |
           (cd release-staging && sha256sum patches-0.0.8.mpp) > release-staging/SHA256SUMS
-      - name: Upload stable-target candidate MPP
-        uses: actions/upload-artifact@v4
-        with:
-          name: lit-18.45.1-0.0.8-stable-candidate-mpp
-          path: release-staging/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload candidate source metadata
-        uses: actions/upload-artifact@v4
-        with:
-          name: stable-0.0.8-candidate-metadata
-          path: release-metadata/
-          if-no-files-found: error
-          retention-days: 14
-
-
       - name: Download and verify exact Lit APK and official CLI
         env:
           LIT_FILE: 1XKoOCWcOc37nrqGDx0_ruQ_p8ooq5jgf
@@ -155,6 +146,8 @@ jobs:
           python3 -m gdown --quiet "$LIT_FILE" -O "$RUNNER_TEMP/lit-patch-test/input.apk"
           echo "4e9490e31059856db162da12d9fb345a60f9cdb379219264998735ddc0e30a99  $RUNNER_TEMP/lit-patch-test/input.apk" | sha256sum -c -
           gh release download v2.7.0 --repo MorpheApp/morphe-cli --pattern 'morphe-desktop-2.7.0-all.jar' --dir "$RUNNER_TEMP/lit-patch-test" || gh release download v2.7.0 --repo MorpheApp/morphe-desktop --pattern 'morphe-desktop-2.7.0-all.jar' --dir "$RUNNER_TEMP/lit-patch-test"
+      - name: Verify Lit APK runtime reflection contracts
+        run: python3 tests/verify_lit_apk_contract.py "$RUNNER_TEMP/lit-patch-test/input.apk"
       - name: Apply all 16 Lit patches using only default selection
         run: |
           set -euo pipefail
@@ -198,3 +191,18 @@ jobs:
       - name: Remove proprietary APKs and temporary test files
         if: always()
         run: rm -rf "$RUNNER_TEMP/lit-patch-test"
+      - name: Upload stable-target candidate MPP
+        uses: actions/upload-artifact@v4
+        with:
+          name: lit-18.45.1-0.0.8-stable-candidate-mpp
+          path: release-staging/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload candidate source metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: stable-0.0.8-candidate-metadata
+          path: release-metadata/
+          if-no-files-found: error
+          retention-days: 14

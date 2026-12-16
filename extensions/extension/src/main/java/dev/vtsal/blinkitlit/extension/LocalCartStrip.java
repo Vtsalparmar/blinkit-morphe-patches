@@ -92,12 +92,12 @@ final class LocalCartStrip {
     }
     private static String title(Object model)throws ReflectiveOperationException{
         if(model==null)return null;
-        for(String method:new String[]{"v2","y2"}){
+        for(String method:new String[]{"u2","y2"}){
             Object state=model.getClass().getMethod(method).invoke(model);
             if(state==null)continue;
             Object text=state.getClass().getMethod("getTitle").invoke(state);
             if(text==null)continue;
-            Object name=text.getClass().getMethod("c3").invoke(text);
+            Object name=text.getClass().getMethod("d3").invoke(text);
             if(name instanceof String&&!((String)name).trim().isEmpty())return ((String)name).trim();
         }
         return null;

@@ -1,13 +1,8 @@
-name: Unified Blinkit CI and release
+name: Post-delivery review test MPP
 on:
   push:
-    branches: [main, feature/unified-0.0.6]
+    branches: [feature/post-delivery-review]
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish verified v0.0.6 candidate
-        type: boolean
-        default: false
 concurrency:
   group: blinkit-release-${{ github.ref }}
   cancel-in-progress: false
@@ -26,8 +21,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify both stable source trees
-        run: python3 tests/verify_unified_scope.py
+      - name: Verify only intended runtime and patch changes
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          expected={f"patches/src/main/kotlin/dev/vtsal/{ns}/patches/ComfortPatches.kt" for ns in ("blinkit","blinkitlit")}
+          expected|={f"extensions/extension/src/main/java/dev/vtsal/{ns}/extension/{cls}.java" for ns in ("blinkit","blinkitlit") for cls in ("RuntimePreferences","PatchSettingsActivity")}
+          expected.add(".github/workflows/release.yml")
+          changed=set(subprocess.check_output(["git","diff","--name-only","47c4812c6489af0673ba2cbc55eda911708c0799","HEAD"],text=True).splitlines())
+          assert changed==expected,(changed,expected)
+          PY
       - name: Test OSM geometry and JavaScript syntax
         run: |
           mkdir -p /tmp/osm-test
@@ -105,55 +108,25 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
-      - name: Verify exact 30-patch dual-app metadata
-        run: python3 tests/verify_unified_candidate.py release-staging/patches-0.0.6.mpp
+      - name: Verify exact 32-patch dual-app test metadata
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("tests/verify_unified_candidate.py").read_text()
+          s=s.replace('assert len(m["patches"])==30','expected.add("Hide post-delivery review prompt")\nassert len(m["patches"])==32')
+          s=s.replace("30 unique patches, 15 per package","32 unique patches, 16 per package")
+          Path("/tmp/verify_review_candidate.py").write_text(s)
+          PY
+          python3 /tmp/verify_review_candidate.py release-staging/patches-0.0.6.mpp
       - name: Verify staged Android bundle after metadata generation
         run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.6.mpp 0.0.6
-      - name: Generate release documentation and checksums
+      - name: Generate test bundle checksum
         run: |
-          python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" feature/unified-0.0.6 patches-list.json README.md
-          mkdir -p release-metadata
-          cp patches-list.json PATCHES.md README.md release-metadata/
-          (cd release-staging && sha256sum patches-0.0.6.mpp) > release-metadata/SHA256SUMS
-      - name: Upload verified MPP
+          (cd release-staging && sha256sum patches-0.0.6.mpp) > release-staging/SHA256SUMS
+      - name: Upload verified test MPP
         uses: actions/upload-artifact@v4
         with:
-          name: unified-0.0.6-candidate-mpp
-          path: release-staging/patches-0.0.6.mpp
+          name: unified-post-delivery-review-test-mpp
+          path: release-staging/
           if-no-files-found: error
           retention-days: 14
-      - name: Upload generated metadata
-        uses: actions/upload-artifact@v4
-        with:
-          name: unified-0.0.6-candidate-metadata
-          path: release-metadata/
-          if-no-files-found: error
-          retention-days: 14
-  publish:
-    needs: build
-    if: >-
-      github.repository == 'Vtsalparmar/blinkit-morphe-patches' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && github.event.head_commit.message == 'release: approve unified v0.0.6 stable') || (github.event_name == 'workflow_dispatch' && inputs.publish == true))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Verify tested candidate provenance and retrieve exact device-tested artifact
-        run: |
-          set -euo pipefail
-          gh api repos/$GITHUB_REPOSITORY/actions/runs/49736368162 | jq -e '.conclusion == "success" and .head_sha == "28ada758f259985d1facf650b1ab6cec0ed353a2"'
-          git diff --exit-code 28ada758f259985d1facf650b1ab6cec0ed353a2 HEAD -- patches extensions gradle.properties gradle settings.gradle.kts build.gradle.kts scripts/prepare-osm-assets.sh
-          gh run download 49736368162 --name unified-0.0.6-candidate-mpp --dir release-staging
-          gh run download 49736368162 --name unified-0.0.6-candidate-metadata --dir release-metadata
-          cp release-metadata/patches-list.json patches-list.json
-          bash scripts/prepare-osm-assets.sh
-          python3 tests/verify_unified_candidate.py release-staging/patches-0.0.6.mpp
-          python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
-          cp patches-list.json PATCHES.md README.md release-metadata/
-      - name: Publish verified bundle and Morphe source
-        run: bash scripts/publish-0.0.6.sh

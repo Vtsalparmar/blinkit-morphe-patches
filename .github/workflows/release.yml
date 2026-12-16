@@ -155,16 +155,14 @@ jobs:
           python3 -m gdown --quiet "$LIT_FILE" -O "$RUNNER_TEMP/lit-patch-test/input.apk"
           echo "4e9490e31059856db162da12d9fb345a60f9cdb379219264998735ddc0e30a99  $RUNNER_TEMP/lit-patch-test/input.apk" | sha256sum -c -
           gh release download v2.7.0 --repo MorpheApp/morphe-cli --pattern 'morphe-desktop-2.7.0-all.jar' --dir "$RUNNER_TEMP/lit-patch-test" || gh release download v2.7.0 --repo MorpheApp/morphe-desktop --pattern 'morphe-desktop-2.7.0-all.jar' --dir "$RUNNER_TEMP/lit-patch-test"
-      - name: Apply all 16 Lit patches together using official Morphe CLI
+      - name: Apply all 16 Lit patches using only default selection
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/lit-patch-test"
           export JAVA_TOOL_OPTIONS="-Xmx5g"
           mapfile -t names < <(jq -r '.patches[]|select(.compatiblePackages[0].packageName=="com.grofers.customerapp.lit")|.name' patches-list.json)
           test "${#names[@]}" = 16
-          args=()
-          for name in "${names[@]}"; do args+=(-e "$name"); done
-          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.8.mpp" --exclusive --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "${args[@]}" "$work/input.apk" 2>&1 | tee "$work/patch.log"
+          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.8.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
           test -s "$work/patched.apk"
           test -s "$work/result.json"
           python3 - <<'PY'

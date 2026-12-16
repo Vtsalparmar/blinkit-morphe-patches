@@ -33,7 +33,7 @@ final class LocalCartStrip {
     private static final String HOME="com.blinkit.home.HomeActivity";
     private static final String BAR="com.blinkit.consumerapp.ui.bottomnavbar.BottomNavBar";
     private static final int BAR_ID=0x7f0b0375;
-    private static final int PILL_ID=0x7f0b05a9;
+    private static final int PILL_ID=0x7f0b05aa;
     private static final String ACTION="com.blinkit.commons.ui.base.action.blinkitaction.models.BlinkitDeeplinkActionData";
     private static final WeakHashMap<View,Binding> bindings=new WeakHashMap<>();
     private static final WeakHashMap<Activity,WeakReference<Binding>> historyBindings=new WeakHashMap<>();

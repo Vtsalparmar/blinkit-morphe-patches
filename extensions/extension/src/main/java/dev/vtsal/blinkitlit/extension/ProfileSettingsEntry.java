@@ -9,7 +9,7 @@ import android.widget.LinearLayout;
 public final class ProfileSettingsEntry {
     private static final String PROFILE = "com.blinkit.consumerapp.ui.screens.profile.views.ProfileActivity";
     private static final String TAG = "blinkit.community.settings.entry";
-    private static final int LEGACY_ROOT = 0x7f0b0c5a, LEGACY_LIST = 0x7f0b1225;
+    private static final int LEGACY_ROOT = 0x7f0b0c5c, LEGACY_LIST = 0x7f0b1227;
     private static boolean installed;
     private ProfileSettingsEntry() {}
     public static void install(Application app) {

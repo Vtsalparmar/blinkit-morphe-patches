@@ -1,13 +1,8 @@
-name: Verified release candidate
+name: Unified Blinkit candidate
 on:
   push:
-    branches: [main, release/0.0.5-candidate, release/0.0.5-candidate-2, release/0.0.5-candidate-3, feature/insights-indicator-18.45.1]
+    branches: [feature/unified-0.0.6]
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish 0.0.5 only after device validation
-        type: boolean
-        default: false
 concurrency:
   group: blinkit-release-${{ github.ref }}
   cancel-in-progress: false
@@ -26,8 +21,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify device-tested address flow and 18.45.1 change scope
-        run: python3 tests/verify_0_0_5_scope.py
+      - name: Verify both stable source trees
+        run: python3 tests/verify_unified_scope.py
       - name: Test OSM geometry and JavaScript syntax
         run: |
           mkdir -p /tmp/osm-test
@@ -90,7 +85,7 @@ jobs:
         run: python3 tests/verify_insights_integration.py
       - name: Verify cart glow drawing scope
         run: python3 tests/verify_cart_glow.py
-      - name: Build Blinkit 0.0.5 test bundle
+      - name: Build Blinkit 0.0.6 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
@@ -99,56 +94,33 @@ jobs:
       - name: Preserve Android-ready bundle before metadata generation
         run: |
           mkdir -p release-staging
-          cp patches/build/libs/patches-0.0.5.mpp release-staging/patches-0.0.5.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.5.mpp 0.0.5
+          cp patches/build/libs/patches-0.0.6.mpp release-staging/patches-0.0.6.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.6.mpp 0.0.6
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
-      - name: Verify exact 15-patch release metadata
-        run: python3 tests/verify_0_0_5_candidate.py release-staging/patches-0.0.5.mpp
+      - name: Verify exact 30-patch dual-app metadata
+        run: python3 tests/verify_0_0_5_candidate.py release-staging/patches-0.0.6.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.5.mpp 0.0.5
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.6.mpp 0.0.6
       - name: Generate release documentation and checksums
         run: |
-          python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
+          python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" feature/unified-0.0.6 patches-list.json README.md
           mkdir -p release-metadata
           cp patches-list.json PATCHES.md README.md release-metadata/
-          (cd release-staging && sha256sum patches-0.0.5.mpp) > release-metadata/SHA256SUMS
+          (cd release-staging && sha256sum patches-0.0.6.mpp) > release-metadata/SHA256SUMS
       - name: Upload verified MPP
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.5-candidate-mpp
-          path: release-staging/patches-0.0.5.mpp
+          name: unified-0.0.6-candidate-mpp
+          path: release-staging/patches-0.0.6.mpp
           if-no-files-found: error
           retention-days: 14
       - name: Upload generated metadata
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.5-candidate-metadata
+          name: blinkit-0.0.6-candidate-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14
-  publish:
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@v4
-        with:
-          name: blinkit-0.0.5-candidate-mpp
-          path: release-staging
-      - uses: actions/download-artifact@v4
-        with:
-          name: blinkit-0.0.5-candidate-metadata
-          path: release-metadata
-      - name: Publish immutable verified bundle and source index
-        run: bash scripts/publish-0.0.5.sh

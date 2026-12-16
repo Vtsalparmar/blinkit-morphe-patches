@@ -1,4 +1,4 @@
-name: Post-delivery review test MPP
+name: Stable v0.0.7 candidate
 on:
   push:
     branches: [feature/post-delivery-review]
@@ -11,8 +11,6 @@ permissions:
   packages: read
 jobs:
   build:
-    if: >-
-      github.event.head_commit.message != 'release: publish review test prerelease'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -29,7 +27,7 @@ jobs:
           import subprocess
           expected={f"patches/src/main/kotlin/dev/vtsal/{ns}/patches/ComfortPatches.kt" for ns in ("blinkit","blinkitlit")}
           expected|={f"extensions/extension/src/main/java/dev/vtsal/{ns}/extension/{cls}.java" for ns in ("blinkit","blinkitlit") for cls in ("RuntimePreferences","PatchSettingsActivity")}
-          expected.add(".github/workflows/release.yml")
+          expected.update({".github/workflows/release.yml","gradle.properties"})
           changed=set(subprocess.check_output(["git","diff","--name-only","47c4812c6489af0673ba2cbc55eda911708c0799","HEAD"],text=True).splitlines())
           assert changed==expected,(changed,expected)
           PY
@@ -95,7 +93,7 @@ jobs:
         run: python3 tests/verify_insights_integration.py
       - name: Verify cart glow drawing scope
         run: python3 tests/verify_cart_glow.py
-      - name: Build Blinkit 0.0.6 test bundle
+      - name: Build Blinkit 0.0.7 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
@@ -104,8 +102,8 @@ jobs:
       - name: Preserve Android-ready bundle before metadata generation
         run: |
           mkdir -p release-staging
-          cp patches/build/libs/patches-0.0.6.mpp release-staging/patches-0.0.6.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.6.mpp 0.0.6
+          cp patches/build/libs/patches-0.0.7.mpp release-staging/patches-0.0.7.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.7.mpp 0.0.7
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -114,70 +112,34 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          s=Path("tests/verify_unified_candidate.py").read_text()
+          s=Path("tests/verify_unified_candidate.py").read_text().replace("0.0.6","0.0.7")
           s=s.replace('assert len(m["patches"])==30','expected.add("Hide post-delivery review prompt")\nassert len(m["patches"])==32')
           s=s.replace("30 unique patches, 15 per package","32 unique patches, 16 per package")
           Path("/tmp/verify_review_candidate.py").write_text(s)
           PY
-          python3 /tmp/verify_review_candidate.py release-staging/patches-0.0.6.mpp
+          python3 /tmp/verify_review_candidate.py release-staging/patches-0.0.7.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.6.mpp 0.0.6
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.7.mpp 0.0.7
+      - name: Generate candidate source metadata and documentation
+        run: |
+          python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
+          mkdir -p release-metadata
+          cp patches-list.json PATCHES.md README.md release-metadata/
       - name: Generate test bundle checksum
         run: |
-          (cd release-staging && sha256sum patches-0.0.6.mpp) > release-staging/SHA256SUMS
+          (cd release-staging && sha256sum patches-0.0.7.mpp) > release-staging/SHA256SUMS
       - name: Upload verified test MPP
         uses: actions/upload-artifact@v4
         with:
-          name: unified-post-delivery-review-test-mpp
+          name: stable-0.0.7-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14
 
-  publish_review_test:
-    if: >-
-      github.repository == 'Vtsalparmar/blinkit-morphe-patches' && github.ref == 'refs/heads/feature/post-delivery-review' && github.event_name == 'push' && github.event.head_commit.message == 'release: publish review test prerelease'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
+      - name: Upload candidate source metadata
+        uses: actions/upload-artifact@v4
         with:
-          fetch-depth: 0
-      - name: Retrieve exact verified test artifact
-        run: |
-          set -euo pipefail
-          gh api repos/$GITHUB_REPOSITORY/actions/runs/49759995925 | jq -e '.conclusion=="success" and .head_sha=="a223d50d1fb7d4c249475c8007f54b101fdf3878"'
-          git diff --exit-code a223d50d1fb7d4c249475c8007f54b101fdf3878 HEAD -- patches extensions gradle.properties gradle settings.gradle.kts build.gradle.kts
-          gh run download 49759995925 --name unified-post-delivery-review-test-mpp --dir release-staging
-          (cd release-staging && sha256sum -c SHA256SUMS)
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.6.mpp 0.0.6
-      - name: Publish isolated prerelease without changing latest stable
-        run: |
-          set -euo pipefail
-          tag=v0.0.6-review-test.1
-          file=patches-0.0.6.mpp
-          digest="$(sha256sum "release-staging/$file" | cut -d' ' -f1)"
-          cat > "$RUNNER_TEMP/review-notes.md" <<'EOF'
-          ## New patch — Hide post-delivery review prompt
-
-          - Available for Blinkit 18.45.1 and Blinkit Lit 18.43.0.
-          - Default ON; change it under Profile → Patches Settings → Feedback.
-          - Targets the automatic in-app review flow, including a scheduled review awaiting launch.
-          - Manual order and rider rating code is unchanged.
-          - Includes the previous 30 patches, including map fixes and spending insights.
-
-          **Test release only.** CI passed; real-device behavior has not yet been confirmed.
-          The MPP retains internal version 0.0.6. Import it manually in Morphe Manager.
-          The stable release and public source metadata are unchanged.
-          EOF
-          printf '\nBundle SHA-256: `%s`\n\nVerified CI run: 49759995925\n' "$digest" >> "$RUNNER_TEMP/review-notes.md"
-          if ! gh release view "$tag" --json isPrerelease > /dev/null 2>&1; then
-            gh release create "$tag" "release-staging/$file" release-staging/SHA256SUMS --target a223d50d1fb7d4c249475c8007f54b101fdf3878 --title "vts:) patches — Post-delivery review test 1" --notes-file "$RUNNER_TEMP/review-notes.md" --prerelease --latest=false
-          fi
-          gh release view "$tag" --json isDraft,isPrerelease,assets | jq -e '(.isDraft|not) and .isPrerelease and ([.assets[].name]|sort)==["SHA256SUMS","patches-0.0.6.mpp"]'
-          mkdir -p "$RUNNER_TEMP/review-release-check"
-          gh release download "$tag" --pattern "$file" --dir "$RUNNER_TEMP/review-release-check"
-          echo "$digest  $RUNNER_TEMP/review-release-check/$file" | sha256sum -c -
+          name: stable-0.0.7-candidate-metadata
+          path: release-metadata/
+          if-no-files-found: error
+          retention-days: 14

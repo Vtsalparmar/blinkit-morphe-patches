@@ -239,6 +239,34 @@ jobs:
                           print(j,*ins[j])
                   roots=nxt
           PY
+      - name: Trace track-order review response consumers
+        if: steps.apk_inputs.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/apk-input"
+          python - <<'PY'
+          import re,zipfile
+          from androguard.core.dex import DEX
+          from loguru import logger
+          logger.remove()
+          target="Lcom/blinkit/quickdelivery/ui/screens/trackOrder/models/c;"
+          for apk in ("main.apk","lit.apk"):
+              print("=== REVIEW RESPONSE CONSUMERS",apk,"===")
+              with zipfile.ZipFile(apk) as z:
+                  for name in z.namelist():
+                      if not re.fullmatch(r"classes(?:\d+)?\.dex",name): continue
+                      dex=DEX(z.read(name))
+                      for cls in dex.get_classes():
+                          for m in cls.get_methods():
+                              if not m.get_code(): continue
+                              ins=list(m.get_instructions())
+                              sites=[i for i,x in enumerate(ins) if target in x.get_output() or (x.get_name().startswith("const-string") and re.search(r'(?i)show.?in.?app.?review|in_app_review',x.get_output()))]
+                              if not sites: continue
+                              print("RESPONSE METHOD",m.get_class_name(),m.get_name(),m.get_descriptor(),"registers",m.get_code().get_registers_size())
+                              for j in sorted({j for i in sites for j in range(max(0,i-20),min(len(ins),i+45))})[:240]:
+                                  print(j,ins[j].get_name(),ins[j].get_output())
+          PY
       - name: Remove original APK inputs
         if: always()
         run: rm -rf "$RUNNER_TEMP/apk-input"

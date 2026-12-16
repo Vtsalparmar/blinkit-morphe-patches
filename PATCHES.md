@@ -1,18 +1,19 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.0.4** (`main`) · **14 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.0.5** (`main`) · **15 patches** across **1 app** · back to [README](README.md)
 
 ---
 
 ## Blinkit (com.grofers.customerapp)
 
-**Supported versions:** `18.44.0`
+**Supported versions:** `18.45.1`
 
 | Patch | Details |
 |---|---|
 | **Show live cart value** | Shows the cart subtotal and an animated glow on the View cart button across the bottom tabs. Excludes checkout charges. |
 | **Show spending dashboard** | Adds an Insights tab to view spending, order trends and shopping habits. |
 | **Custom app icon** | Choose a launcher icon in Patches Settings. Keeps the original icon by default. |
+| **Fix maps** | Displays OpenStreetMap-based maps while preserving Blinkit's native map controls. Uses OpenFreeMap tiles without an API key. |
 | **In-app patch settings** | Adds Patches Settings to your profile to manage supported features. |
 | **Fixed Order Again tab** | Shows your grocery order history in the Order Again tab. |
 | **Complete themed app icon support** | Adds support for themed launcher icons. |

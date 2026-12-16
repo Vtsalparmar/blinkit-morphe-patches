@@ -7,7 +7,7 @@
 1. Install [Morphe Manager](https://github.com/MorpheApp/morphe-manager/releases).
 2. In Sources, add `https://github.com/Vtsalparmar/blinkit-morphe-patches` or [use the one-tap link](https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches&app=com.grofers.customerapp).
 3. Select Blinkit and supply your own original supported ARM64-v8a APKM.
-4. Select patches, patch and install. All 15 patches in the v0.0.5 candidate are selected by default. The published v0.0.4 source still contains 14 patches until the next release is approved.
+4. Select patches, patch and install. All 15 patches in v0.0.5 are selected by default.
 5. Open Profile → Patches Settings to manage supported controls.
 
 You can also import the MPP from [Releases](https://github.com/Vtsalparmar/blinkit-morphe-patches/releases) as a local patch source. MPP is not an APK.

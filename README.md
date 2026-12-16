@@ -57,19 +57,17 @@ Use the supported build (280180451). [Compatibility & installation notes](docs/u
 
 ## Patches
 
-The v0.0.5 release candidate adds **Fix maps** (15 patches total). The public source remains v0.0.4 until publication.
-
 [**Explore the complete patch collection →**](PATCHES.md)
 
 <details>
 <summary>Release & patch metadata</summary>
 
 <!-- PATCHES_START -->
-> **[v0.0.4](https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/tag/v0.0.4)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**14 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v0.0.5](https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/tag/v0.0.5)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**15 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | [**Blinkit**](PATCHES.md#blinkit-comgroferscustomerapp) | 14 | `18.44.0` | [`com.grofers.customerapp`](https://play.google.com/store/apps/details?id=com.grofers.customerapp) |
+| 1 | [**Blinkit**](PATCHES.md#blinkit-comgroferscustomerapp) | 15 | `18.45.1` | [`com.grofers.customerapp`](https://play.google.com/store/apps/details?id=com.grofers.customerapp) |
 <!-- PATCHES_END -->
 
 </details>

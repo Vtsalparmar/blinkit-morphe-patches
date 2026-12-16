@@ -83,7 +83,7 @@ PATCH_PRIORITY = [
 _PRIORITY = {name: index for index, name in enumerate(PATCH_PRIORITY)}
 
 def patch_sort_key(patch):
-    return (_PRIORITY.get(patch['name'], len(_PRIORITY)), patch['name'].casefold())
+    return (_PRIORITY.get(patch['name'].removesuffix(' (Lit)'), len(_PRIORITY)), patch['name'].casefold())
 
 # Preserve every metadata field; only the array order changes.
 data['patches'].sort(key=patch_sort_key)

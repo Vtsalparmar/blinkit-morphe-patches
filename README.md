@@ -2,9 +2,9 @@
 
 <img src=".github/assets/project-banner.svg" width="960" alt="vts:) patches — Blinkit, refined.">
 
-# Blinkit Community Patches
+# vts:) patches
 
-<a href="https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches&amp;app=com.grofers.customerapp"><img src=".github/assets/add-to-morphe.svg" width="200" alt="Add to Morphe"></a>
+<a href="https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches"><img src=".github/assets/add-to-morphe.svg" width="200" alt="Add to Morphe"></a>
 <a href="https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/latest"><img src=".github/assets/download-release.svg" width="200" alt="Download patches"></a>
 <a href="https://t.me/vtspatches"><img src=".github/assets/join-telegram.svg" width="200" alt="Join Telegram"></a>
 
@@ -44,8 +44,8 @@
 
 | 01 | 02 | 03 |
 | :---: | :---: | :---: |
-| [Get Morphe](https://github.com/MorpheApp/morphe-manager/releases) | [Add source](https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches&amp;app=com.grofers.customerapp) | Patch & install |
-| Install Manager | Choose Blinkit | Use your original APKM |
+| [Get Morphe](https://github.com/MorpheApp/morphe-manager/releases) | [Add source](https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches) | Patch & install |
+| Install Manager | Choose either app | Use the matching original APK/APKM |
 
 [Full installation guide →](docs/user-guide.md#install)
 
@@ -53,7 +53,9 @@
 
 **Blinkit 18.45.1** · ARM64-v8a · APKM
 
-Use the supported build (280180451). [Compatibility & installation notes](docs/user-guide.md#compatibility).
+**Blinkit Lit 18.43.0** · ARM64-v8a · APK
+
+Use the matching supported build (Blinkit 280180451; Lit 280180430). [Compatibility & installation notes](docs/user-guide.md#compatibility).
 
 ## Patches
 

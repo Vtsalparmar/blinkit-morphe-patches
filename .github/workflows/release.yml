@@ -101,7 +101,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
       - name: Verify exact 30-patch dual-app metadata
-        run: python3 tests/verify_0_0_5_candidate.py release-staging/patches-0.0.6.mpp
+        run: python3 tests/verify_unified_candidate.py release-staging/patches-0.0.6.mpp
       - name: Verify staged Android bundle after metadata generation
         run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.6.mpp 0.0.6
       - name: Generate release documentation and checksums
@@ -120,7 +120,7 @@ jobs:
       - name: Upload generated metadata
         uses: actions/upload-artifact@v4
         with:
-          name: blinkit-0.0.6-candidate-metadata
+          name: unified-0.0.6-candidate-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14

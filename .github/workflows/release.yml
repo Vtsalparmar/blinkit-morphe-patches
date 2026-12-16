@@ -1,7 +1,7 @@
-name: Stable v0.0.7 candidate
+name: Stable v0.0.7 build and release
 on:
   push:
-    branches: [feature/post-delivery-review]
+    branches: [main, feature/post-delivery-review]
   workflow_dispatch:
 concurrency:
   group: blinkit-release-${{ github.ref }}
@@ -11,6 +11,7 @@ permissions:
   packages: read
 jobs:
   build:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -143,3 +144,93 @@ jobs:
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14
+
+  publish:
+    if: >-
+      github.repository == 'Vtsalparmar/blinkit-morphe-patches' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && github.event.head_commit.message == 'release: approve stable v0.0.7') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Retrieve exact verified v0.0.7 artifacts
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/49762901627 | jq -e '.conclusion=="success" and .head_sha=="75f515ab64534f63d772bcb9694e0a19da99f20f"'
+          git diff --exit-code 75f515ab64534f63d772bcb9694e0a19da99f20f HEAD -- patches extensions gradle.properties gradle settings.gradle.kts build.gradle.kts scripts tests
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          gh run download 49762901627 --name stable-0.0.7-candidate-mpp --dir release-staging
+          gh run download 49762901627 --name stable-0.0.7-candidate-metadata --dir release-metadata
+          (cd release-staging && sha256sum -c SHA256SUMS)
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.7.mpp 0.0.7
+          jq -e '.version=="0.0.7" and (.patches|length)==32 and ([.patches[].default]|all)' release-metadata/patches-list.json
+      - name: Publish verified stable release and update Morphe source
+        run: |
+          set -euo pipefail
+          tag=v0.0.7
+          file=patches-0.0.7.mpp
+          digest="$(sha256sum "release-staging/$file" | cut -d' ' -f1)"
+          marker="<!-- candidate-run:49762901627 sha256:$digest -->"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          # vts:) patches v0.0.7
+
+          ### What's new
+          - **Hide post-delivery review prompt:** Automatically suppresses the in-app review prompt triggered by the order flow, including scheduled prompts.
+          - **Runtime control:** Profile → Patches Settings → Feedback. Default ON; no repatching to switch it OFF.
+          - Manual order and rider rating code remains unchanged.
+          - All previous patches are retained, including maps, Insights, live cart value, icons and appearance controls.
+
+          ### Compatibility
+          - Blinkit 18.45.1 · ARM64-v8a · APKM
+          - Blinkit Lit 18.43.0 · ARM64-v8a · APK
+          - 16 patches per app, 32 total.
+
+          CI and bundle integrity checks passed. The new review suppression feature has not yet been confirmed on a real device. Please report issues in the Telegram community.
+
+          [Installation](https://github.com/Vtsalparmar/blinkit-morphe-patches#installation) · [Telegram](https://t.me/vtspatches)
+          EOF
+          printf '\nBundle SHA-256: `%s`\n\n%s\n' "$digest" "$marker" >> "$RUNNER_TEMP/release-notes.md"
+          if gh release view "$tag" --json body,isDraft,isPrerelease > "$RUNNER_TEMP/state.json"; then
+            jq -e --arg marker "$marker" '(.body|contains($marker)) and (.isPrerelease|not)' "$RUNNER_TEMP/state.json"
+          else
+            test -z "$(git ls-remote --tags origin "refs/tags/$tag")"
+            gh release create "$tag" "release-staging/$file" --target main --title "vts:) patches v0.0.7" --notes-file "$RUNNER_TEMP/release-notes.md" --draft --latest=false
+            gh release view "$tag" --json isDraft > "$RUNNER_TEMP/state.json"
+          fi
+          mkdir -p "$RUNNER_TEMP/release-check"
+          gh release download "$tag" --pattern "$file" --dir "$RUNNER_TEMP/release-check"
+          echo "$digest  $RUNNER_TEMP/release-check/$file" | sha256sum -c -
+          if jq -e '.isDraft' "$RUNNER_TEMP/state.json"; then
+            gh release edit "$tag" --draft=false --prerelease=false --latest=false
+          fi
+          gh release view "$tag" --json tagName,isDraft,isPrerelease,assets,publishedAt > "$RUNNER_TEMP/published.json"
+          jq -e '.tagName=="v0.0.7" and (.isDraft|not) and (.isPrerelease|not) and ([.assets[].name]==["patches-0.0.7.mpp"])' "$RUNNER_TEMP/published.json"
+          curl --fail --location --retry 3 --silent --show-error "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file" -o "$RUNNER_TEMP/public.mpp"
+          echo "$digest  $RUNNER_TEMP/public.mpp" | sha256sum -c -
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          cp release-metadata/{patches-list.json,PATCHES.md,README.md} .
+          python3 - "$RUNNER_TEMP/published.json" "$RUNNER_TEMP/release-notes.md" <<'PY'
+          import json,sys
+          from pathlib import Path
+          release=json.load(open(sys.argv[1]))
+          metadata={"created_at":release["publishedAt"].removesuffix("Z"),"description":Path(sys.argv[2]).read_text().split("<!-- candidate-run:")[0].strip(),"download_url":release["assets"][0]["url"],"signature_download_url":"","version":"0.0.7"}
+          assert metadata["download_url"].endswith("/v0.0.7/patches-0.0.7.mpp")
+          Path("patches-bundle.json").write_text(json.dumps(metadata,indent=2)+"\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patches-list.json patches-bundle.json README.md PATCHES.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: publish vts:) patches v0.0.7 source metadata [skip ci]"
+            git push origin HEAD:main
+          fi
+          gh release edit "$tag" --prerelease=false --latest
+          gh release view "$tag" --json tagName,isDraft,isPrerelease,url | jq -e '.tagName=="v0.0.7" and (.isDraft|not) and (.isPrerelease|not)'

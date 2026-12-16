@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.0.6** (`main`) · **30 patches** across **2 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.0.7** (`main`) · **32 patches** across **2 apps** · back to [README](README.md)
 
 ---
 
@@ -25,6 +25,7 @@
 | **Reduce app haptic feedback** | Reduces vibrations from app feedback. |
 | **Reduce nonessential analytics** | Reduces selected AppsFlyer analytics events. |
 | **AppsFlyer advertising identifier opt-out** | Requests advertising identifier opt-out from AppsFlyer. |
+| **Hide post-delivery review prompt** | Hides automatic in-app review prompts after delivery. Manual order ratings remain available. |
 
 ---
 
@@ -49,5 +50,6 @@
 | **Reduce app haptic feedback (Lit)** | Reduces vibrations from app feedback. |
 | **Reduce nonessential analytics (Lit)** | Reduces selected AppsFlyer analytics events. |
 | **AppsFlyer advertising identifier opt-out (Lit)** | Requests advertising identifier opt-out from AppsFlyer. |
+| **Hide post-delivery review prompt (Lit)** | Hides automatic in-app review prompts after delivery. Manual order ratings remain available. |
 
 ---

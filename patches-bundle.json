@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-16T06:49:20",
-  "description": "# vts:) patches v0.0.6\n\n### What's new\n- **Blinkit Lit support:** Both Blinkit and Blinkit Lit are now available from one Morphe source. No separate source is needed.\n- **All existing features retained:** Live cart value and glow, spending insights, order history, custom icons, restored maps, appearance, comfort and selected privacy controls.\n- **Easy patching:** Each app has 15 compatible patches, selected by default.\n\n### Compatibility\n- **Blinkit 18.45.1** \u00b7 ARM64-v8a \u00b7 APKM\n- **Blinkit Lit 18.43.0** \u00b7 ARM64-v8a \u00b7 APK\n\nBoth apps passed device testing. Manage supported features in **Profile \u2192 Patches Settings**. Cart value excludes checkout charges; privacy patches reduce selected tracking, not all tracking.\n\n[Installation](https://github.com/Vtsalparmar/blinkit-morphe-patches#installation) \u00b7 [Telegram](https://t.me/vtspatches)\n",
-  "download_url": "https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/download/v0.0.6/patches-0.0.6.mpp",
+  "created_at": "2026-12-16T10:14:27",
+  "description": "# vts:) patches v0.0.7\n\n### What's new\n- **Hide post-delivery review prompt:** Automatically suppresses the in-app review prompt triggered by the order flow, including scheduled prompts.\n- **Runtime control:** Profile \u2192 Patches Settings \u2192 Feedback. Default ON; no repatching to switch it OFF.\n- Manual order and rider rating code remains unchanged.\n- All previous patches are retained, including maps, Insights, live cart value, icons and appearance controls.\n\n### Compatibility\n- Blinkit 18.45.1 \u00b7 ARM64-v8a \u00b7 APKM\n- Blinkit Lit 18.43.0 \u00b7 ARM64-v8a \u00b7 APK\n- 16 patches per app, 32 total.\n\nCI and bundle integrity checks passed. The new review suppression feature has not yet been confirmed on a real device. Please report issues in the Telegram community.\n\n[Installation](https://github.com/Vtsalparmar/blinkit-morphe-patches#installation) \u00b7 [Telegram](https://t.me/vtspatches)\n\nBundle SHA-256: `beee6c54eb50563505396f2f87594075474e328484054595fa60befefc178102`",
+  "download_url": "https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/download/v0.0.7/patches-0.0.7.mpp",
   "signature_download_url": "",
-  "version": "0.0.6"
+  "version": "0.0.7"
 }

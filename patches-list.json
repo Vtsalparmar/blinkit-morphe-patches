@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "patches": [
     {
       "name": "Show live cart value",
@@ -846,6 +846,64 @@
     {
       "name": "AppsFlyer advertising identifier opt-out (Lit)",
       "description": "Requests advertising identifier opt-out from AppsFlyer.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.43.0",
+              "versionCodes": {
+                "ARM64_V8A": 280180430
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide post-delivery review prompt",
+      "description": "Hides automatic in-app review prompts after delivery. Manual order ratings remain available.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.45.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180451
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide post-delivery review prompt (Lit)",
+      "description": "Hides automatic in-app review prompts after delivery. Manual order ratings remain available.",
       "default": true,
       "category": null,
       "compatiblePackages": [

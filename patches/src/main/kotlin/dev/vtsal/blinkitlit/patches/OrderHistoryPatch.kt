@@ -21,11 +21,11 @@ private const val TAB = "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigD
 private const val STATE = "Lcom/blinkit/quickdelivery/config/constants/FetchConfigState;"
 private object LegacyHistoryView : Fingerprint(
     definingClass = "Lcom/blinkit/commons/ui/base/ui/fragment/ViewBindingFragment;",
-    name = "l3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V"
+    name = "m3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V"
 )
 private object ComposeHistoryView : Fingerprint(
     definingClass = "Lcom/blinkit/commons/compose/screens/fragments/ComposeFragment;",
-    name = "l3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V"
+    name = "m3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V"
 )
 private const val LEGACY_SEARCH_DATA = "Lcom/blinkit/commons/ui/ui/snippets/searchBar/QdSearchBarData;"
 private object LegacySearchBind : Fingerprint(

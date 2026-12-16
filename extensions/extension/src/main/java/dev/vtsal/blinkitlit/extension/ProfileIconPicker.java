@@ -80,7 +80,7 @@ public final class ProfileIconPicker {
         // Keep the three verified original aliases and older community choices
         // discoverable even if a device's query omits a disabled alias.
         List<String> known=new ArrayList<>();
-        java.util.Collections.addAll(known,"DEFAULT","HFS","DIWALI","PATCH_HFS","PATCH_DIWALI");
+        java.util.Collections.addAll(known,"DEFAULT","HFS","CHRISTMAS");
         java.util.Collections.addAll(known,COMMUNITY);
         for(String alias:known)if(!result.containsKey(alias))try{
             ActivityInfo info=pm.getActivityInfo(component(c,alias),PackageManager.MATCH_DISABLED_COMPONENTS);

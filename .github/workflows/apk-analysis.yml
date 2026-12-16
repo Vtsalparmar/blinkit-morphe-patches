@@ -1,4 +1,4 @@
-name: APK analysis tools
+name: Lit 18.45.1 compatibility analysis
 on:
   push:
     branches: [tools/apk-analysis]
@@ -7,266 +7,66 @@ on:
 permissions:
   contents: read
 jobs:
-  setup:
+  inspect:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
         with:
-          distribution: temurin
-          java-version: '17'
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install disassembly tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y apktool libsmali-java unzip curl
-          python -m pip install 'androguard==4.1.3'
-          mkdir -p "$RUNNER_TEMP/jadx"
-          curl --fail --location --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
-          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
-          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
-          echo "$RUNNER_TEMP/jadx/bin" >> "$GITHUB_PATH"
-      - name: Verify installations
-        shell: bash
-        run: |
-          set -euo pipefail
-          java -version
-          jadx --version
-          apktool --version
-          python -c 'import androguard; print(androguard.__version__)'
-          test -f /usr/share/java/baksmali.jar
-          java -cp '/usr/share/java/*' org.jf.baksmali.Main --version
-      - name: Smoke-test DEX disassembly
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          mkdir -p smoke
-          printf '%s\n' '.class public LSmoke;' '.super Ljava/lang/Object;' '.method public static value()I' '    .registers 1' '    const/4 v0, 0x1' '    return v0' '.end method' > smoke/Smoke.smali
-          java -cp '/usr/share/java/*' org.jf.smali.Main assemble smoke -o smoke.dex
-          java -cp '/usr/share/java/*' org.jf.baksmali.Main disassemble smoke.dex -o smoke-out
-          jadx -d smoke-java smoke.dex
-          python -c 'from androguard.core.dex import DEX; d=DEX(open("smoke.dex","rb").read()); assert any(c.get_name()=="LSmoke;" for c in d.get_classes())'
-          test -f smoke-out/Smoke.smali
-
-      - name: Fetch and validate APK inputs
-        id: apk_inputs
-        shell: bash
+      - name: Download and verify new Lit APK
         env:
-          MAIN_URL: ${{ secrets.BLINKIT_MAIN_APK_URL }}
-          LIT_URL: ${{ secrets.BLINKIT_LIT_APK_URL }}
+          LIT_FILE: 1XKoOCWcOc37nrqGDx0_ruQ_p8ooq5jgf
         run: |
           set -euo pipefail
-          if [[ -z "$MAIN_URL" || -z "$LIT_URL" ]]; then
-            echo "::notice::APK analysis requires both private download URL secrets."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           umask 077
-          mkdir -p "$RUNNER_TEMP/apk-input"
-          cd "$RUNNER_TEMP/apk-input"
-          fetch_verified() {
-            local url="$1" target="$2" expected="$3"
-            if curl --silent --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 180 "$url" -o "$target" && printf '%s  %s\n' "$expected" "$target" | sha256sum -c --status; then
-              echo "$target: direct download verified"
-              return 0
-            fi
-            if [[ -f "$target" ]]; then
-              echo "$target: direct response size $(stat -c %s "$target") bytes; type $(file -b --mime-type "$target")"
-            fi
-            rm -f "$target"
-            echo "$target: retrying with Drive confirmation-aware downloader"
-            python -m pip install --quiet 'gdown==5.2.0'
-            # Avoid exposing secret URLs in public Actions logs.
-            if ! python -m gdown --fuzzy --quiet "$url" -O "$target" >/dev/null 2>&1; then
-              echo "::error::$target: Drive download failed"
-              return 1
-            fi
-            if ! printf '%s  %s\n' "$expected" "$target" | sha256sum -c --status; then
-              echo "::error::$target: fallback response failed pinned checksum"
-              echo "Response size $(stat -c %s "$target") bytes; type $(file -b --mime-type "$target")"
-              return 1
-            fi
-            echo "$target: confirmation-aware download verified"
-          }
-          fetch_verified "$MAIN_URL" main.apkm 5973bd6b68b1bbe498fa319c998799d834185406c2a28bc1513117e4382cf4bb
-          fetch_verified "$LIT_URL" lit.apk db48196467c1bdea2a1afbecc1fc7f6ed055fafe382708964377ece986da5776
+          mkdir -p "$RUNNER_TEMP/lit"
+          python -m pip install --quiet 'gdown==5.2.0' 'androguard==4.1.3'
+          python -m gdown --quiet "$LIT_FILE" -O "$RUNNER_TEMP/lit/input.apk"
+          echo "4e9490e31059856db162da12d9fb345a60f9cdb379219264998735ddc0e30a99  $RUNNER_TEMP/lit/input.apk" | sha256sum -c -
+      - name: Verify manifest and compare all Lit fingerprint classes
+        run: |
           python - <<'PY'
-          import zipfile
+          import os,re,zipfile
           from pathlib import Path
-          with zipfile.ZipFile("main.apkm") as z:
-              matches=[n for n in z.namelist() if n.rsplit("/",1)[-1]=="base.apk"]
-              assert len(matches)==1, "Expected exactly one base APK"
-              Path("main.apk").write_bytes(z.read(matches[0]))
-          for name in ("main.apk","lit.apk"):
-              with zipfile.ZipFile(name) as z:
-                  assert "AndroidManifest.xml" in z.namelist()
-                  assert "classes.dex" in z.namelist()
-          PY
-          echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Check DEX review references in both inputs
-        if: steps.apk_inputs.outputs.ready == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/apk-input"
-          python - <<'PY'
-          import re, zipfile
+          from androguard.core.apk import APK
           from androguard.core.dex import DEX
           from loguru import logger
           logger.remove()
-          terms=("postorderreview","post_order_review","post_delivery_status","orderrating")
-          for apk in ("main.apk","lit.apk"):
-              counts={t:0 for t in terms}
-              with zipfile.ZipFile(apk) as z:
-                  for name in z.namelist():
-                      if not re.fullmatch(r"classes(?:\d+)?\.dex",name): continue
-                      dex=DEX(z.read(name))
-                      for s in dex.get_strings():
-                          for t in terms:
-                              if t in s.lower(): counts[t]+=1
-              print(apk, counts)
-              assert any(counts.values()), "No review references found"
+          path=Path(os.environ["RUNNER_TEMP"])/"lit/input.apk"
+          a=APK(str(path))
+          print("IDENTITY",a.get_package(),a.get_androidversion_name(),a.get_androidversion_code())
+          assert a.get_package()=="com.grofers.customerapp.lit" and a.get_androidversion_name()=="18.45.1"
+          print("ABIS",sorted({n.split("/")[1] for n in a.get_files() if n.startswith("lib/") and n.endswith(".so")}))
+          root=Path("patches/src/main/kotlin/dev/vtsal/blinkitlit")
+          sources=list(root.rglob("*.kt"))
+          names=set()
+          for p in sources:
+              t=p.read_text()
+              print("SOURCE",p.name)
+              for line in t.splitlines():
+                  if "Fingerprint(" in line or "definingClass" in line or re.search(r'const val .* = "L',line): print(line.strip())
+              names.update(re.findall(r'"(L[\w/$]+;)"',t))
+          prefixes=("Lcom/blinkit/consumerapp/ui/screens/profile/views/","Lcom/blinkit/quickdelivery/compose/pagetransformer/transformers/profile/","Lcom/blinkit/quickdelivery/base/action/","Lcom/blinkit/consumerapp/appicon/")
+          with zipfile.ZipFile(path) as z:
+              for n in z.namelist():
+                  if not re.fullmatch(r"classes(?:\d+)?\.dex",n): continue
+                  dex=DEX(z.read(n))
+                  for c in dex.get_classes():
+                      name=c.get_name()
+                      exact=name in names
+                      profile=name.startswith(prefixes) and ("ProfileFragment;" in name or "ProfileActivity;" in name or any(name.startswith(p) for p in prefixes[1:]))
+                      if not (exact or profile): continue
+                      for m in c.get_methods():
+                          if not m.get_code(): continue
+                          ins=list(m.get_instructions())
+                          print("METHOD",name,m.get_name(),m.get_descriptor(),"flags",m.get_access_flags(),"regs",m.get_code().get_registers_size(),"len",len(ins))
+                          if name.endswith("ProfileFragment;") and len(ins)<=12 or name.endswith("ProfileActivity;") and "Bundle;" in m.get_descriptor() or name.startswith(prefixes[1:]) and len(ins)<500:
+                              for i,x in enumerate(ins): print(i,x.get_name(),x.get_output())
           PY
-      - name: Trace review trigger call sites
-        if: steps.apk_inputs.outputs.ready == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/apk-input"
-          python - <<'PY'
-          import re, zipfile
-          from androguard.core.dex import DEX
-          from loguru import logger
-          logger.remove()
-          needles=("postorderreview","post_order_review","post_delivery_status","orderratingactivity","orderratingfragment")
-          def hit(s): return any(t in str(s).lower() for t in needles)
-          for apk in ("main.apk","lit.apk"):
-              print("=== REVIEW TRACE",apk,"===")
-              found=0
-              with zipfile.ZipFile(apk) as z:
-                  for name in z.namelist():
-                      if not re.fullmatch(r"classes(?:\d+)?\.dex",name): continue
-                      dex=DEX(z.read(name))
-                      for cls in dex.get_classes():
-                          for m in cls.get_methods():
-                              if not m.get_code(): continue
-                              ins=list(m.get_instructions())
-                              sites=[i for i,x in enumerate(ins) if hit(x.get_output())]
-                              if not sites: continue
-                              found+=1
-                              print("METHOD",m.get_class_name(),m.get_name(),m.get_descriptor(),"flags",m.get_access_flags(),"registers",m.get_code().get_registers_size())
-                              # Limit output to relevant call sites and nearby branch context.
-                              indices=sorted({j for i in sites for j in range(max(0,i-10),min(len(ins),i+11))})
-                              for j in indices[:160]:
-                                  print(j,ins[j].get_name(),ins[j].get_output())
-              print("MATCHING METHODS",found)
-              assert found>0
-          PY
-      - name: Trace upstream automatic rating navigation
-        if: steps.apk_inputs.outputs.ready == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/apk-input"
-          python - <<'PY'
-          import re,zipfile
-          from androguard.core.dex import DEX
-          from loguru import logger
-          logger.remove()
-          terms=re.compile(r'items_rating|order[_ -]?rating|order[_ -]?review|rate[_ -]?order|rating[_ -]?(popup|prompt|dialog|bottomsheet)|review[_ -]?(popup|prompt|dialog|bottomsheet)|post[_ -]?delivery|feedback[_ -]?(popup|prompt|dialog|bottomsheet)',re.I)
-          for apk in ("main.apk","lit.apk"):
-              print("=== UPSTREAM",apk,"===")
-              with zipfile.ZipFile(apk) as z:
-                  for name in z.namelist():
-                      if not re.fullmatch(r"classes(?:\d+)?\.dex",name): continue
-                      dex=DEX(z.read(name))
-                      for cls in dex.get_classes():
-                          for m in cls.get_methods():
-                              if not m.get_code(): continue
-                              ins=list(m.get_instructions())
-                              sites=[i for i,x in enumerate(ins) if x.get_name().startswith("const-string") and terms.search(x.get_output())]
-                              if not sites: continue
-                              print("UPSTREAM METHOD",m.get_class_name(),m.get_name(),m.get_descriptor(),"flags",m.get_access_flags(),"registers",m.get_code().get_registers_size())
-                              for j in sorted({j for i in sites for j in range(max(0,i-15),min(len(ins),i+26))})[:200]:
-                                  print(j,ins[j].get_name(),ins[j].get_output())
-          PY
-      - name: Trace rider rating and delivery popup constructors to callers
-        if: steps.apk_inputs.outputs.ready == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/apk-input"
-          python - <<'PY'
-          import re,zipfile
-          from androguard.core.dex import DEX
-          from loguru import logger
-          logger.remove()
-          for apk in ("main.apk","lit.apk"):
-              print("=== DELIVERY POPUP GRAPH",apk,"===")
-              methods=[]
-              with zipfile.ZipFile(apk) as z:
-                  for name in z.namelist():
-                      if not re.fullmatch(r"classes(?:\d+)?\.dex",name): continue
-                      dex=DEX(z.read(name))
-                      for cls in dex.get_classes():
-                          for m in cls.get_methods():
-                              if not m.get_code(): continue
-                              key=(m.get_class_name()+"->"+m.get_name()+m.get_descriptor()).replace(" ","")
-                              ins=[(x.get_name(),x.get_output()) for x in m.get_instructions()]
-                              methods.append((key,ins))
-              roots=set()
-              for key,ins in methods:
-                  if "/riderRating/" in key and ("BottomSheet" in key or "-><init>" in key):
-                      print("RIDER COMPONENT",key)
-                  if "/riderRating/" not in key and any("/riderRating/" in out for op,out in ins):
-                      roots.add(key)
-                  if any(op.startswith("const-string") and re.search(r'(?i)rating|review',out) and re.search(r'(?i)open|show|auto|launch|rider|delivery',out) for op,out in ins):
-                      roots.add(key)
-              for depth in range(2):
-                  print("CALLER DEPTH",depth,"TARGET COUNT",len(roots))
-                  nxt=set()
-                  for key,ins in methods:
-                      sites=[i for i,(op,out) in enumerate(ins) if (depth==0 and key in roots and ("/riderRating/" in out or (op.startswith("const-string") and re.search(r'(?i)rating|review',out)))) or (depth==1 and op.startswith("invoke-") and out.split(", ")[-1].replace(" ","") in roots)]
-                      if not sites: continue
-                      nxt.add(key)
-                      print("POPUP CALLER",key)
-                      for j in sorted({j for i in sites for j in range(max(0,i-12),min(len(ins),i+20))})[:180]:
-                          print(j,*ins[j])
-                  roots=nxt
-          PY
-      - name: Trace track-order review response consumers
-        if: steps.apk_inputs.outputs.ready == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/apk-input"
-          python - <<'PY'
-          import re,zipfile
-          from androguard.core.dex import DEX
-          from loguru import logger
-          logger.remove()
-          target="Lcom/blinkit/quickdelivery/ui/screens/trackOrder/models/c;"
-          for apk in ("main.apk","lit.apk"):
-              print("=== REVIEW RESPONSE CONSUMERS",apk,"===")
-              with zipfile.ZipFile(apk) as z:
-                  for name in z.namelist():
-                      if not re.fullmatch(r"classes(?:\d+)?\.dex",name): continue
-                      dex=DEX(z.read(name))
-                      for cls in dex.get_classes():
-                          for m in cls.get_methods():
-                              if not m.get_code(): continue
-                              ins=list(m.get_instructions())
-                              sites=[i for i,x in enumerate(ins) if target in x.get_output() or (x.get_name().startswith("const-string") and re.search(r'(?i)show.?in.?app.?review|in_app_review',x.get_output()))]
-                              if not sites: continue
-                              print("RESPONSE METHOD",m.get_class_name(),m.get_name(),m.get_descriptor(),"registers",m.get_code().get_registers_size())
-                              for j in sorted({j for i in sites for j in range(max(0,i-20),min(len(ins),i+45))})[:240]:
-                                  print(j,ins[j].get_name(),ins[j].get_output())
-          PY
-      - name: Remove original APK inputs
+      - name: Clean up APK
         if: always()
-        run: rm -rf "$RUNNER_TEMP/apk-input"
+        run: rm -rf "$RUNNER_TEMP/lit"

@@ -67,6 +67,92 @@ jobs:
                           if name.endswith("ProfileFragment;") and len(ins)<=12 or name.endswith("ProfileActivity;") and "Bundle;" in m.get_descriptor() or name.startswith(prefixes[1:]) and len(ins)<500:
                               for i,x in enumerate(ins): print(i,x.get_name(),x.get_output())
           PY
+      - name: Compare old and new DEX fingerprint targets
+        env:
+          OLD_LIT: ${{ secrets.BLINKIT_LIT_APK_URL }}
+        run: |
+          set -euo pipefail
+          python -m gdown --fuzzy --quiet "$OLD_LIT" -O "$RUNNER_TEMP/lit/old.apk" >/dev/null 2>&1
+          echo "db48196467c1bdea2a1afbecc1fc7f6ed055fafe382708964377ece986da5776  $RUNNER_TEMP/lit/old.apk" | sha256sum -c -
+          python - <<'PY'
+          import os,re,zipfile,difflib
+          from pathlib import Path
+          from androguard.core.dex import DEX
+          from loguru import logger
+          logger.remove()
+          root=Path("patches/src/main/kotlin/dev/vtsal/blinkitlit")
+          def decode(s): return s.replace(r'\$', '$').replace(r'\"','"').replace(r'\\','\\')
+          specs=[]
+          for p in root.rglob("*.kt"):
+              t=p.read_text()
+              constants={}
+              def evaluate(expr):
+                  parts=re.findall(r'"(?:\\.|[^"\\])*"|\b[A-Za-z_]\w*\b',expr)
+                  return ''.join(decode(x[1:-1]) if x.startswith('"') else constants[x] for x in parts)
+              for k,v in re.findall(r'(?:const )?val (\w+)\s*=\s*([^\n]+)',t):
+                  try:
+                      if re.fullmatch(r'\s*(?:"(?:\\.|[^"\\])*"|[A-Z][A-Z_0-9]*)(?:\s*\+\s*(?:"(?:\\.|[^"\\])*"|[A-Z][A-Z_0-9]*))*\s*',v): constants[k]=evaluate(v)
+                  except KeyError: pass
+              for match in re.finditer(r'object\s+(\w+)\s*:\s*Fingerprint\(',t):
+                  tail=t[match.end():]; depth=1; end=0; quoted=False; escaped=False
+                  for i,ch in enumerate(tail):
+                      if quoted:
+                          if escaped: escaped=False
+                          elif ch=="\\": escaped=True
+                          elif ch=='"': quoted=False
+                      elif ch=='"': quoted=True
+                      elif ch=='(': depth+=1
+                      elif ch==')':
+                          depth-=1
+                          if depth==0: end=i; break
+                  body=tail[:end]
+                  try:
+                      owner=evaluate(re.search(r'definingClass\s*=\s*([^,]+)',body)[1])
+                      name=evaluate(re.search(r'\bname\s*=\s*([^,]+)',body)[1])
+                      ret=evaluate(re.search(r'returnType\s*=\s*([^,\n]+)',body)[1].strip())
+                      param=re.search(r'parameters\s*=\s*(?:listOf|emptyList)\((.*?)\)',body,re.S)
+                      args=''.join(evaluate(v) for v in param[1].split(',') if v.strip()) if param else None
+                      desc=None if args is None else '('+args+')'+ret
+                      specs.append((p.name,match[1],owner,name,desc,ret))
+                  except Exception as e: print("UNPARSED",p.name,match[1],body,repr(e))
+          def load(path):
+              result={}
+              with zipfile.ZipFile(path) as z:
+                  for n in z.namelist():
+                      if not re.fullmatch(r'classes(?:\d+)?\.dex',n): continue
+                      d=DEX(z.read(n))
+                      for c in d.get_classes():
+                          result[c.get_name()] = [m for m in c.get_methods() if m.get_code()]
+              return result
+          base=Path(os.environ["RUNNER_TEMP"])/"lit"
+          old=load(base/"old.apk"); new=load(base/"input.apk")
+          def desc(m): return m.get_descriptor().replace(" ","")
+          def ops(m): return [i.get_name() for i in m.get_instructions()]
+          def dump(m): return [(i.get_name(),i.get_output()) for i in m.get_instructions()]
+          def label(m): return m.get_class_name()+"->"+m.get_name()+desc(m)+" flags="+str(m.get_access_flags())+" regs="+str(m.get_code().get_registers_size())
+          for file,fp,owner,name,d,ret in specs:
+              candidates=[m for m in old.get(owner,[]) if m.get_name()==name and (desc(m)==d if d else desc(m).endswith(ret))]
+              print("FINGERPRINT",file,fp,owner,name,d)
+              if len(candidates)!=1:
+                  print("OLD_MATCH_COUNT",len(candidates));continue
+              a=candidates[0]; ao=ops(a); ad=dump(a)
+              pool=[b for b in new.get(owner,[]) if desc(b)==desc(a)]
+              if not pool:
+                  pool=[b for cls,ms in new.items() if cls.rsplit('/',1)[0]==owner.rsplit('/',1)[0] for b in ms if desc(b)==desc(a)]
+              ranked=sorted(((difflib.SequenceMatcher(None,ao,ops(b),autojunk=False).ratio(),b) for b in pool),key=lambda x:-x[0])
+              print("OLD",label(a))
+              for score,b in ranked[:3]: print("CANDIDATE",round(score,5),label(b))
+              if not ranked:continue
+              score,b=ranked[0]
+              if len(ranked)>1 and score==ranked[1][0]: print("AMBIGUOUS")
+              bd=dump(b)
+              for op,i,j,k,l in difflib.SequenceMatcher(None,ad,bd,autojunk=False).get_opcodes():
+                  if op=="equal":continue
+                  print("DIFF",op,i,j,k,l)
+                  for n in range(i,min(j,i+15)):print("OLD_INSN",n,*ad[n])
+                  for n in range(k,min(l,k+15)):print("NEW_INSN",n,*bd[n])
+          print("TOTAL_FINGERPRINTS",len(specs))
+          PY
       - name: Clean up APK
         if: always()
         run: rm -rf "$RUNNER_TEMP/lit"

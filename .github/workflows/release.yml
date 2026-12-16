@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 concurrency:
   group: blinkit-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 permissions:
   contents: read
   packages: read
@@ -26,7 +26,7 @@ jobs:
           python3 - <<'PY'
           import subprocess
           changed=subprocess.check_output(["git","diff","--name-only","df6dd68d485b7838fd2fd641c7178d3623d64347","HEAD"],text=True).splitlines()
-          assert all(p.startswith("patches/src/main/kotlin/dev/vtsal/blinkitlit/") or p.startswith("extensions/extension/src/main/java/dev/vtsal/blinkitlit/") or p in ("gradle.properties",".github/workflows/release.yml") for p in changed),changed
+          assert all(p.startswith("patches/src/main/kotlin/dev/vtsal/blinkitlit/") or p.startswith("extensions/extension/src/main/java/dev/vtsal/blinkitlit/") or p in ("gradle.properties",".github/workflows/release.yml","tests/verify_android_bundle.py") for p in changed),changed
           print("Lit-only migration scope verified")
           PY
       - name: Test OSM geometry and JavaScript syntax
@@ -101,7 +101,7 @@ jobs:
         run: |
           mkdir -p release-staging
           cp patches/build/libs/patches-0.0.8.mpp release-staging/patches-0.0.8.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8 18.45.1 0.0.7
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -117,7 +117,7 @@ jobs:
           PY
           python3 /tmp/verify_review_candidate.py release-staging/patches-0.0.8.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.8.mpp 0.0.8 18.45.1 0.0.7
       - name: Generate candidate source metadata and documentation
         run: |
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md

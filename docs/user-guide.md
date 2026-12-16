@@ -5,9 +5,9 @@
 ## Install
 
 1. Install [Morphe Manager](https://github.com/MorpheApp/morphe-manager/releases).
-2. In Sources, add `https://github.com/Vtsalparmar/blinkit-morphe-patches` or [use the one-tap link](https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches&app=com.grofers.customerapp).
-3. Select Blinkit and supply your own original supported ARM64-v8a APKM.
-4. Select patches, patch and install. All 15 patches in v0.0.5 are selected by default.
+2. In Sources, add `https://github.com/Vtsalparmar/blinkit-morphe-patches` or [use the one-tap link](https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches).
+3. Select Blinkit or Blinkit Lit and supply the matching original ARM64-v8a APKM or APK.
+4. Select patches, patch and install. All 15 compatible patches for each app are selected by default.
 5. Open Profile → Patches Settings to manage supported controls.
 
 You can also import the MPP from [Releases](https://github.com/Vtsalparmar/blinkit-morphe-patches/releases) as a local patch source. MPP is not an APK.
@@ -16,9 +16,12 @@ Android may require uninstalling a differently signed installation. Back up impo
 
 ## Compatibility
 
-Candidate 3 targets **Blinkit 18.45.1**, build 280180451, ARM64-v8a APKM. Import the candidate MPP locally. The published release and Candidate 2 use 18.44.0.
+| App | Version | Build | Format |
+|---|---|---|---|
+| Blinkit | 18.45.1 | 280180451 | APKM |
+| Blinkit Lit | 18.43.0 | 280180430 | APK |
 
-See the [patch reference](../PATCHES.md) for current supported versions. v0.0.4 was validated with Blinkit 18.44.0 (build 280180440), package com.grofers.customerapp, ARM64-v8a APKM, Morphe Manager 2.10.2 and Patcher 2.8.2. Other builds and architectures have not been validated. [Device testing details](device-tests.md).
+Both ARM64-v8a targets passed owner-reported device testing with the unified candidate. Other builds are not supported. [Patch reference](../PATCHES.md).
 
 ## Feature notes
 

@@ -1,8 +1,13 @@
-name: Unified Blinkit candidate
+name: Unified Blinkit CI and release
 on:
   push:
-    branches: [feature/unified-0.0.6]
+    branches: [main, feature/unified-0.0.6]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified v0.0.6 candidate
+        type: boolean
+        default: false
 concurrency:
   group: blinkit-release-${{ github.ref }}
   cancel-in-progress: false
@@ -124,3 +129,31 @@ jobs:
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14
+  publish:
+    needs: build
+    if: >-
+      github.repository == 'Vtsalparmar/blinkit-morphe-patches' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && github.event.head_commit.message == 'release: approve unified v0.0.6 stable') || (github.event_name == 'workflow_dispatch' && inputs.publish == true))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Verify tested candidate provenance and retrieve exact device-tested artifact
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/49736368162 | jq -e '.conclusion == "success" and .head_sha == "28ada758f259985d1facf650b1ab6cec0ed353a2"'
+          git diff --exit-code 28ada758f259985d1facf650b1ab6cec0ed353a2 HEAD -- patches extensions gradle.properties gradle settings.gradle.kts build.gradle.kts scripts/prepare-osm-assets.sh
+          gh run download 49736368162 --name unified-0.0.6-candidate-mpp --dir release-staging
+          gh run download 49736368162 --name unified-0.0.6-candidate-metadata --dir release-metadata
+          cp release-metadata/patches-list.json patches-list.json
+          bash scripts/prepare-osm-assets.sh
+          python3 tests/verify_unified_candidate.py release-staging/patches-0.0.6.mpp
+          python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
+          cp patches-list.json PATCHES.md README.md release-metadata/
+      - name: Publish verified bundle and Morphe source
+        run: bash scripts/publish-0.0.6.sh

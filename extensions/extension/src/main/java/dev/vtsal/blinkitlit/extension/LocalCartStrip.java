@@ -49,7 +49,7 @@ final class LocalCartStrip {
     // onViewCreated reaching our inset hook.
     static void attachHistoryController(Activity a,Object controller){
         if(!HOME.equals(a.getClass().getName())||controller==null||
-            !"com.blinkit.consumerapp.ui.bottomnavbar.f".equals(controller.getClass().getName()))return;
+            !"com.blinkit.consumerapp.ui.bottomnavbar.i".equals(controller.getClass().getName()))return;
         try{
             Object root=field(controller,"b"),bar=field(controller,"d");
             if(!(root instanceof FrameLayout)||!(bar instanceof View)||!BAR.equals(bar.getClass().getName())){reportHistory("Native controller views unavailable");return;}

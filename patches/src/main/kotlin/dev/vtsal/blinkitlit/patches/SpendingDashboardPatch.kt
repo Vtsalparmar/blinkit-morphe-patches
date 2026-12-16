@@ -35,9 +35,9 @@ private object InsightsDraw : Fingerprint(definingClass = INSIGHTS_INDICATOR, na
 private const val REQUEST_TYPE = "Lcom/blinkit/commons/core/loadingoverlays/ApiRequestType;"
 private const val HISTORY_VM = "Lcom/blinkit/commonwidgetized/compose/screens/viewmodel/ComposeCwViewModel;"
 private const val LEGACY_VM = "Lcom/blinkit/commonwidgetized/ui/ui/viewmodel/CwViewModel;"
-private object ComposeHistoryResponse : Fingerprint(definingClass = HISTORY_VM, name = "zz",
+private object ComposeHistoryResponse : Fingerprint(definingClass = HISTORY_VM, name = "Fz",
     parameters = listOf("Ljava/lang/Object;", REQUEST_TYPE, "Lkotlin/coroutines/d;"), returnType = "Ljava/lang/Object;")
-private object LegacyHistoryResponse : Fingerprint(definingClass = LEGACY_VM, name = "zz",
+private object LegacyHistoryResponse : Fingerprint(definingClass = LEGACY_VM, name = "Fz",
     parameters = listOf("Ljava/lang/Object;", REQUEST_TYPE, "Lkotlin/coroutines/d;"), returnType = "Ljava/lang/Object;")
 
 @Suppress("unused")

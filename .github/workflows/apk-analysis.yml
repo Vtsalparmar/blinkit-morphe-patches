@@ -52,3 +52,63 @@ jobs:
           jadx -d smoke-java smoke.dex
           python -c 'from androguard.core.dex import DEX; d=DEX(open("smoke.dex","rb").read()); assert any(c.get_name()=="LSmoke;" for c in d.get_classes())'
           test -f smoke-out/Smoke.smali
+
+      - name: Fetch and validate APK inputs
+        id: apk_inputs
+        shell: bash
+        env:
+          MAIN_URL: ${{ secrets.BLINKIT_MAIN_APK_URL }}
+          LIT_URL: ${{ secrets.BLINKIT_LIT_APK_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$MAIN_URL" || -z "$LIT_URL" ]]; then
+            echo "::notice::APK analysis requires both private download URL secrets."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/apk-input"
+          curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' --retry 2 "$MAIN_URL" -o "$RUNNER_TEMP/apk-input/main.apkm" || { echo "::error::Main APK download failed"; exit 1; }
+          curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' --retry 2 "$LIT_URL" -o "$RUNNER_TEMP/apk-input/lit.apk" || { echo "::error::Lit APK download failed"; exit 1; }
+          cd "$RUNNER_TEMP/apk-input"
+          printf '%s\n' '5973bd6b68b1bbe498fa319c998799d834185406c2a28bc1513117e4382cf4bb  main.apkm' 'db48196467c1bdea2a1afbecc1fc7f6ed055fafe382708964377ece986da5776  lit.apk' | sha256sum -c -
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          with zipfile.ZipFile("main.apkm") as z:
+              matches=[n for n in z.namelist() if n.rsplit("/",1)[-1]=="base.apk"]
+              assert len(matches)==1, "Expected exactly one base APK"
+              Path("main.apk").write_bytes(z.read(matches[0]))
+          for name in ("main.apk","lit.apk"):
+              with zipfile.ZipFile(name) as z:
+                  assert "AndroidManifest.xml" in z.namelist()
+                  assert "classes.dex" in z.namelist()
+          PY
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Check DEX review references in both inputs
+        if: steps.apk_inputs.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/apk-input"
+          python - <<'PY'
+          import re, zipfile
+          from androguard.core.dex import DEX
+          from loguru import logger
+          logger.remove()
+          terms=("postorderreview","post_order_review","post_delivery_status","orderrating")
+          for apk in ("main.apk","lit.apk"):
+              counts={t:0 for t in terms}
+              with zipfile.ZipFile(apk) as z:
+                  for name in z.namelist():
+                      if not re.fullmatch(r"classes(?:\d+)?\.dex",name): continue
+                      dex=DEX(z.read(name))
+                      for s in dex.get_strings():
+                          for t in terms:
+                              if t in s.lower(): counts[t]+=1
+              print(apk, counts)
+              assert any(counts.values()), "No review references found"
+          PY
+      - name: Remove original APK inputs
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/apk-input"

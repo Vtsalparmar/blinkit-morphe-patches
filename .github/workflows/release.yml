@@ -11,6 +11,7 @@ permissions:
   packages: read
 jobs:
   build:
+    if: github.event.head_commit.message != 'release: publish review test prerelease'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -130,3 +131,51 @@ jobs:
           path: release-staging/
           if-no-files-found: error
           retention-days: 14
+
+  publish_review_test:
+    if: github.repository == 'Vtsalparmar/blinkit-morphe-patches' && github.ref == 'refs/heads/feature/post-delivery-review' && github.event_name == 'push' && github.event.head_commit.message == 'release: publish review test prerelease'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Retrieve exact verified test artifact
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/runs/49759995925 | jq -e '.conclusion=="success" and .head_sha=="a223d50d1fb7d4c249475c8007f54b101fdf3878"'
+          git diff --exit-code a223d50d1fb7d4c249475c8007f54b101fdf3878 HEAD -- patches extensions gradle.properties gradle settings.gradle.kts build.gradle.kts
+          gh run download 49759995925 --name unified-post-delivery-review-test-mpp --dir release-staging
+          (cd release-staging && sha256sum -c SHA256SUMS)
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.6.mpp 0.0.6
+      - name: Publish isolated prerelease without changing latest stable
+        run: |
+          set -euo pipefail
+          tag=v0.0.6-review-test.1
+          file=patches-0.0.6.mpp
+          digest="$(sha256sum "release-staging/$file" | cut -d' ' -f1)"
+          cat > "$RUNNER_TEMP/review-notes.md" <<'EOF'
+          ## New patch — Hide post-delivery review prompt
+
+          - Available for Blinkit 18.45.1 and Blinkit Lit 18.43.0.
+          - Default ON; change it under Profile → Patches Settings → Feedback.
+          - Targets the automatic in-app review flow, including a scheduled review awaiting launch.
+          - Manual order and rider rating code is unchanged.
+          - Includes the previous 30 patches, including map fixes and spending insights.
+
+          **Test release only.** CI passed; real-device behavior has not yet been confirmed.
+          The MPP retains internal version 0.0.6. Import it manually in Morphe Manager.
+          The stable release and public source metadata are unchanged.
+          EOF
+          printf '\nBundle SHA-256: `%s`\n\nVerified CI run: 49759995925\n' "$digest" >> "$RUNNER_TEMP/review-notes.md"
+          if ! gh release view "$tag" --json isPrerelease > /dev/null 2>&1; then
+            gh release create "$tag" "release-staging/$file" release-staging/SHA256SUMS --target a223d50d1fb7d4c249475c8007f54b101fdf3878 --title "vts:) patches — Post-delivery review test 1" --notes-file "$RUNNER_TEMP/review-notes.md" --prerelease --latest=false
+          fi
+          gh release view "$tag" --json isDraft,isPrerelease,assets | jq -e '(.isDraft|not) and .isPrerelease and ([.assets[].name]|sort)==["SHA256SUMS","patches-0.0.6.mpp"]'
+          mkdir -p "$RUNNER_TEMP/review-release-check"
+          gh release download "$tag" --pattern "$file" --dir "$RUNNER_TEMP/review-release-check"
+          echo "$digest  $RUNNER_TEMP/review-release-check/$file" | sha256sum -c -

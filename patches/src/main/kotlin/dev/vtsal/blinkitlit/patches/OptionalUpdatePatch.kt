@@ -15,7 +15,7 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 private const val UPDATE = "Lcom/blinkit/app/update/nonplaystore/e;"
 private const val TYPE = "Lcom/blinkit/app/update/core/constants/AppUpdateType;"
 private object OptionalSheetAllowed : Fingerprint(
-    definingClass = UPDATE, name = "U",
+    definingClass = UPDATE, name = "d0",
     parameters = listOf("Lcom/blinkit/app/update/core/configuration/OptionalUpdateConfiguration;",
         "Lcom/blinkit/app/update/core/configuration/MandatoryUpdateConfiguration;", TYPE),
     returnType = "Z"

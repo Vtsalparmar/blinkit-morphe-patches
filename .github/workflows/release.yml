@@ -11,7 +11,8 @@ permissions:
   packages: read
 jobs:
   build:
-    if: github.event.head_commit.message != 'release: publish review test prerelease'
+    if: >-
+      github.event.head_commit.message != 'release: publish review test prerelease'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -133,7 +134,8 @@ jobs:
           retention-days: 14
 
   publish_review_test:
-    if: github.repository == 'Vtsalparmar/blinkit-morphe-patches' && github.ref == 'refs/heads/feature/post-delivery-review' && github.event_name == 'push' && github.event.head_commit.message == 'release: publish review test prerelease'
+    if: >-
+      github.repository == 'Vtsalparmar/blinkit-morphe-patches' && github.ref == 'refs/heads/feature/post-delivery-review' && github.event_name == 'push' && github.event.head_commit.message == 'release: publish review test prerelease'
     runs-on: ubuntu-latest
     permissions:
       contents: write

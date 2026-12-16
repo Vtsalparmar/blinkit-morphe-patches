@@ -30,8 +30,8 @@ val disableOptionalUpdateReminders = patch(
     compatibleWith(Compatibility(
         name = "Blinkit Lit", packageName = "com.grofers.customerapp.lit",
         apkFileType = ApkFileType.APK, appIconColor = 0xF8CB46,
-        targets = listOf(AppTarget(version = "18.43.0",
-            versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180430), isExperimental = false))
+        targets = listOf(AppTarget(version = "18.45.1",
+            versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180451), isExperimental = true))
     ))
     execute {
         document("AndroidManifest.xml").use { markInstalled(it, "optional_update") }

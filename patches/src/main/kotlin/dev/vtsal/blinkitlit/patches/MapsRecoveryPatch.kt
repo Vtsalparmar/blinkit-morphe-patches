@@ -107,13 +107,13 @@ val openStreetMap = patch(
 ) {
     compatibleWith(Compatibility(name = "Blinkit Lit", packageName = "com.grofers.customerapp.lit",
         apkFileType = ApkFileType.APK, appIconColor = 0xF8CB46,
-        targets = listOf(AppTarget(version = "18.43.0",
-            versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180430), isExperimental = false))))
+        targets = listOf(AppTarget(version = "18.45.1",
+            versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180451), isExperimental = true))))
     extendWith("extensions/extension.mpe")
     execute {
         val view = NativeMapReady.method
         val fragment = CrystalReady.method
-        // Exact classes, method descriptors, flags and registers from build 280180430.
+        // Exact classes, method descriptors, flags and registers from build 280180451.
         check(view.accessFlags == 0x19 && view.implementation?.registerCount == 6)
         check(fragment.accessFlags == 0x11 && fragment.implementation?.registerCount == 7)
         view.addInstructions(0, "invoke-static/range {p0 .. p1}, $BRIDGE->attachView(Ljava/lang/Object;Ljava/lang/Object;)V")
@@ -239,7 +239,7 @@ val openStreetMap = patch(
         // Original idle reads the native camera only after the GoogleMap
         // null check. Supply the actual settled OSM camera before that check,
         // keeping the stock listener, drag-end actions and model validation.
-        // In build 280180430 the binding read at code unit 5 follows h==1;
+        // In build 280180451 the binding read at code unit 5 follows h==1;
         // the camera result joins at the IF_EQZ at unit 22.
         val idleImpl = checkNotNull(modernIdle.implementation)
         val idleCode = idleImpl.instructions.toList()

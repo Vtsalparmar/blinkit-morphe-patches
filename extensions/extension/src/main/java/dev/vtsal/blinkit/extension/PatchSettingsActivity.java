@@ -72,6 +72,7 @@ public final class PatchSettingsActivity extends Activity {
         toggle("Force highest refresh rate","refresh");
         section("Feedback");
         toggle("Reduce haptic feedback","haptics");
+        if(installed("post_delivery_review"))toggle("Hide post-delivery review prompt","post_delivery_review","Hide automatic in-app review prompts after delivery.");
         if(installed("cart_value")){
             section("Shopping");
             toggle("Show live cart value","cart_value");

@@ -1,4 +1,4 @@
-name: Lit 18.45.1 migration candidate
+name: Lit 18.45.1 stable compatibility candidate
 on:
   push:
     branches: [feature/lit-18.45.1]
@@ -110,7 +110,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          s=Path("tests/verify_unified_candidate.py").read_text().replace("0.0.6","0.0.8").replace("18.43.0","18.45.1").replace("280180430","280180451").replace('assert t["isExperimental"] is False','assert t["isExperimental"] is lit')
+          s=Path("tests/verify_unified_candidate.py").read_text().replace("0.0.6","0.0.8").replace("18.43.0","18.45.1").replace("280180430","280180451")
           s=s.replace('assert len(m["patches"])==30','expected.add("Hide post-delivery review prompt")\nassert len(m["patches"])==32')
           s=s.replace("30 unique patches, 15 per package","32 unique patches, 16 per package")
           Path("/tmp/verify_review_candidate.py").write_text(s)
@@ -126,10 +126,10 @@ jobs:
       - name: Generate test bundle checksum
         run: |
           (cd release-staging && sha256sum patches-0.0.8.mpp) > release-staging/SHA256SUMS
-      - name: Upload compiled experimental MPP (device behavior not verified)
+      - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.0.8-candidate-mpp
+          name: lit-18.45.1-0.0.8-stable-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14

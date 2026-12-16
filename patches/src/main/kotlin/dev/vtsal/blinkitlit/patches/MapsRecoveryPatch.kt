@@ -28,22 +28,22 @@ private const val LEGACY = "Lcom/blinkit/consumerapp/ui/screens/address/map/MapF
 private object LegacyMapReady : Fingerprint(
     definingClass = "Lcom/blinkit/commons/ui/base/gms/e;", name = "a",
     parameters = listOf(GOOGLE), returnType = "V")
-private object LegacyMapBind : Fingerprint(definingClass = LEGACY, name = "S3",
+private object LegacyMapBind : Fingerprint(definingClass = LEGACY, name = "T3",
     parameters = listOf("Landroid/os/Bundle;"), returnType = "V")
 private object LegacyMapCreate : Fingerprint(
-    definingClass = LEGACY, name = "Y2",
+    definingClass = LEGACY, name = "Z2",
     parameters = listOf("Landroid/os/Bundle;"), returnType = "V")
 
 private const val LATLNG = "Lcom/google/android/gms/maps/model/LatLng;"
 private const val CAMERA = "Lcom/google/android/gms/maps/model/CameraPosition;"
-private object LegacyCameraMove : Fingerprint(definingClass = LEGACY, name = "i4",
+private object LegacyCameraMove : Fingerprint(definingClass = LEGACY, name = "j4",
     parameters = listOf(LATLNG, "F"), returnType = "V")
-private object LegacyCameraRead : Fingerprint(definingClass = LEGACY, name = "b4",
+private object LegacyCameraRead : Fingerprint(definingClass = LEGACY, name = "c4",
     parameters = listOf("I"), returnType = CAMERA)
 private object LegacyCameraIdle : Fingerprint(
     definingClass = "Lcom/blinkit/consumerapp/ui/screens/address/map/g;", name = "d",
     parameters = emptyList(), returnType = "V")
-private object LegacyConfirm : Fingerprint(definingClass = LEGACY, name = "Z3",
+private object LegacyConfirm : Fingerprint(definingClass = LEGACY, name = "a4",
     parameters = emptyList(), returnType = "V")
 
 private const val SNIPPET = "Lcom/blinkit/commons/ui/ui/snippets/mapSnippet/MapSnippetVH;"
@@ -51,16 +51,16 @@ private const val SNIPPET_DATA = "Lcom/blinkit/commons/ui/ui/snippets/mapSnippet
 private const val MODERN = "Lcom/blinkit/commons/ui/ui/customviews/AddressMapView;"
 private const val MARKER = "Lcom/blinkit/commons/ui/base/data/MarkerData;"
 private const val ADDRESS_CW = "Lcom/blinkit/quickdelivery/ui/screens/address/map/views/AddressMapCwFragment;"
-private object AddressPageAction : Fingerprint(definingClass = ADDRESS_CW, name = "J4",
+private object AddressPageAction : Fingerprint(definingClass = ADDRESS_CW, name = "K4",
     parameters = listOf("Ljava/lang/Object;"), returnType = "Z")
-private object AddressPageBind : Fingerprint(definingClass = ADDRESS_CW, name = "A4",
+private object AddressPageBind : Fingerprint(definingClass = ADDRESS_CW, name = "B4",
     parameters = listOf("Landroid/os/Bundle;"), returnType = "V")
-private object AddressPageChildren : Fingerprint(definingClass = ADDRESS_CW, name = "t4",
+private object AddressPageChildren : Fingerprint(definingClass = ADDRESS_CW, name = "u4",
     parameters = listOf("Landroid/os/Bundle;"), returnType = "V")
 private object ModernMove : Fingerprint(definingClass = MODERN, name = "g",
     parameters = listOf("Ljava/lang/Double;", "Ljava/lang/Double;", "F"), returnType = "V")
 private object ModernMoveWithAction : Fingerprint(definingClass = MODERN, name = "c",
-    parameters = listOf("Ljava/lang/Double;", "Ljava/lang/Double;", "F", "Lcom/blinkit/features/remoteconfig/c;"), returnType = "F")
+    parameters = listOf("Ljava/lang/Double;", "Ljava/lang/Double;", "F", "Lcom/blinkit/droiddex/thermal/a;"), returnType = "F")
 private object ModernPin : Fingerprint(definingClass = MODERN, name = "setPinMarker",
     parameters = listOf(MARKER), returnType = "V")
 private object ModernListener : Fingerprint(definingClass = MODERN, name = "setDragListener",

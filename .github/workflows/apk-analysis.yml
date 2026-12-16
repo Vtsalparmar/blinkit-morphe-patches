@@ -132,6 +132,41 @@ jobs:
               print(apk, counts)
               assert any(counts.values()), "No review references found"
           PY
+      - name: Trace review trigger call sites
+        if: steps.apk_inputs.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/apk-input"
+          python - <<'PY'
+          import re, zipfile
+          from androguard.core.dex import DEX
+          from loguru import logger
+          logger.remove()
+          needles=("postorderreview","post_order_review","post_delivery_status","orderratingactivity","orderratingfragment")
+          def hit(s): return any(t in str(s).lower() for t in needles)
+          for apk in ("main.apk","lit.apk"):
+              print("=== REVIEW TRACE",apk,"===")
+              found=0
+              with zipfile.ZipFile(apk) as z:
+                  for name in z.namelist():
+                      if not re.fullmatch(r"classes(?:\d+)?\.dex",name): continue
+                      dex=DEX(z.read(name))
+                      for cls in dex.get_classes():
+                          for m in cls.get_methods():
+                              if not m.get_code(): continue
+                              ins=list(m.get_instructions())
+                              sites=[i for i,x in enumerate(ins) if hit(x.get_output())]
+                              if not sites: continue
+                              found+=1
+                              print("METHOD",m.get_class_name(),m.get_name(),m.get_descriptor(),"flags",m.get_access_flags(),"registers",m.get_code().get_registers_size())
+                              # Limit output to relevant call sites and nearby branch context.
+                              indices=sorted({j for i in sites for j in range(max(0,i-10),min(len(ins),i+11))})
+                              for j in indices[:160]:
+                                  print(j,ins[j].get_name(),ins[j].get_output())
+              print("MATCHING METHODS",found)
+              assert found>0
+          PY
       - name: Remove original APK inputs
         if: always()
         run: rm -rf "$RUNNER_TEMP/apk-input"

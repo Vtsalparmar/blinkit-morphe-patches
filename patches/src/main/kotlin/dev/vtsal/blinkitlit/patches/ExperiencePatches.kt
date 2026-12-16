@@ -107,7 +107,7 @@ private object ProfileClick : Fingerprint(
     definingClass = "Lcom/blinkit/quickdelivery/base/action/i;",
     name = "e", parameters = listOf("Landroid/content/Context;", DEEPLINK), returnType = "V"
 )
-private object ProfileFragment : Fingerprint(definingClass = PROFILE + "ProfileFragment;", name = "h3",
+private object ProfileFragment : Fingerprint(definingClass = PROFILE + "ProfileFragment;", name = "i3",
     parameters = emptyList(), returnType = "V")
 private object ReconcileIcons : Fingerprint(definingClass = ICON, name = "c", parameters = listOf("Landroid/content/Context;"), returnType = "V")
 private object SwitchIcons : Fingerprint(definingClass = ICON, name = "e", parameters = listOf("Landroid/content/Context;"), returnType = "V")
@@ -174,7 +174,7 @@ val inAppIconPicker = patch(
         val fragmentCode = checkNotNull(fragment.implementation).instructions.toList()
         check(fragmentCode.size == 3 && fragmentCode.last().opcode == Opcode.RETURN_VOID)
         val fragmentCall = (fragmentCode[1] as? ReferenceInstruction)?.reference as? MethodReference
-        check(fragmentCall?.definingClass == PROFILE + "ProfileFragment;" && fragmentCall.name == "a4")
+        check(fragmentCall?.definingClass == PROFILE + "ProfileFragment;" && fragmentCall.name == "b4")
         val transformer = ProfileTransformer.method
         check(transformer.accessFlags == 17 && transformer.implementation?.registerCount == 39)
         val code = checkNotNull(transformer.implementation).instructions.toList()

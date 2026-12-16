@@ -68,10 +68,33 @@ jobs:
           fi
           umask 077
           mkdir -p "$RUNNER_TEMP/apk-input"
-          curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' --retry 2 "$MAIN_URL" -o "$RUNNER_TEMP/apk-input/main.apkm" || { echo "::error::Main APK download failed"; exit 1; }
-          curl --silent --show-error --fail --location --proto '=https' --proto-redir '=https' --retry 2 "$LIT_URL" -o "$RUNNER_TEMP/apk-input/lit.apk" || { echo "::error::Lit APK download failed"; exit 1; }
           cd "$RUNNER_TEMP/apk-input"
-          printf '%s\n' '5973bd6b68b1bbe498fa319c998799d834185406c2a28bc1513117e4382cf4bb  main.apkm' 'db48196467c1bdea2a1afbecc1fc7f6ed055fafe382708964377ece986da5776  lit.apk' | sha256sum -c -
+          fetch_verified() {
+            local url="$1" target="$2" expected="$3"
+            if curl --silent --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 180 "$url" -o "$target" && printf '%s  %s\n' "$expected" "$target" | sha256sum -c --status; then
+              echo "$target: direct download verified"
+              return 0
+            fi
+            if [[ -f "$target" ]]; then
+              echo "$target: direct response size $(stat -c %s "$target") bytes; type $(file -b --mime-type "$target")"
+            fi
+            rm -f "$target"
+            echo "$target: retrying with Drive confirmation-aware downloader"
+            python -m pip install --quiet 'gdown==5.2.0'
+            # Avoid exposing secret URLs in public Actions logs.
+            if ! python -m gdown --fuzzy --quiet "$url" -O "$target" >/dev/null 2>&1; then
+              echo "::error::$target: Drive download failed"
+              return 1
+            fi
+            if ! printf '%s  %s\n' "$expected" "$target" | sha256sum -c --status; then
+              echo "::error::$target: fallback response failed pinned checksum"
+              echo "Response size $(stat -c %s "$target") bytes; type $(file -b --mime-type "$target")"
+              return 1
+            fi
+            echo "$target: confirmation-aware download verified"
+          }
+          fetch_verified "$MAIN_URL" main.apkm 5973bd6b68b1bbe498fa319c998799d834185406c2a28bc1513117e4382cf4bb
+          fetch_verified "$LIT_URL" lit.apk db48196467c1bdea2a1afbecc1fc7f6ed055fafe382708964377ece986da5776
           python - <<'PY'
           import zipfile
           from pathlib import Path

@@ -67,6 +67,7 @@ public final class PatchSettingsActivity extends Activity {
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(16),dp(16),dp(24));
         scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();
         section("Appearance");
+        if(installed("amoled"))toggle("AMOLED dark mode","amoled","Pure black backgrounds in Dark mode. Fully close and reopen Blinkit to apply.");
         addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render()));
         section("Performance");
         toggle("Force highest refresh rate","refresh");
@@ -85,7 +86,7 @@ public final class PatchSettingsActivity extends Activity {
             }
         }
         createCard(24);
-        addLinkRow("vts:) patches","morphe blinkit lit 0.0.9",SettingsGlyph.REPOSITORY,
+        addLinkRow("vts:) patches","morphe blinkit lit 0.0.10",SettingsGlyph.REPOSITORY,
             SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
         addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
             renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");
@@ -138,14 +139,14 @@ public final class PatchSettingsActivity extends Activity {
         LinearLayout r=SettingsStyle.row(this,title,subtitle,false);
         if(!applied)r.setAlpha(.55f);
         Switch s=new Switch(this);s.setEnabled(applied);
-        s.setContentDescription(applied?title:title+" (not applied in Morphe Manager)");s.setChecked(applied&&("refresh".equals(key)?RefreshPreference.isEnabled(this):RuntimePreferences.enabled(key)));
+        s.setContentDescription(applied?title:title+" (not applied in Morphe Manager)");s.setChecked(applied&&("refresh".equals(key)?RefreshPreference.isEnabled(this):"amoled".equals(key)?RuntimePreferences.amoledEnabled():RuntimePreferences.enabled(key)));
         s.setThumbTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.green(this),SettingsStyle.inactive(this)}));
         s.setTrackTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{SettingsStyle.selected(this),SettingsStyle.line(this)}));
         s.setOnCheckedChangeListener((button,checked)->{
             if(!applied)return;
             if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);
             else RuntimePreferences.set(this,key,checked);
-            if("hide_district".equals(key)||"spending_dashboard".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
+            if("amoled".equals(key)||"hide_district".equals(key)||"spending_dashboard".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
         });
         r.addView(s);if(applied)r.setOnClickListener(v->s.setChecked(!s.isChecked()));card.addView(r);
     }

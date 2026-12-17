@@ -1,0 +1,30 @@
+package dev.vtsal.blinkit.extension;
+
+public final class AmoledPaletteTest {
+    static void equal(int wanted,int got){if(wanted!=got)throw new AssertionError(Integer.toHexString(wanted)+" != "+Integer.toHexString(got));}
+    public static void main(String[] args){
+        int stock=0xff17171c, root=0x7f040191;
+        equal(stock,AmoledPalette.nativeColor(root,stock,false,true));
+        equal(stock,AmoledPalette.nativeColor(root,stock,true,false));
+        for(int attr=0x7f040191;attr<=0x7f040195;attr++)equal(AmoledPalette.BLACK,AmoledPalette.nativeColor(attr,stock,true,true));
+        equal(AmoledPalette.SURFACE,AmoledPalette.nativeColor(0x7f040401,0xff202027,true,true));
+        equal(AmoledPalette.ELEVATED,AmoledPalette.nativeColor(0x7f040404,0xff2f2f37,true,true));
+        equal(AmoledPalette.HIGH,AmoledPalette.nativeColor(0x7f04040b,0xff41414a,true,true));
+        for(int other:new int[]{0x7f040190,0x7f0403fe,0x7f0403f0,0x7f040405,0x7f040407,0x7f040406,0x7f0403f5,0})
+            equal(stock,AmoledPalette.nativeColor(other,stock,true,true));
+        for(int other:new int[]{0xff327d14,0xfff8cb46,0xffffffff,0x8017171c,0xff0a3a15,0,0xff000000})
+            equal(other,AmoledPalette.nativeColor(root,other,true,true));
+        for(String alias:new String[]{"color.background.primary","cbckprm","cbckqtr","cbckscn","cbcktrt","cbckqnr"})
+            equal(AmoledPalette.BLACK,AmoledPalette.composeColor(alias,true,true,false));
+        equal(AmoledPalette.SURFACE,AmoledPalette.composeColor("csrfprm",true,true,false));
+        equal(AmoledPalette.ELEVATED,AmoledPalette.composeColor("color.surface.secondary",true,true,false));
+        equal(AmoledPalette.HIGH,AmoledPalette.composeColor("csrftrt",true,true,false));
+        equal(0,AmoledPalette.composeColor("cbckprm",true,true,true));
+        equal(0,AmoledPalette.composeColor("cbckprm",true,false,false));
+        equal(0,AmoledPalette.composeColor("cbckprm",false,true,false));
+        for(String path:new String[]{null,"#17171c","color.background.dark","color.surface.brand","color.surface.inverse","color.text.primary","color.surface.accent.green"})
+            equal(0,AmoledPalette.composeColor(path,true,true,false));
+        if(AmoledPalette.packed(0xff101010)!=0xff10101000000000L)throw new AssertionError("Compose sRGB packing");
+        System.out.println("AMOLED semantic roles, default-off, light mode, opacity, accent and packing policies passed");
+    }
+}

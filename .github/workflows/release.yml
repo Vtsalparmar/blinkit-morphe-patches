@@ -1,7 +1,7 @@
-name: v0.0.9 tracking and cart candidate
+name: v0.0.10 AMOLED candidate
 on:
   push:
-    branches: [feature/tracking-cart-recovery]
+    branches: [feature/amoled-dark-mode]
   workflow_dispatch:
 concurrency:
   group: blinkit-release-${{ github.ref }}
@@ -11,7 +11,7 @@ permissions:
   packages: read
 jobs:
   build:
-    if: github.ref == 'refs/heads/feature/tracking-cart-recovery'
+    if: github.ref == 'refs/heads/feature/amoled-dark-mode'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -22,44 +22,39 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify scoped cart and tracking changes only
+      - name: Verify AMOLED-only changes against tracking candidate
         run: |
           python3 - <<'PY'
           import subprocess
-          base="0a703e90b5e255405ea5270dfec098444bee83c0"
+          base="51488e64f481c371f7798d52a543f18abb0e707b"
           changed=set(subprocess.check_output(["git","diff","--name-only",base,"HEAD"],text=True).splitlines())
           allowed={
               '.github/workflows/release.yml',
               'gradle.properties',
-              'tests/CartValuePolicyTest.java',
-              'tests/DeliveryPromotionPolicyTest.java',
-              'tests/osm-camera.test.js',
-              'tests/verify_0_0_9_candidate.py',
-              'tests/verify_lit_apk_contract.py',
+              'tests/AmoledPaletteTest.java',
+              'tests/verify_amoled_apk_contract.py',
+              'tests/verify_0_0_10_candidate.py',
               'tests/verify_lit_runtime.py',
-              'patches/src/main/resources/blinkit/osm/map.js',
-              'patches/src/main/resources/blinkit/osm/index.html',
-              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/LiveCartValue.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/CartValuePolicy.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/CartPillGlow.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/OsmMapBridge.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/DeliveryTrackingUi.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/DeliveryPromotionPolicy.java',
+              'docs/AMOLED.md',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/AmoledTheme.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/AmoledPalette.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/RuntimePreferences.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SettingsStyle.java',
               'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/PatchSettingsActivity.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/NativeHistorySync.java',
-              'patches/src/main/kotlin/dev/vtsal/blinkit/patches/MapsRecoveryPatch.kt',
-              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/LiveCartValue.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/CartValuePolicy.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/CartPillGlow.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/OsmMapBridge.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/DeliveryTrackingUi.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/DeliveryPromotionPolicy.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/InsightsHeader.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingDashboardActivity.java',
+              'patches/src/main/kotlin/dev/vtsal/blinkit/patches/AmoledDarkModePatch.kt',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/AmoledTheme.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/AmoledPalette.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/RuntimePreferences.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/SettingsStyle.java',
               'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/PatchSettingsActivity.java',
-              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/NativeHistorySync.java',
-              'patches/src/main/kotlin/dev/vtsal/blinkitlit/patches/MapsRecoveryPatch.kt',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/InsightsHeader.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/SpendingDashboardActivity.java',
+              'patches/src/main/kotlin/dev/vtsal/blinkitlit/patches/AmoledDarkModePatch.kt',
           }
-          assert changed<=allowed,changed-allowed
-          print("Scoped cart and tracking changes verified",len(changed))
+          assert changed==allowed, (changed-allowed,allowed-changed)
+          print("Scoped AMOLED changes verified",len(changed))
           PY
       - name: Test OSM geometry and JavaScript syntax
         run: |
@@ -130,7 +125,12 @@ jobs:
         run: python3 tests/verify_insights_integration.py
       - name: Verify cart glow drawing scope
         run: python3 tests/verify_cart_glow.py
-      - name: Build Blinkit 0.0.9 test bundle
+      - name: Test regular AMOLED palette
+        run: |
+          mkdir -p /tmp/amoled-policy
+          javac -d /tmp/amoled-policy extensions/extension/src/main/java/dev/vtsal/blinkit/extension/AmoledPalette.java tests/AmoledPaletteTest.java
+          java -cp /tmp/amoled-policy dev.vtsal.blinkit.extension.AmoledPaletteTest
+      - name: Build Blinkit 0.0.10 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
@@ -139,16 +139,16 @@ jobs:
       - name: Preserve Android-ready bundle before metadata generation
         run: |
           mkdir -p release-staging
-          cp patches/build/libs/patches-0.0.9.mpp release-staging/patches-0.0.9.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.9.mpp 0.0.9 18.45.1 0.0.9
+          cp patches/build/libs/patches-0.0.10.mpp release-staging/patches-0.0.10.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.10.mpp 0.0.10 18.45.1 0.0.10
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
-      - name: Verify exact 32-patch dual-app test metadata
-        run: python3 tests/verify_0_0_9_candidate.py release-staging/patches-0.0.9.mpp
+      - name: Verify exact 34-patch dual-app test metadata
+        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.0.10.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.9.mpp 0.0.9 18.45.1 0.0.9
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.10.mpp 0.0.10 18.45.1 0.0.10
       - name: Generate candidate source metadata and documentation
         run: |
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
@@ -156,7 +156,7 @@ jobs:
           cp patches-list.json PATCHES.md README.md release-metadata/
       - name: Generate test bundle checksum
         run: |
-          (cd release-staging && sha256sum patches-0.0.9.mpp) > release-staging/SHA256SUMS
+          (cd release-staging && sha256sum patches-0.0.10.mpp) > release-staging/SHA256SUMS
       - name: Download and verify exact Lit APK and official CLI
         env:
           LIT_FILE: 1XKoOCWcOc37nrqGDx0_ruQ_p8ooq5jgf
@@ -171,14 +171,16 @@ jobs:
           gh release download v2.7.0 --repo MorpheApp/morphe-cli --pattern 'morphe-desktop-2.7.0-all.jar' --dir "$RUNNER_TEMP/lit-patch-test" || gh release download v2.7.0 --repo MorpheApp/morphe-desktop --pattern 'morphe-desktop-2.7.0-all.jar' --dir "$RUNNER_TEMP/lit-patch-test"
       - name: Verify Lit APK runtime reflection contracts
         run: python3 tests/verify_lit_apk_contract.py "$RUNNER_TEMP/lit-patch-test/input.apk"
-      - name: Apply all 16 Lit patches using only default selection
+      - name: Verify exact Lit AMOLED DEX hook contracts
+        run: python3 tests/verify_amoled_apk_contract.py "$RUNNER_TEMP/lit-patch-test/input.apk" lit
+      - name: Apply all 17 Lit patches using only default selection
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/lit-patch-test"
           export JAVA_TOOL_OPTIONS="-Xmx5g"
           mapfile -t names < <(jq -r '.patches[]|select(.compatiblePackages[0].packageName=="com.grofers.customerapp.lit")|.name' patches-list.json)
-          test "${#names[@]}" = 16
-          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.9.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
+          test "${#names[@]}" = 17
+          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.10.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
           test -s "$work/patched.apk"
           test -s "$work/result.json"
           python3 - <<'PY'
@@ -194,7 +196,7 @@ jobs:
           metadata=json.loads(Path("patches-list.json").read_text())
           expected={p["name"] for p in metadata["patches"] if p["compatiblePackages"][0]["packageName"]=="com.grofers.customerapp.lit"}
           applied=result["appliedPatches"]
-          assert len(expected)==16 and len(applied)==16 and set(applied)==expected, (expected-set(applied), result["failedPatches"])
+          assert len(expected)==17 and len(applied)==17 and set(applied)==expected, (expected-set(applied), result["failedPatches"])
           assert result["success"] and not result["failedPatches"] and all(s["success"] for s in result["stepResults"]), result
           a=APK(str(work/"patched.apk"))
           assert a.get_package()=="com.grofers.customerapp.lit" and a.get_androidversion_name()=="18.45.1"
@@ -209,6 +211,7 @@ jobs:
           assert any("post_delivery_review" in x for x in names if x)
           assert any("cart_value" in x for x in names if x)
           assert any("spending_dashboard" in x for x in names if x)
+          assert "dev.vtsal.blinkitlit.patch.amoled" in names
           with zipfile.ZipFile(work/"patched.apk") as z: assert z.testzip() is None
           PY
       - name: Remove proprietary APKs and temporary test files
@@ -217,7 +220,7 @@ jobs:
       - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.0.9-tracking-cart-candidate-mpp
+          name: lit-18.45.1-0.0.10-amoled-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14
@@ -225,7 +228,7 @@ jobs:
       - name: Upload candidate source metadata
         uses: actions/upload-artifact@v4
         with:
-          name: 0.0.9-tracking-cart-candidate-metadata
+          name: 0.0.10-amoled-candidate-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14

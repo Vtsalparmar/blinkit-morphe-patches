@@ -1,0 +1,46 @@
+package dev.vtsal.blinkit.extension;
+
+/** Background roles only. Never remap arbitrary colors or accent/text/foreground roles. */
+final class AmoledPalette {
+    static final int BLACK=0xff000000, SURFACE=0xff101010, ELEVATED=0xff181818, HIGH=0xff202020;
+    private AmoledPalette(){}
+    static int role(int attr){
+        switch(attr){
+            case 0x7f040191: case 0x7f040192: case 0x7f040193: case 0x7f040194: case 0x7f040195: return BLACK;
+            case 0x7f040401: case 0x7f040402: case 0x7f0403fc: return SURFACE;
+            case 0x7f040404: case 0x7f0403f7: return ELEVATED;
+            case 0x7f04040b: return HIGH;
+            default:return 0; // Unrecognized (not a color to override).
+        }
+    }
+    static int token(String path){
+        if(path==null)return 0;
+        switch(path){
+            case "color.background.primary": case "cbckprm":
+            case "color.background.secondary": case "cbckscn":
+            case "color.background.tertiary": case "cbcktrt":
+            case "color.background.quaternary": case "cbckqtr":
+            case "color.background.quinary": case "cbckqnr":return BLACK;
+            case "color.surface.primary": case "csrfprm":
+            case "color.surface.quaternary": case "csrfqtr":
+            case "color.surface.inset": case "csrfins":return SURFACE;
+            case "color.surface.secondary": case "csrfscn":return ELEVATED;
+            case "color.surface.tertiary": case "csrftrt":return HIGH;
+            default:return 0;
+        }
+    }
+    static boolean neutral(int color){
+        if((color>>>24)!=255 || color==BLACK)return false;
+        int r=(color>>>16)&255,g=(color>>>8)&255,b=color&255;
+        int max=Math.max(r,Math.max(g,b)), min=Math.min(r,Math.min(g,b));
+        return max<=85 && max-min<=12;
+    }
+    static int nativeColor(int attr,int stock,boolean enabled,boolean dark){
+        int target=role(attr);
+        return enabled&&dark&&target!=0&&neutral(stock)?target:stock;
+    }
+    static int composeColor(String path,boolean enabled,boolean dark,boolean hasOpacity){
+        return enabled&&dark&&!hasOpacity?token(path):0;
+    }
+    static long packed(int argb){return ((long)argb & 0xffffffffL)<<32;}
+}

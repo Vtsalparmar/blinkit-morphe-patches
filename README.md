@@ -53,9 +53,9 @@
 
 **Blinkit 18.45.1** · ARM64-v8a · APKM
 
-**Blinkit Lit 18.43.0** · ARM64-v8a · APK
+**Blinkit Lit 18.45.1** · ARM64-v8a · APK
 
-Use the matching supported build (Blinkit 280180451; Lit 280180430). [Compatibility & installation notes](docs/user-guide.md#compatibility).
+Use the matching supported build (Blinkit 280180451; Lit 280180451). [Compatibility & installation notes](docs/user-guide.md#compatibility).
 
 ## Patches
 

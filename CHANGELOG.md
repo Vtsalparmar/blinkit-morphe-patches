@@ -1,3 +1,9 @@
+## [0.0.9](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.0.8...v0.0.9) (2026-12-17)
+
+### 🐛 Bug Fixes
+
+* restore official Morphe semantic-release and generated bundle metadata ([3bf611b](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/3bf611b532a48bc6904c61571b32e434ff07beca))
+
 ## [0.0.9-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.0.8...v0.0.9-dev.1) (2026-12-17)
 
 ### 🐛 Bug Fixes

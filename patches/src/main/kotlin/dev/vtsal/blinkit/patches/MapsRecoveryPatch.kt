@@ -24,6 +24,14 @@ private const val CRYSTAL = "Lcom/blinkit/commons/ui/base/gms/CrystalMapFragment
 private const val GOOGLE = "Lcom/google/android/gms/maps/f;"
 private const val BRIDGE = "Ldev/vtsal/blinkit/extension/OsmMapBridge;"
 
+private const val TRACKING_UI = "Ldev/vtsal/blinkit/extension/DeliveryTrackingUi;"
+private object TrackingMapBind : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/ui/ui/snippets/crystalMapSnippetV2/CrystalMapSnippetV2VH;", name = "setData",
+    parameters = listOf("Lcom/blinkit/commons/ui/ui/snippets/crystalMapSnippetV2/CrystalMapSnippetV2Data;"), returnType = "V")
+private object TrackingResponse : Fingerprint(
+    definingClass = "Lcom/blinkit/quickdelivery/quickDeliveryCrystalPage/view/d;", name = "invoke",
+    parameters = listOf("Ljava/lang/Object;"), returnType = "Ljava/lang/Object;")
+
 private const val LEGACY = "Lcom/blinkit/consumerapp/ui/screens/address/map/MapFragment;"
 private object LegacyMapReady : Fingerprint(
     definingClass = "Lcom/blinkit/commons/ui/base/gms/e;", name = "a",
@@ -102,7 +110,7 @@ private object OsmAssets {
 @Suppress("unused")
 val openStreetMap = patch(
     name = "Fix maps",
-    description = "Displays OpenStreetMap-based maps while preserving Blinkit's native map controls. Uses OpenFreeMap tiles without an API key.",
+    description = "Displays OpenStreetMap-based maps, smooths delivery tracking, and removes tracking promotions while keeping native controls.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",
@@ -303,6 +311,13 @@ val openStreetMap = patch(
                 field.name == "g" && field.type == "Z"
         })
         action.addInstructions(0, "invoke-static/range {p0 .. p1}, $BRIDGE->captureAddressAction(Ljava/lang/Object;Ljava/lang/Object;)V")
+        // Tracking-only native model and observer hooks, before the stock bind.
+        TrackingMapBind.method.addInstructions(0,
+            "invoke-static/range {p0 .. p1}, $TRACKING_UI->cleanMapSnippet(Ljava/lang/Object;Ljava/lang/Object;)V")
+        TrackingResponse.method.addInstructions(0, """
+            invoke-static/range {p0 .. p1}, $TRACKING_UI->filterObserver(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object p1
+        """.trimIndent())
         OsmAssets.install()
     }
 }

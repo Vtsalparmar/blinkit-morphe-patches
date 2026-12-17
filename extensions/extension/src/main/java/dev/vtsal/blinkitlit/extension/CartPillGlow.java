@@ -182,7 +182,7 @@ public final class CartPillGlow {
                         float d=((Number)density.invoke(draw)).floatValue();
                         if(!dimensions(w,h,d))return unit;
                         Canvas c=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(draw)));
-                        long now=SystemClock.uptimeMillis();lastComposeDraw=now;
+                        long now=SystemClock.uptimeMillis();lastComposeDraw=now;LiveCartValue.composePillDrawn();
                         outer(c,w,h,d,pulse(now),1f,dark());
                         composeReport("External halo drawn");
                         if(flowEnabled())requestFrame();

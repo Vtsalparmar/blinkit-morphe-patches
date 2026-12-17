@@ -94,3 +94,14 @@ field("com.blinkit.commonwidgetized.ui.ui.viewmodel.CwViewModel","u1",params)
 field("com.blinkit.commons.core.models.Pagination","nextApiParams",params)
 field("com.blinkit.commons.core.models.Pagination","nextUrl","Ljava/lang/String;")
 print(f"Verified {len(literals)} Lit class literals and critical cart/history/navigation reflection contracts against {len(classes)} DEX classes.")
+
+# Exact active tracking bind and native response fields.
+v2="com.blinkit.commons.ui.ui.snippets.crystalMapSnippetV2."
+field(v2+"CrystalMapSnippetV2VH","d","F")
+field(v2+"CrystalMapSnippetV2Data","mapData",descriptor("com.blinkit.commons.ui.base.data.MapData"))
+for name in ("bCarouselData","mediaCarousel","mediaContent","expanded"):
+    assert any(f[0]==name for f in classes[descriptor(v2+"CrystalMapSnippetV2Data")]["fields"]),name
+for name in ("items","headerItems"):
+    field("com.blinkit.commons.ui.base.data.CrystalResponseV2",name,"Ljava/util/List;")
+assert any(m[0]=="setData" and m[1]=="V" and m[2]==[descriptor(v2+"CrystalMapSnippetV2Data")] for m in classes[descriptor(v2+"CrystalMapSnippetV2VH")]["methods"])
+print("Tracking model and map binding contracts verified")

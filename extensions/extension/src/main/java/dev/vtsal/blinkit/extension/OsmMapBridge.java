@@ -1041,13 +1041,6 @@ public final class OsmMapBridge {
             }
             JSONObject camera=routeCamera.fit(features,frame.getWidth(),frame.getHeight(),frame.getResources().getDisplayMetrics().density);
             if(camera==null)return null;
-            JSONArray riders=features.optJSONArray("riders");
-            boolean tracking=riders!=null&&riders.length()>0;
-            if(tracking){
-                ModelBinding binding=kind==0?MODELS.get(owner):null;
-                Object model=kind==0?(binding==null?optionalField(owner,"X0"):binding.data):null;
-                camera.put("tracking",true).put("follow",!Boolean.TRUE.equals(optionalField(model,"disableMapRecentering")));
-            }
             return camera;
         }
 
@@ -1380,7 +1373,7 @@ public final class OsmMapBridge {
                     } else {
                         if(tracking){
                             ModelBinding binding=kind==0?MODELS.get(owner):null;
-                            Object model=kind==0?(binding==null?optionalField(owner,"Y0"):binding.data):null;
+                            Object model=kind==0?(binding==null?optionalField(owner,"X0"):binding.data):null;
                             c.put("tracking",true).put("interactive",true).put("follow",!Boolean.TRUE.equals(optionalField(model,"disableMapRecentering")));
                         }
                         String cameraJson = c.toString();

@@ -29,26 +29,37 @@ private object ComposeThemeColor : Fingerprint(
     definingClass = "Lcom/blinkit/blink/config/compose/theme/context/a;",
     name = "a", parameters = listOf(SPEC), returnType = COLOR)
 
-private const val DRAWABLE = "Lcom/blinkit/commons/ui/ui/customdrawable/l;"
-private object NavBackground : Fingerprint(
-    definingClass = "Lcom/blinkit/consumerapp/ui/bottomnavbar/j;",
-    name = "y", parameters = emptyList(), returnType = "V")
+private fun isNavBasePaint(ins: com.android.tools.smali.dexlib2.iface.instruction.Instruction): Boolean {
+    val field=(ins as? ReferenceInstruction)?.reference as? FieldReference
+    return ins.opcode==Opcode.IGET_OBJECT&&field?.definingClass=="Lcom/blinkit/consumerapp/ui/bottomnavbar/BottomNavBar;"&&
+        field.type=="Landroid/graphics/Paint;"&&field.name!="y"
+}
+private fun headerBuilder(ins: com.android.tools.smali.dexlib2.iface.instruction.Instruction): MethodReference? {
+    val ref=(ins as? ReferenceInstruction)?.reference as? MethodReference ?: return null
+    return ref.takeIf { ref.definingClass.startsWith("Lcom/blinkit/commons/ui/ui/customdrawable/") &&
+        ref.returnType=="V"&&ref.parameterTypes.map { it.toString() }==listOf("Ljava/util/List;") }
+}
+private object NavBackground : Fingerprint(custom={method,clazz ->
+    clazz.type.startsWith("Lcom/blinkit/consumerapp/ui/bottomnavbar/")&&
+        method.implementation?.instructions?.any { isNavBasePaint(it) }==true&&
+        method.implementation?.instructions?.any {
+            val ref=(it as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass=="Landroid/graphics/Paint;"&&ref.name=="setColor"
+        }==true
+})
 private object HomeHeader : Fingerprint(
     definingClass = "Lcom/blinkit/commons/ui/ui/snippets/typeHeaderV4/HeaderType4View;",
-    name = "P0", parameters = emptyList(), returnType = "V")
+    parameters = emptyList(), returnType = "V", custom={method,_ ->
+        method.implementation?.instructions?.any { headerBuilder(it)!=null }==true
+    })
 private object PageHeader : Fingerprint(
     definingClass = "Lcom/blinkit/commons/ui/ui/snippets/typeHeaderLite/ImageTextSnippetTypeHeaderLiteVH;",
     name = "setData", parameters = listOf("Lcom/blinkit/commons/ui/ui/snippets/typeHeaderLite/ImageTextSnippetDataTypeHeaderLite;"), returnType = "V")
-private object HeaderGradient : Fingerprint(
-    definingClass = DRAWABLE, name = "m", parameters = listOf("Ljava/util/List;"), returnType = "V")
 
 private fun refineHeaderAndNav() {
     val nav=NavBackground.method
     val navCode=checkNotNull(nav.implementation).instructions.toList()
-    val paints=navCode.indices.filter { i ->
-        val field=(navCode[i] as? ReferenceInstruction)?.reference as? FieldReference
-        field?.definingClass=="Lcom/blinkit/consumerapp/ui/bottomnavbar/BottomNavBar;"&&field.name=="Q0"
-    }
+    val paints=navCode.indices.filter { i -> isNavBasePaint(navCode[i]) }
     check(paints.size==1)
     val paint=paints.single()
     val colorIndex=(paint+1..minOf(paint+10,navCode.lastIndex)).first { i ->
@@ -60,18 +71,21 @@ private fun refineHeaderAndNav() {
         invoke-static {v$colorReg}, $HELPER->navBackground(I)I
         move-result v$colorReg
     """.trimIndent())
+    // Resolve the Lit builder from the actual header method rather than the regular app obfuscation.
+    val homeMethod=HomeHeader.method
+    val builder=checkNotNull(homeMethod.implementation).instructions.mapNotNull { headerBuilder(it) }.distinct().single()
     // Mark only background builders from the two known header views, never card or border builders.
-    for ((header,home) in listOf(HomeHeader.method to true,PageHeader.method to false)) {
+    for ((header,home) in listOf(homeMethod to true,PageHeader.method to false)) {
         val code=checkNotNull(header.implementation).instructions.toList()
         val matches=code.indices.filter { i ->
             val ref=(code[i] as? ReferenceInstruction)?.reference as? MethodReference
-            ref?.definingClass==DRAWABLE&&ref.name=="m"&&ref.parameterTypes.map { it.toString() }==listOf("Ljava/util/List;")
+            ref?.definingClass==builder.definingClass&&ref.name==builder.name&&ref.parameterTypes.map { it.toString() }==listOf("Ljava/util/List;")
         }
         check(matches.isNotEmpty())
-        val direct=if(home) code.indices.single { i ->
+        val direct=if(home) code.indices.singleOrNull { i ->
             val ref=(code[i] as? ReferenceInstruction)?.reference as? MethodReference
             ref?.definingClass=="Lcom/zomato/ui/atomiclib/utils/u0;"&&ref.returnType=="V"&&ref.parameterTypes.map { it.toString() }==listOf("Landroid/view/View;","Lcom/zomato/ui/atomiclib/data/ColorData;","Lcom/zomato/ui/atomiclib/data/GradientColorData;","F","Ljava/lang/Integer;","Ljava/lang/Integer;","Ljava/lang/Integer;","[F","I")
-        } else -1
+        } ?: -1 else -1
         val edits=mutableListOf<Pair<Int,String>>()
         for(i in matches){
             val receiver=(code[i] as FiveRegisterInstruction).registerC
@@ -84,7 +98,7 @@ private fun refineHeaderAndNav() {
         }
         edits.sortedByDescending { it.first }.forEach { (i,smali)->header.addInstructions(i,smali) }
     }
-    val gradient=HeaderGradient.method
+    val gradient=Fingerprint(definingClass=builder.definingClass,name=builder.name,parameters=listOf("Ljava/util/List;"),returnType="V").method
     val code=checkNotNull(gradient.implementation).instructions.toList()
     val linear=code.indices.filter { i ->
         val ref=(code[i] as? ReferenceInstruction)?.reference as? MethodReference

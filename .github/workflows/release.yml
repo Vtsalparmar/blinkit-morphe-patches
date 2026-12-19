@@ -177,6 +177,20 @@ jobs:
         run: python3 tests/verify_lit_apk_contract.py "$RUNNER_TEMP/lit-patch-test/input.apk"
       - name: Verify exact Lit AMOLED DEX hook contracts
         run: python3 tests/verify_amoled_apk_contract.py "$RUNNER_TEMP/lit-patch-test/input.apk" lit
+      - name: Inspect Lit scoped header and nav contracts
+        run: |
+          python3 - "$RUNNER_TEMP/lit-patch-test/input.apk" <<'PY'
+          import sys
+          sys.path.insert(0,"tests")
+          from verify_amoled_apk_contract import load,insns,ref
+          for _,dex,(classes,strings,types,fields,methods) in load(sys.argv[1]):
+              for owner,cls in classes.items():
+                  if not (owner.startswith("Lcom/blinkit/consumerapp/ui/bottomnavbar/") or owner.endswith("HeaderType4View;") or owner.endswith("ImageTextSnippetTypeHeaderLiteVH;")): continue
+                  for name,ret,args,flags,offset in cls["methods"]:
+                      calls=[ref(op,w,strings,types,fields,methods) for _,op,w in insns(dex,offset)]
+                      hits=[x for x in calls if isinstance(x,tuple) and (len(x)==3 and x[0].endswith("BottomNavBar;") and x[2]=="Landroid/graphics/Paint;" or len(x)==4 and (x[0].startswith("Lcom/blinkit/commons/ui/ui/customdrawable/") or x[0]=="Landroid/graphics/Paint;" and x[1]=="setColor"))]
+                      if hits: print(owner,name,args,hits)
+          PY
       - name: Apply all 17 Lit patches using only default selection
         run: |
           set -euo pipefail

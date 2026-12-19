@@ -24,6 +24,43 @@ public final class AmoledTheme {
         try{return Class.forName(type).getField(name);}
         catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
     }
+    private static boolean darkActive(){
+        if(!active)return false;
+        try{return Native.mode!=null&&isDark(Native.mode.get(null));}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
+    }
+    public static int navBackground(int stock){
+        return darkActive()&&(AmoledPalette.neutral(stock)||stock==AmoledPalette.BLACK) ? 0xff080808 : stock;
+    }
+    // A weak, identity-based association with only the verified page header drawables.
+    private static final java.util.Map<Object,Boolean> headers=
+        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<Object,Boolean>());
+    private static final ThreadLocal<Boolean> headerScope=new ThreadLocal<>();
+    public static void markHomeHeader(Object drawable){if(darkActive()&&drawable!=null)headers.put(drawable,Boolean.TRUE);}
+    public static void markPageHeader(Object drawable){if(darkActive()&&drawable!=null)headers.put(drawable,Boolean.FALSE);}
+    public static void enterGradient(Object drawable){
+        headerScope.remove();
+        if(darkActive()){Boolean home=headers.get(drawable);if(home!=null)headerScope.set(home);}
+    }
+    public static void leaveGradient(){headerScope.remove();}
+    public static void headerGradient(int[] colors){
+        Boolean home=headerScope.get();
+        if(home==null||colors==null)return;
+        int[] adjusted=AmoledPalette.headerStops(colors,home);
+        if(adjusted!=colors)System.arraycopy(adjusted,0,colors,0,colors.length);
+    }
+    public static void fixHomeHeaderView(android.view.View view){
+        if(!darkActive()||view==null)return;
+        android.graphics.drawable.Drawable background=view.getBackground();
+        if(!(background instanceof android.graphics.drawable.GradientDrawable))return;
+        android.graphics.drawable.GradientDrawable gradient=(android.graphics.drawable.GradientDrawable)background;
+        if(gradient.getOrientation()!=android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM)return;
+        int[] colors=gradient.getColors();
+        int[] adjusted=AmoledPalette.headerStops(colors,true);
+        if(adjusted!=colors&&!java.util.Arrays.equals(colors,adjusted)){
+            ((android.graphics.drawable.GradientDrawable)gradient.mutate()).setColors(adjusted);
+        }
+    }
     public static int nativeColor(int attr,int stock){
         if(!active || AmoledPalette.role(attr)==0 || !AmoledPalette.neutral(stock))return stock;
         try{

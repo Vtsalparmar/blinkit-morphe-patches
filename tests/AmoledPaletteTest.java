@@ -25,6 +25,18 @@ public final class AmoledPaletteTest {
         for(String path:new String[]{null,"#17171c","color.background.dark","color.surface.brand","color.surface.inverse","color.text.primary","color.surface.accent.green"})
             equal(0,AmoledPalette.composeColor(path,true,true,false));
         if(AmoledPalette.packed(0xff101010)!=0xff10101000000000L)throw new AssertionError("Compose sRGB packing");
+        int[] gold={0xff604900,0xff403010,0xff202027};
+        int[] home=AmoledPalette.headerStops(gold,true);
+        equal(0xff161616,home[0]); equal(0xff0b0b0b,home[1]); equal(0xff000000,home[2]);
+        equal(0xff604900,gold[0]); equal(0xff202027,gold[2]);
+        int[] teal={0xff05494b,0xff143036,0xff17171c};
+        int[] page=AmoledPalette.headerStops(teal,false);
+        equal(teal[0],page[0]);equal(teal[1],page[1]);equal(0xff000000,page[2]);
+        equal(0xff604900,AmoledPalette.headerStops(gold,false)[0]);
+        int[] accent={0xff445500,0xff33aabb};
+        if(AmoledPalette.headerStops(accent,true)!=accent)throw new AssertionError("accent endpoint changed");
+        int[] transparent={0xff004455,0x0017171c};
+        if(AmoledPalette.headerStops(transparent,false)!=transparent)throw new AssertionError("transparent endpoint changed");
         System.out.println("AMOLED semantic roles, default-off, light mode, opacity, accent and packing policies passed");
     }
 }

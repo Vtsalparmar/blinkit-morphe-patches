@@ -73,60 +73,61 @@ def load(apk):
   if re.fullmatch(r'classes\d*\.dex',n):
    b=z.read(n);a=read_dex(b);yield n,b,a
 
-# This is a structural check against definitions and bytecode, not a device test.
-# Usage: python3 tests/verify_amoled_apk_contract.py BASE_APK lit|regular
-assert len(sys.argv)==3 and sys.argv[2] in ("lit","regular")
-variant=sys.argv[2]
-wanted={
-    "Lcom/blinkit/BlinkitApplication;",
-    "Lcom/zomato/ui/atomiclib/utils/"+("u0" if variant=="lit" else "v0")+";",
-    "Lcom/zomato/ui/atomiclib/utils/g;",
-    "Lcom/blinkit/blink/config/compose/theme/context/a;",
-    "Lcom/blinkit/blink/config/compose/color/resolver/a;",
-    "Lcom/blinkit/blink/config/core/color/spec/b;",
-    "Landroidx/compose/ui/graphics/u;",
-    "Lcom/zomato/ui/atomiclib/AppThemeType;",
-    "Lcom/blinkit/blink/config/core/appearance/BlinkAppearance;",
-}
-defined={}
-for _,b,(cl,st,ts,fs,ms) in load(sys.argv[1]):
-    for name in wanted & cl.keys():
-        assert name not in defined,name
-        defined[name]=(cl[name],b,st,ts,fs,ms)
-assert wanted==defined.keys(),wanted-defined.keys()
+if __name__ == "__main__":
+    # This is a structural check against definitions and bytecode, not a device test.
+    # Usage: python3 tests/verify_amoled_apk_contract.py BASE_APK lit|regular
+    assert len(sys.argv)==3 and sys.argv[2] in ("lit","regular")
+    variant=sys.argv[2]
+    wanted={
+        "Lcom/blinkit/BlinkitApplication;",
+        "Lcom/zomato/ui/atomiclib/utils/"+("u0" if variant=="lit" else "v0")+";",
+        "Lcom/zomato/ui/atomiclib/utils/g;",
+        "Lcom/blinkit/blink/config/compose/theme/context/a;",
+        "Lcom/blinkit/blink/config/compose/color/resolver/a;",
+        "Lcom/blinkit/blink/config/core/color/spec/b;",
+        "Landroidx/compose/ui/graphics/u;",
+        "Lcom/zomato/ui/atomiclib/AppThemeType;",
+        "Lcom/blinkit/blink/config/core/appearance/BlinkAppearance;",
+    }
+    defined={}
+    for _,b,(cl,st,ts,fs,ms) in load(sys.argv[1]):
+        for name in wanted & cl.keys():
+            assert name not in defined,name
+            defined[name]=(cl[name],b,st,ts,fs,ms)
+    assert wanted==defined.keys(),wanted-defined.keys()
 
-def check_field(owner,name,typ,flags):
-    assert (name,typ,flags) in defined[owner][0]["fields"],(owner,name,typ)
-def check_method(owner,name,ret,params,flags,registers):
-    cls,b,st,ts,fs,ms=defined[owner]
-    hits=[x for x in cls["methods"] if x[:3]==(name,ret,params)]
-    assert len(hits)==1,(owner,name,hits)
-    _,_,_,acc,offset=hits[0]
-    assert acc==flags and struct.unpack_from("<H",b,offset)[0]==registers,(owner,name)
-    return [(op,words,ref(op,words,st,ts,fs,ms)) for _,op,words in insns(b,offset)]
-native="Lcom/zomato/ui/atomiclib/utils/"+("u0" if variant=="lit" else "v0")+";"
-ops=check_method(native,"Q","I",["Landroid/content/Context;","I"],25,2)
-assert [x[0] for x in ops]==[0x6e,0x71,0x0a,0x0f]
-assert ops[1][2][2:]==("I",["Landroid/content/Context;","I"])
-assert tuple(ops[2][1])==(0x000a,) and tuple(ops[3][1])==(0x000f,)
-app=check_method("Lcom/blinkit/BlinkitApplication;","f","V",[],17,20)
-assert app[0][0]==0x08
-context="Lcom/blinkit/blink/config/compose/theme/context/a;"
-resolver="Lcom/blinkit/blink/config/compose/color/resolver/a;"
-spec="Lcom/blinkit/blink/config/core/color/spec/b;"
-opacity="Lcom/blinkit/blink/config/core/opacity/spec/c;"
-mode="Lcom/blinkit/blink/config/core/appearance/BlinkAppearance;"
-check_field(context,"b",resolver,17)
-check_field(resolver,"b",mode,17)
-check_field(spec,"a","Ljava/lang/String;",17)
-check_field(spec,"b",opacity,17)
-check_field(spec,"c",opacity,17)
-check_field("Lcom/zomato/ui/atomiclib/utils/g;","a","Lcom/zomato/ui/atomiclib/AppThemeType;",9)
-color="Landroidx/compose/ui/graphics/u;"
-assert any(m[:3]==("<init>","V",["J"]) and m[3]&1 for m in defined[color][0]["methods"])
-check_field(color,"a","J",17)
-compose=check_method(context,"a",color,["Lcom/blinkit/blink/config/core/color/spec/d;"],17,9)
-assert compose[0][0]==0x6e and compose[0][2][:2]==("Ljava/lang/Object;","getClass")
-assert any(x[0]==0x62 and x[2]==(mode,"DARK",mode) for x in compose)
-assert any(x[0]==0x70 and x[2]==(color,"<init>","V",["J"]) for x in compose)
-print(f"{variant}: exact native color, Compose token/appearance/opacity, boxed color and early startup contracts verified.")
+    def check_field(owner,name,typ,flags):
+        assert (name,typ,flags) in defined[owner][0]["fields"],(owner,name,typ)
+    def check_method(owner,name,ret,params,flags,registers):
+        cls,b,st,ts,fs,ms=defined[owner]
+        hits=[x for x in cls["methods"] if x[:3]==(name,ret,params)]
+        assert len(hits)==1,(owner,name,hits)
+        _,_,_,acc,offset=hits[0]
+        assert acc==flags and struct.unpack_from("<H",b,offset)[0]==registers,(owner,name)
+        return [(op,words,ref(op,words,st,ts,fs,ms)) for _,op,words in insns(b,offset)]
+    native="Lcom/zomato/ui/atomiclib/utils/"+("u0" if variant=="lit" else "v0")+";"
+    ops=check_method(native,"Q","I",["Landroid/content/Context;","I"],25,2)
+    assert [x[0] for x in ops]==[0x6e,0x71,0x0a,0x0f]
+    assert ops[1][2][2:]==("I",["Landroid/content/Context;","I"])
+    assert tuple(ops[2][1])==(0x000a,) and tuple(ops[3][1])==(0x000f,)
+    app=check_method("Lcom/blinkit/BlinkitApplication;","f","V",[],17,20)
+    assert app[0][0]==0x08
+    context="Lcom/blinkit/blink/config/compose/theme/context/a;"
+    resolver="Lcom/blinkit/blink/config/compose/color/resolver/a;"
+    spec="Lcom/blinkit/blink/config/core/color/spec/b;"
+    opacity="Lcom/blinkit/blink/config/core/opacity/spec/c;"
+    mode="Lcom/blinkit/blink/config/core/appearance/BlinkAppearance;"
+    check_field(context,"b",resolver,17)
+    check_field(resolver,"b",mode,17)
+    check_field(spec,"a","Ljava/lang/String;",17)
+    check_field(spec,"b",opacity,17)
+    check_field(spec,"c",opacity,17)
+    check_field("Lcom/zomato/ui/atomiclib/utils/g;","a","Lcom/zomato/ui/atomiclib/AppThemeType;",9)
+    color="Landroidx/compose/ui/graphics/u;"
+    assert any(m[:3]==("<init>","V",["J"]) and m[3]&1 for m in defined[color][0]["methods"])
+    check_field(color,"a","J",17)
+    compose=check_method(context,"a",color,["Lcom/blinkit/blink/config/core/color/spec/d;"],17,9)
+    assert compose[0][0]==0x6e and compose[0][2][:2]==("Ljava/lang/Object;","getClass")
+    assert any(x[0]==0x62 and x[2]==(mode,"DARK",mode) for x in compose)
+    assert any(x[0]==0x70 and x[2]==(color,"<init>","V",["J"]) for x in compose)
+    print(f"{variant}: exact native color, Compose token/appearance/opacity, boxed color and early startup contracts verified.")

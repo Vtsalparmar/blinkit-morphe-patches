@@ -22,7 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify AMOLED-only changes against tracking candidate
+      - name: Verify scoped AMOLED and vibration changes against tracking candidate
         run: |
           python3 - <<'PY'
           import subprocess
@@ -52,6 +52,10 @@ jobs:
               'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/InsightsHeader.java',
               'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/SpendingDashboardActivity.java',
               'patches/src/main/kotlin/dev/vtsal/blinkitlit/patches/AmoledDarkModePatch.kt',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/VibrationGate.java',
+              'patches/src/main/kotlin/dev/vtsal/blinkit/patches/ComfortPatches.kt',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/VibrationGate.java',
+              'patches/src/main/kotlin/dev/vtsal/blinkitlit/patches/ComfortPatches.kt',
           }
           assert changed==allowed, (changed-allowed,allowed-changed)
           print("Scoped AMOLED changes verified",len(changed))
@@ -213,6 +217,25 @@ jobs:
           assert any("spending_dashboard" in x for x in names if x)
           assert "dev.vtsal.blinkitlit.patch.amoled" in names
           with zipfile.ZipFile(work/"patched.apk") as z: assert z.testzip() is None
+          # Audit original application callsites rather than relying on patch metadata.
+          import sys
+          sys.path.insert(0,"tests")
+          from verify_amoled_apk_contract import load,insns,ref
+          redirected=0
+          remaining=[]
+          for _,dex,(classes,strings,types,fields,methods) in load(str(work/"patched.apk")):
+              for owner,cls in classes.items():
+                  if owner.startswith("Ldev/vtsal/"): continue
+                  for name,ret,args,flags,offset in cls["methods"]:
+                      for _,op,words in insns(dex,offset):
+                          if op not in (0x6e,0x74,0x71,0x77): continue
+                          target=ref(op,words,strings,types,fields,methods)
+                          if not target: continue
+                          if target[0]=="Ldev/vtsal/blinkitlit/extension/VibrationGate;": redirected+=1
+                          if target[0]=="Landroid/view/View;" and target[1]=="performHapticFeedback" and target[3] in (["I"],["I","I"]): remaining.append((owner,name,target))
+                          if target[0]=="Landroid/os/Vibrator;" and target[1]=="vibrate" and target[3] in (["J"],["Landroid/os/VibrationEffect;"],["[J","I"]): remaining.append((owner,name,target))
+          assert redirected>=100 and not remaining,(redirected,remaining)
+          print("Verified redirected vibration calls:",redirected)
           PY
       - name: Remove proprietary APKs and temporary test files
         if: always()
@@ -220,7 +243,7 @@ jobs:
       - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.0.10-amoled-candidate-mpp
+          name: lit-18.45.1-0.0.10-amoled-refined-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14

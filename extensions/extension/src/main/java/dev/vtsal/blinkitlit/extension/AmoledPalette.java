@@ -42,5 +42,26 @@ final class AmoledPalette {
     static int composeColor(String path,boolean enabled,boolean dark,boolean hasOpacity){
         return enabled&&dark&&!hasOpacity?token(path):0;
     }
+    /** Only a header's verified vertical background gradient is passed here. */
+    static int[] headerStops(int[] original,boolean home){
+        if(original==null||original.length<2)return original;
+        int end=original[original.length-1];
+        if(end!=BLACK&&!neutral(end))return original;
+        boolean gold=false, safe=true;
+        for(int color:original){
+            int r=(color>>>16)&255,g=(color>>>8)&255,b=color&255;
+            boolean darkGold=(color>>>24)==255&&r>=40&&r<=160&&g>=25&&g<=r&&r-g<=55&&g-b>=18;
+            gold|=darkGold;
+            safe&=darkGold||neutral(color)||color==BLACK;
+        }
+        int[] result=original.clone();
+        if(home&&gold&&safe){
+            for(int i=0;i<result.length;i++){
+                int level=22*(result.length-1-i)/(result.length-1);
+                result[i]=0xff000000|(level<<16)|(level<<8)|level;
+            }
+        } else result[result.length-1]=BLACK;
+        return result;
+    }
     static long packed(int argb){return ((long)argb & 0xffffffffL)<<32;}
 }

@@ -10,6 +10,9 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -26,6 +29,78 @@ private object ComposeThemeColor : Fingerprint(
     definingClass = "Lcom/blinkit/blink/config/compose/theme/context/a;",
     name = "a", parameters = listOf(SPEC), returnType = COLOR)
 
+private const val DRAWABLE = "Lcom/blinkit/commons/ui/ui/customdrawable/l;"
+private object NavBackground : Fingerprint(
+    definingClass = "Lcom/blinkit/consumerapp/ui/bottomnavbar/j;",
+    name = "y", parameters = emptyList(), returnType = "V")
+private object HomeHeader : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/ui/ui/snippets/typeHeaderV4/HeaderType4View;",
+    name = "P0", parameters = emptyList(), returnType = "V")
+private object PageHeader : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/ui/ui/snippets/typeHeaderLite/ImageTextSnippetTypeHeaderLiteVH;",
+    name = "setData", parameters = listOf("Lcom/blinkit/commons/ui/ui/snippets/typeHeaderLite/ImageTextSnippetDataTypeHeaderLite;"), returnType = "V")
+private object HeaderGradient : Fingerprint(
+    definingClass = DRAWABLE, name = "m", parameters = listOf("Ljava/util/List;"), returnType = "V")
+
+private fun refineHeaderAndNav() {
+    val nav=NavBackground.method
+    val navCode=checkNotNull(nav.implementation).instructions.toList()
+    val paints=navCode.indices.filter { i ->
+        val field=(navCode[i] as? ReferenceInstruction)?.reference as? FieldReference
+        field?.definingClass=="Lcom/blinkit/consumerapp/ui/bottomnavbar/BottomNavBar;"&&field.name=="Q0"
+    }
+    check(paints.size==1)
+    val paint=paints.single()
+    val colorIndex=(paint+1..minOf(paint+10,navCode.lastIndex)).first { i ->
+        val ref=(navCode[i] as? ReferenceInstruction)?.reference as? MethodReference
+        ref?.definingClass=="Landroid/graphics/Paint;"&&ref.name=="setColor"
+    }
+    val colorReg=(navCode[colorIndex] as FiveRegisterInstruction).registerD
+    nav.addInstructions(colorIndex,"""
+        invoke-static {v$colorReg}, $HELPER->navBackground(I)I
+        move-result v$colorReg
+    """.trimIndent())
+    // Mark only background builders from the two known header views, never card or border builders.
+    for ((header,home) in listOf(HomeHeader.method to true,PageHeader.method to false)) {
+        val code=checkNotNull(header.implementation).instructions.toList()
+        val matches=code.indices.filter { i ->
+            val ref=(code[i] as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass==DRAWABLE&&ref.name=="m"&&ref.parameterTypes.map { it.toString() }==listOf("Ljava/util/List;")
+        }
+        check(matches.isNotEmpty())
+        val direct=if(home) code.indices.single { i ->
+            val ref=(code[i] as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass=="Lcom/zomato/ui/atomiclib/utils/u0;"&&ref.returnType=="V"&&ref.parameterTypes.map { it.toString() }==listOf("Landroid/view/View;","Lcom/zomato/ui/atomiclib/data/ColorData;","Lcom/zomato/ui/atomiclib/data/GradientColorData;","F","Ljava/lang/Integer;","Ljava/lang/Integer;","Ljava/lang/Integer;","[F","I")
+        } else -1
+        val edits=mutableListOf<Pair<Int,String>>()
+        for(i in matches){
+            val receiver=(code[i] as FiveRegisterInstruction).registerC
+            val name=if(home)"markHomeHeader" else "markPageHeader"
+            edits.add(i to "invoke-static {v$receiver}, $HELPER->$name(Ljava/lang/Object;)V")
+        }
+        if(direct>=0){
+            val range=code[direct] as RegisterRangeInstruction
+            edits.add((direct+1) to "invoke-static/range {v${range.startRegister} .. v${range.startRegister}}, $HELPER->fixHomeHeaderView(Landroid/view/View;)V")
+        }
+        edits.sortedByDescending { it.first }.forEach { (i,smali)->header.addInstructions(i,smali) }
+    }
+    val gradient=HeaderGradient.method
+    val code=checkNotNull(gradient.implementation).instructions.toList()
+    val linear=code.indices.filter { i ->
+        val ref=(code[i] as? ReferenceInstruction)?.reference as? MethodReference
+        ref?.definingClass=="Landroid/graphics/LinearGradient;"&&ref.name=="<init>"&&
+            ref.parameterTypes.map { it.toString() }==listOf("F","F","F","F","[I","[F","Landroid/graphics/Shader\$TileMode;")
+    }
+    check(linear.size==2)
+    // First gradient is the top_bottom background branch; second is the border path.
+    val vertical=linear.first()
+    val colors=(code[vertical] as RegisterRangeInstruction).startRegister+5
+    val edits=mutableListOf(vertical to "invoke-static/range {v$colors .. v$colors}, $HELPER->headerGradient([I)V")
+    code.indices.filter { code[it].opcode==Opcode.RETURN_VOID }.forEach { edits.add(it to "invoke-static {}, $HELPER->leaveGradient()V") }
+    edits.sortedByDescending { it.first }.forEach { (i,smali)->gradient.addInstructions(i,smali) }
+    gradient.addInstructions(0,"invoke-static/range {p0 .. p0}, $HELPER->enterGradient(Ljava/lang/Object;)V")
+}
+
 @Suppress("unused")
 val amoledDarkMode = patch(
     name = "AMOLED dark mode (Lit)",
@@ -39,6 +114,7 @@ val amoledDarkMode = patch(
     dependsOn(inAppIconPicker)
     extendWith("extensions/extension.mpe")
     execute {
+        refineHeaderAndNav()
         val native = NativeThemeColor.method
         val code = checkNotNull(native.implementation).instructions.toList()
         check(native.accessFlags == 25 && native.implementation?.registerCount == 2)

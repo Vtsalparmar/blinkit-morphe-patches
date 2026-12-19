@@ -35,7 +35,7 @@ map artwork and navigation gestures are outside the remapping scope. Direct
 hard-coded or XML-only backgrounds and custom server layouts that bypass these
 resolvers may still use stock shades; deliberately do not globally invert or
 retint them. The first device pass should locate any such remaining surfaces
-before expanding scope. The APK contract checks are structural, not a claim that
+before expanding scope. The refinement targets only native header background vertical gradients and the floating bottom navigation base paint. Dark gold home gradients end in black; other headers retain their artwork and colored stops, with only a dark neutral final stop changed to black. The separate selected-tab paint is preserved. App vibrations are gated at the verified direct View/Vibrator callsites as well as the stock haptic helper; OS notification and keyboard vibration are intentionally unaffected. The APK contract checks are structural, not a claim that
 all screens have been visually tested.
 
 ## Verification

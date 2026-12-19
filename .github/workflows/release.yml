@@ -56,6 +56,10 @@ jobs:
               'patches/src/main/kotlin/dev/vtsal/blinkit/patches/ComfortPatches.kt',
               'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/VibrationGate.java',
               'patches/src/main/kotlin/dev/vtsal/blinkitlit/patches/ComfortPatches.kt',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/EmbeddedHistoryInsets.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/OrderHistoryAppearance.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/EmbeddedHistoryInsets.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/OrderHistoryAppearance.java',
           }
           assert changed==allowed, (changed-allowed,allowed-changed)
           print("Scoped AMOLED changes verified",len(changed))
@@ -257,7 +261,7 @@ jobs:
       - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.0.10-amoled-refined-candidate-mpp
+          name: lit-18.45.1-0.0.10-amoled-history-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14

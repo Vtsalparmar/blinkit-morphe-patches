@@ -24,7 +24,7 @@ public final class AmoledTheme {
         try{return Class.forName(type).getField(name);}
         catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
     }
-    private static boolean darkActive(){
+    static boolean darkActive(){
         if(!active)return false;
         try{return Native.mode!=null&&isDark(Native.mode.get(null));}
         catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}

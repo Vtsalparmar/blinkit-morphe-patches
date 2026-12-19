@@ -37,6 +37,16 @@ public final class AmoledPaletteTest {
         if(AmoledPalette.headerStops(accent,true)!=accent)throw new AssertionError("accent endpoint changed");
         int[] transparent={0xff004455,0x0017171c};
         if(AmoledPalette.headerStops(transparent,false)!=transparent)throw new AssertionError("transparent endpoint changed");
+        int[] stockHistory={0xff17171c,0xff202027,0xff1f1f26,0xff2f2f37,0xff303038,0xff41414a};
+        int[] historyTargets={AmoledPalette.BLACK,AmoledPalette.SURFACE,AmoledPalette.SURFACE,AmoledPalette.ELEVATED,AmoledPalette.ELEVATED,AmoledPalette.HIGH};
+        for(int i=0;i<stockHistory.length;i++){
+            equal(historyTargets[i],AmoledPalette.historySurface(stockHistory[i],true,true));
+            equal(stockHistory[i],AmoledPalette.historySurface(stockHistory[i],false,true));
+            equal(stockHistory[i],AmoledPalette.historySurface(stockHistory[i],true,false));
+            equal(historyTargets[i],AmoledPalette.historySurface(historyTargets[i],true,true));
+        }
+        for(int untouched:new int[]{0xff327d14,0xfff8cb46,0xff005b60,0xffe6fff0,0xffffffff,0x80202027,0xff292929,0xff000000})
+            equal(untouched,AmoledPalette.historySurface(untouched,true,true));
         System.out.println("AMOLED semantic roles, default-off, light mode, opacity, accent and packing policies passed");
     }
 }

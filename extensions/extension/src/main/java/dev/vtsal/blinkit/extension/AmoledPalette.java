@@ -63,5 +63,17 @@ final class AmoledPalette {
         } else result[result.length-1]=BLACK;
         return result;
     }
+
+    // Only exact stock dark surface colors observed in native history; no hue/alpha heuristic.
+    static int historySurface(int stock,boolean enabled,boolean dark){
+        if(!enabled||!dark)return stock;
+        switch(stock){
+            case 0xff17171c:return BLACK;
+            case 0xff202027:case 0xff1f1f26:return SURFACE;
+            case 0xff2f2f37:case 0xff303038:return ELEVATED;
+            case 0xff41414a:return HIGH;
+            default:return stock;
+        }
+    }
     static long packed(int argb){return ((long)argb & 0xffffffffL)<<32;}
 }

@@ -394,9 +394,10 @@ public final class CartPillGlow {
     private static final class OuterHalo extends Drawable{
         final Legacy watch;
         private final Runnable tick=()->{
-            if(flowEnabled()&&watchVisible()){invalidateSelf();watch.skin.invalidateSelf();}
+            if(flowEnabled()&&watchVisible()){invalidateSelf();refreshSkin();}
         };
         OuterHalo(Legacy watch){this.watch=watch;}
+        private void refreshSkin(){watch.skin.invalidateSelf();}
         private boolean watchVisible(){View h=watch.haloHost.get();return h!=null&&h.isAttachedToWindow()&&watch.visible();}
         void stopFrames(){unscheduleSelf(tick);}
         @Override public void draw(Canvas c){

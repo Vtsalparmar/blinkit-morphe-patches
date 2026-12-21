@@ -16,7 +16,7 @@ assert "val pillClip = code.withIndex().single" not in patch
 assert "pillClip.index < pillBackground.index" in patch
 assert glow.count("drawContent.invoke(draw)")==1
 assert 'getField("a").get(null)' in glow
-assert "Paint.Style.STROKE" in glow and "measure.setPath(orbit,true)" in glow
+assert "Paint.Style.STROKE" not in glow and "measure.setPath(orbit,true)" in glow
 assert "v.getOverlay().remove(halo)" not in glow
 assert "now-lastComposeDraw>1000" in glow
 assert "ValueAnimator.areAnimatorsEnabled()" in glow
@@ -25,8 +25,8 @@ assert "snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot)" in ca
 assert "NATIVE_PILL_ID=0x7f0b05aa" in glow and "owner.findViewById(NATIVE_PILL_ID)" in glow
 assert 'pill="r"' not in glow and 'pill="d"' not in glow
 assert "Outer halo drawn" in glow and "Outer modifier failed:" in glow
-assert "HALO_DP=18f" in glow and "c.clipOutPath(interior)" in glow
-assert "dark?DARK_HALO:LIGHT_HALO" in glow and "Shader.TileMode.REPEAT" in glow
+assert "HALO_DP=24f" in glow and "c.clipOutPath(" not in glow
+assert "dark?DARK_HALO:LIGHT_HALO" in glow and "Shader.TileMode.CLAMP" in glow
 assert "CartPillGlow.install(app)" in cart and "SettingsStyle.dark(v.getContext())" in glow
 assert "outer(c,w,h,d,pulse(now),1f,dark())" in glow
 assert "parentCandidates.singleOrNull()" in patch and "composeOuterModifier" in patch
@@ -37,7 +37,7 @@ assert "tree=null;removeBloom()" in glow and "if(!show){if(haloHost.get()!=null)
 assert "a!=v.getRootView()&&a.getId()!=android.R.id.content" in glow
 assert "setClipChildren(" not in glow and "setClipToPadding(" not in glow
 assert all(x not in glow for x in ["getDecorView","WindowManager","setBackground(","setPadding(","setLayoutParams("])
-print("Cart border-only drawing, exact modifier, lifecycle and bounded pulse source guards passed")
+print("Cart soft glow drawing, exact modifier, lifecycle and bounded pulse source guards passed")
 
 # Raw instruction words re-read from target 18.44.0 original APK.
 # Both have the same method reference; only the earlier call belongs to pill.
@@ -48,9 +48,9 @@ def clip_match(entry):
 assert [offset for offset,words in fixture if clip_match((offset,words))]==[499]
 print("Original APK duplicate clip operand fixture passed")
 
-# Measured capsule and repeated spectrum must loop without a seam.
-assert "FLOW_MS=4200L" in glow and "measure.getPosTan" in glow
-assert "w*1.62f,h*.46f" in glow and "matrix.setTranslate(-t*w*1.62f,-t*h*.46f)" in glow
+# Diffuse lights share the measured edge and use independent smooth motion.
+assert "FLOW_MS" not in glow and "measure.getPosTan" in glow
+assert "drift(time" in glow and "new RadialGradient" in glow and "rim.setStrokeWidth" not in glow
 assert "Bitmap.createBitmap" not in glow
 assert "postFrameCallbackDelayed" in glow and "FRAME_DELAY_MS=24L" in glow
 assert "now-lastComposeDraw>1000||!flowEnabled()" in glow
@@ -75,7 +75,7 @@ print("scoped missing-tab cart rendering and native checkout contracts passed")
 for ns in ("blinkit","blinkitlit"):
     folder=base.parent.parent/ns/"extension"
     source=(folder/"CartPillGlow.java").read_text()
-    assert "c.clipOutPath(interior)" in source and "rim.setShader(null)" in source
+    assert "c.clipOutPath(" not in source and "rim.setShader(null)" in source
     assert "lastW==w&&lastH==h&&lastD==d&&lastDark==dark" in source
     gate=(folder/"VibrationGate.java").read_text()
     for event in ("onScrollProgress","onScrollLimit","onSnapToItem"):

@@ -15,8 +15,8 @@ public final class CartPillGlow {
     private static final String PREFIX="com.blinkit.commons.ui.ui.snippets.cartStrip.";
     private static final WeakHashMap<View,Legacy> legacy=new WeakHashMap<>();
     private static final long PULSE_MS=520;
-    private static final float HALO_DP=18f;
-    private static final long FLOW_MS=4200L;
+    private static final float HALO_DP=24f;
+    private static final long seed=new Random().nextLong();
     private static final long FRAME_DELAY_MS=24L;
     private static WeakReference<android.app.Activity> foreground=new WeakReference<>(null);
     static void resumed(android.app.Activity a){
@@ -63,28 +63,37 @@ public final class CartPillGlow {
     private static final Matrix matrix=new Matrix();
     private static final RectF bounds=new RectF();
     private static final Path orbit=new Path();
-    private static final Path interior=new Path();
     private static final PathMeasure measure=new PathMeasure();
     private static final float[] point=new float[2];
-    private static final float[] widths={35,29,23,18,13,9,6,4,2.5f,1.4f};
-    private static final int[] strengths={6,8,12,16,20,26,34,46,72,250};
     private static float lastW,lastH,lastD;
     private static boolean lastDark;
-    private static LinearGradient spectrum;
-    private static RadialGradient spark;
+    private static final RadialGradient[] lights=new RadialGradient[10];
     private static void geometry(float w,float h,float d,boolean dark){
-        if(spectrum!=null&&lastW==w&&lastH==h&&lastD==d&&lastDark==dark)return;
-        float r=h/2;
+        if(lastW==w&&lastH==h&&lastD==d&&lastDark==dark)return;
         bounds.set(0,0,w,h);
-        orbit.rewind();orbit.addRoundRect(bounds,r,r,Path.Direction.CW);
+        orbit.rewind();orbit.addRoundRect(bounds,h/2,h/2,Path.Direction.CW);
         measure.setPath(orbit,true);
-        float inset=Math.min(3.5f*d,h*.09f);
-        interior.rewind();interior.addRoundRect(new RectF(inset,inset,w-inset,h-inset),r-inset,r-inset,Path.Direction.CW);
-        spectrum=new LinearGradient(0,0,w*1.62f,h*.46f,dark?DARK_HALO:LIGHT_HALO,
-            new float[]{0,.25f,.53f,.69f,.84f,1},Shader.TileMode.REPEAT);
-        spark=new RadialGradient(0,0,1,new int[]{0xffffffff,0x98ffffff,0x00ffffff},
-            new float[]{0,.22f,1},Shader.TileMode.CLAMP);
+        int[] colors=dark?DARK_HALO:LIGHT_HALO;
+        int base=dark?5:0;
+        for(int i=0;i<5;i++){
+            int color=colors[i],rgb=color&0xffffff;
+            if(lights[base+i]==null)lights[base+i]=new RadialGradient(0,0,1,
+                new int[]{color,0xcc000000|rgb,0x58000000|rgb,0x13000000|rgb,rgb},
+                new float[]{0,.2f,.46f,.74f,1},Shader.TileMode.CLAMP);
+        }
         lastW=w;lastH=h;lastD=d;lastDark=dark;
+    }
+    private static float sample(long key){
+        long x=(key^seed)*0x9e3779b97f4a7c15L;
+        x=(x^(x>>>30))*0xbf58476d1ce4e5b9L;
+        x=(x^(x>>>27))*0x94d049bb133111ebL;
+        return ((x^(x>>>31))>>>40)/16777216f;
+    }
+    private static float drift(long time,int channel,int period){
+        long key=time/period+channel*1000000007L;
+        float u=(time%period)/(float)period;
+        u=u*u*(3-2*u);
+        return sample(key)*(1-u)+sample(key+1)*u;
     }
     private static final Paint facePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Typeface bold=Typeface.create("sans-serif-medium",Typeface.BOLD);
@@ -167,34 +176,31 @@ public final class CartPillGlow {
     }
     private static void border(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
         geometry(w,h,d,dark);
-        float t=flowEnabled()?(SystemClock.uptimeMillis()%FLOW_MS)/(float)FLOW_MS:0f;
-        float reach=HALO_DP*d,r=h*.5f;
-        int save=c.save();
+        long time=flowEnabled()?SystemClock.uptimeMillis():0L;
+        float length=measure.getLength();
+        float reach=Math.min(HALO_DP*d,.46f*h);
+        float shift=.52f*drift(time,70,5243)+.15f*drift(time,71,2347);
+        rim.setStyle(Paint.Style.FILL);
         try{
-            c.clipRect(-reach,-reach,w+reach,h+reach);
-            c.clipOutPath(interior);
-            float gain=opacity*(1+.12f*pulse);
-            matrix.setTranslate(-t*w*1.62f,-t*h*.46f);
-            spectrum.setLocalMatrix(matrix);
-            rim.setShader(spectrum);rim.setStyle(Paint.Style.STROKE);
-            float scale=Math.min(d,h/42f);
-            for(int j=0;j<widths.length;j++){
-                rim.setStrokeWidth(widths[j]*scale);
-                rim.setAlpha(Math.min(255,Math.round(strengths[j]*gain*(dark||j==widths.length-1?1f:.72f))));
-                c.drawRoundRect(bounds,r,r,rim);
+            // Diffuse overlapping light across the actual edge, without an outline.
+            for(int i=0;i<10;i++){
+                float center=i*.1f+shift+.14f*(drift(time,i,1987+137*i)-.5f);
+                float power=drift(time,10+i,1049+113*i);
+                float radius=reach*(.55f+.45f*drift(time,20+i,1571+89*i));
+                int steps=Math.max(2,Math.min(12,(int)Math.ceil(.10f*length/(radius*.56f))));
+                RadialGradient light=lights[(dark?5:0)+(i/2)];
+                rim.setShader(light);
+                for(int j=0;j<steps;j++){
+                    float pos=center+((j+.5f)/steps-.5f)*.1f;
+                    if(!measure.getPosTan((pos-(float)Math.floor(pos))*length,point,null))continue;
+                    matrix.setScale(radius,radius);
+                    matrix.postTranslate(point[0],point[1]);
+                    light.setLocalMatrix(matrix);
+                    rim.setAlpha(Math.round((dark?99:75)*opacity*(.22f+.78f*power)*(1+.15f*pulse)));
+                    c.drawCircle(point[0],point[1],radius,rim);
+                }
             }
-            // Two soft white cores follow the real rounded perimeter at constant speed.
-            rim.setShader(spark);rim.setStyle(Paint.Style.FILL);
-            for(int j=0;j<2;j++){
-                float pos=(t+(j==0?.12f:.62f))%1f;
-                if(!measure.getPosTan(pos*measure.getLength(),point,null))continue;
-                float x=point[0],y=point[1];
-                float radius=Math.min(16*scale,h*.32f);
-                matrix.setScale(radius,radius);matrix.postTranslate(x,y);spark.setLocalMatrix(matrix);
-                rim.setAlpha(Math.min(255,Math.round((dark?68:38)*gain)));
-                c.drawCircle(x,y,radius,rim);
-            }
-        }finally{rim.setShader(null);c.restoreToCount(save);}
+        }finally{rim.setShader(null);}
     }
     private static void prepareCompose()throws ReflectiveOperationException{
         if(outerCallback!=null)return;

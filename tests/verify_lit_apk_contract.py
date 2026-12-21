@@ -105,3 +105,21 @@ for name in ("items","headerItems"):
     field("com.blinkit.commons.ui.base.data.CrystalResponseV2",name,"Ljava/util/List;")
 assert any(m[0]=="setData" and m[1]=="V" and m[2]==[descriptor(v2+"CrystalMapSnippetV2Data")] for m in classes[descriptor(v2+"CrystalMapSnippetV2VH")]["methods"])
 print("Tracking model and map binding contracts verified")
+
+# Standalone tracking masthead: verify actual field types in the APK.
+pager="com.blinkit.commons.ui.ui.customviews.qdzviewpagerv2.BViewPagerData"
+monet="com.blinkit.commons.ui.ui.crystal.monetCarousel.CrystalCarouselData"
+card="com.blinkit.commons.ui.ui.snippets.type68.BVImageTextSnippetType68Data"
+for owner in (pager,monet): field(owner,"items","Ljava/util/List;")
+field(card,"overlayBadgesData","Ljava/util/Map;")
+field(card,"bottomOverlayButton",descriptor("com.zomato.ui.atomiclib.data.button.ButtonData"))
+field(card,"mediaContent",descriptor("com.zomato.ui.lib.data.media.Media"))
+field("com.blinkit.commons.ui.models.OverlayBadgeData","text",descriptor("com.zomato.ui.atomiclib.data.text.TextData"))
+field("com.blinkit.commonwidgetized.core.models.snippet.CwBaseSnippetModel","data",descriptor("com.zomato.ui.atomiclib.utils.rv.data.UniversalRvData"))
+field("com.blinkit.commonwidgetized.ui.models.page.response.CwPageResponse","response",descriptor("com.blinkit.commonwidgetized.ui.models.response.CwResponse"))
+field("com.blinkit.commonwidgetized.ui.models.response.CwResponse","snippets","Ljava/util/List;")
+field("com.blinkit.commonwidgetized.core.models.page.response.pagelevel.sticky.CwPageLevelStickyDetails","stickyHeaderSnippets","Ljava/util/List;")
+vm="com.blinkit.commonwidgetized.ui.ui.viewmodel.CwViewModel"
+track="com.blinkit.quickdelivery.quickDeliveryCrystalPage.view.cwtrackorder.viewmodel.CwTrackOrderViewModel"
+assert classes[descriptor(track)]["super"]==descriptor(vm)
+print("Verified standalone tracking ad card and CW response contracts")

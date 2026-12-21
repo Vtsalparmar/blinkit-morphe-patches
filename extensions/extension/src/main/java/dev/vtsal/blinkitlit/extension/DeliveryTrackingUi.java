@@ -86,10 +86,12 @@ public final class DeliveryTrackingUi {
                 for(String name:new String[]{"items","headerItems"}){
                     Object rows=get(value,name);
                     if(rows instanceof List){
-                        List<?> filtered=DeliveryPromotionPolicy.filter((List<?>)rows);
+                        List<?> filtered="headerItems".equals(name)?DeliveryPromotionPolicy.filterHeader((List<?>)rows):DeliveryPromotionPolicy.filter((List<?>)rows);
                         if(filtered!=rows)field(value,name).set(value,filtered);
                     }
                 }
+            }else if("com.blinkit.commonwidgetized.ui.models.page.response.CwPageResponse".equals(value.getClass().getName())){
+                DeliveryPromotionPolicy.filterTrackingPage(value);
             }else if(value instanceof List){
                 return DeliveryPromotionPolicy.filter((List<?>)value);
             }

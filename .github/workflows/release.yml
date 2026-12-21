@@ -1,4 +1,4 @@
-name: v0.0.18 custom icon candidate
+name: v0.0.19 tracking ads candidate
 on:
   push:
     branches: [feature/amoled-dark-mode]
@@ -22,7 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify scoped AMOLED and vibration changes against tracking candidate
+      - name: Verify approved candidate scope including tracking ad filtering
         run: |
           python3 - <<'PY'
           import subprocess
@@ -82,6 +82,28 @@ jobs:
               'patches/src/main/resources/blinkit/adaptive/winking_b.webp',
               'patches/src/main/resources/blinkit/adaptive/wordmark_3d.webp',
               'patches/src/main/resources/blinkit/adaptive/emerald_glow.webp',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/DeliveryPromotionPolicy.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/DeliveryTrackingUi.java',
+              'patches/src/main/kotlin/dev/vtsal/blinkit/patches/MapsRecoveryPatch.kt',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/DeliveryPromotionPolicy.java',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/DeliveryTrackingUi.java',
+              'patches/src/main/kotlin/dev/vtsal/blinkitlit/patches/MapsRecoveryPatch.kt',
+              'tests/order-card-fixtures/com/blinkit/commons/ui/ui/customviews/qdzviewpagerv2/BViewPagerData.java',
+              'tests/order-card-fixtures/com/blinkit/commons/ui/ui/snippets/type68/BVImageTextSnippetType68Data.java',
+              'tests/order-card-fixtures/com/blinkit/commons/ui/ui/crystal/monetCarousel/CrystalCarouselData.java',
+              'tests/order-card-fixtures/com/blinkit/commons/ui/ui/crystal/monetCarousel/BV2ImageTextSnippetType68Data.java',
+              'tests/order-card-fixtures/com/blinkit/commons/ui/models/OverlayBadgeData.java',
+              'tests/order-card-fixtures/com/zomato/ui/atomiclib/data/button/ButtonData.java',
+              'tests/order-card-fixtures/com/zomato/ui/atomiclib/data/TagData.java',
+              'tests/order-card-fixtures/com/blinkit/commons/ui/base/data/MapData.java',
+              'tests/order-card-fixtures/com/blinkit/commonwidgetized/core/models/page/response/pagelevel/sticky/snippet/CwStickySnippetModel.java',
+              'tests/order-card-fixtures/com/blinkit/commonwidgetized/core/models/page/response/pagelevel/sticky/CwPageLevelStickyDetails.java',
+              'tests/order-card-fixtures/com/blinkit/commonwidgetized/core/models/page/response/pagelevel/CwPageLevelComponents.java',
+              'tests/order-card-fixtures/com/blinkit/commonwidgetized/ui/models/response/CwResponse.java',
+              'tests/order-card-fixtures/com/blinkit/commonwidgetized/ui/models/page/response/CwPageResponse.java',
+              'tests/order-card-fixtures/com/blinkit/quickdelivery/quickDeliveryCrystalPage/view/cwtrackorder/viewmodel/CwTrackOrderViewModel.java',
+              'tests/DeliveryPromotionPolicyTest.java',
+              'tests/verify_lit_apk_contract.py',
           }
           assert changed==allowed, (changed-allowed,allowed-changed)
           print("Scoped AMOLED changes verified",len(changed))
@@ -160,7 +182,7 @@ jobs:
           mkdir -p /tmp/amoled-policy
           javac -d /tmp/amoled-policy extensions/extension/src/main/java/dev/vtsal/blinkit/extension/AmoledPalette.java tests/AmoledPaletteTest.java
           java -cp /tmp/amoled-policy dev.vtsal.blinkit.extension.AmoledPaletteTest
-      - name: Build Blinkit 0.0.18 test bundle
+      - name: Build Blinkit 0.0.19 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
@@ -169,16 +191,16 @@ jobs:
       - name: Preserve Android-ready bundle before metadata generation
         run: |
           mkdir -p release-staging
-          cp patches/build/libs/patches-0.0.18.mpp release-staging/patches-0.0.18.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.18.mpp 0.0.18 18.45.1 0.0.18
+          cp patches/build/libs/patches-0.0.19.mpp release-staging/patches-0.0.19.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.19.mpp 0.0.19 18.45.1 0.0.19
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
       - name: Verify exact 34-patch dual-app test metadata
-        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.0.18.mpp
+        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.0.19.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.18.mpp 0.0.18 18.45.1 0.0.18
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.19.mpp 0.0.19 18.45.1 0.0.19
       - name: Generate candidate source metadata and documentation
         run: |
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
@@ -186,7 +208,7 @@ jobs:
           cp patches-list.json PATCHES.md README.md release-metadata/
       - name: Generate test bundle checksum
         run: |
-          (cd release-staging && sha256sum patches-0.0.18.mpp) > release-staging/SHA256SUMS
+          (cd release-staging && sha256sum patches-0.0.19.mpp) > release-staging/SHA256SUMS
       - name: Download and verify exact Lit APK and official CLI
         env:
           LIT_FILE: 1XKoOCWcOc37nrqGDx0_ruQ_p8ooq5jgf
@@ -224,7 +246,7 @@ jobs:
           export JAVA_TOOL_OPTIONS="-Xmx5g"
           mapfile -t names < <(jq -r '.patches[]|select(.compatiblePackages[0].packageName=="com.grofers.customerapp.lit")|.name' patches-list.json)
           test "${#names[@]}" = 17
-          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.18.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
+          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.19.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
           test -s "$work/patched.apk"
           test -s "$work/result.json"
           python3 - <<'PY'
@@ -266,6 +288,7 @@ jobs:
           import sys
           sys.path.insert(0,"tests")
           from verify_amoled_apk_contract import load,insns,ref
+          promo_hooks=set()
           redirected=0
           scroll=set()
           remaining=[]
@@ -277,11 +300,15 @@ jobs:
                           if op not in (0x6e,0x74,0x71,0x77,0x72,0x78): continue
                           target=ref(op,words,strings,types,fields,methods)
                           if not target: continue
+                          if target[0]=="Ldev/vtsal/blinkitlit/extension/DeliveryPromotionPolicy;" and target[1]=="filterCwPage":
+                              promo_hooks.add((owner,name))
                           if target[0]=="Ldev/vtsal/blinkitlit/extension/VibrationGate;": redirected+=1
                           if target[0]=="Ldev/vtsal/blinkitlit/extension/VibrationGate$Scroll;": scroll.add(target[1])
                           if target[0]=="Landroid/view/ScrollFeedbackProvider;" and target[1] in ("onScrollProgress","onScrollLimit","onSnapToItem"): remaining.append((owner,name,target))
                           if target[0]=="Landroid/view/View;" and target[1]=="performHapticFeedback" and target[3] in (["I"],["I","I"]): remaining.append((owner,name,target))
                           if target[0]=="Landroid/os/Vibrator;" and target[1]=="vibrate" and target[3] in (["J"],["Landroid/os/VibrationEffect;"],["[J","I"]): remaining.append((owner,name,target))
+          assert promo_hooks=={("Lcom/blinkit/commonwidgetized/ui/ui/viewmodel/CwViewModel;",n) for n in ("kA","rA","vA")},promo_hooks
+          print("Verified CW tracking promotion hooks only at expected response entrypoints:",promo_hooks)
           assert {"onScrollProgress","onScrollLimit"} <= scroll,scroll
           assert redirected>=100 and not remaining,(redirected,remaining)
           print("Verified redirected vibration calls:",redirected)
@@ -292,7 +319,7 @@ jobs:
       - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.0.18-custom-icons-candidate-mpp
+          name: lit-18.45.1-0.0.19-tracking-ads-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14
@@ -300,7 +327,7 @@ jobs:
       - name: Upload candidate source metadata
         uses: actions/upload-artifact@v4
         with:
-          name: 0.0.18-custom-icons-candidate-metadata
+          name: 0.0.19-tracking-ads-candidate-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14

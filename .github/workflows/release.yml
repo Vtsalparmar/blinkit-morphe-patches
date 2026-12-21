@@ -261,7 +261,7 @@ jobs:
       - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.0.10-amoled-history-candidate-mpp
+          name: lit-18.45.1-0.0.10-amoled-address-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14

@@ -75,5 +75,11 @@ final class AmoledPalette {
             default:return stock;
         }
     }
+    // The exact corner_round_bg view uses the background.quaternary theme role.
+    static int addressSurface(int stock,boolean enabled,boolean dark,boolean canvas){
+        if(!enabled||!dark)return stock;
+        if(canvas&&neutral(stock))return BLACK;
+        return historySurface(stock,true,true);
+    }
     static long packed(int argb){return ((long)argb & 0xffffffffL)<<32;}
 }

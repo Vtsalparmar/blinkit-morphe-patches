@@ -29,6 +29,11 @@ public final class AmoledTheme {
         try{return Native.mode!=null&&isDark(Native.mode.get(null));}
         catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
     }
+    public static void attachAddressPicker(Object fragment,android.view.View root){
+        if(!active||root==null||fragment==null||
+            !"com.blinkit.consumerapp.ui.screens.address.searchAddress.view.SearchAddressBottomSheet".equals(fragment.getClass().getName()))return;
+        OrderHistoryAppearance.attachAddress(root);
+    }
     public static int navBackground(int stock){
         return darkActive()&&(AmoledPalette.neutral(stock)||stock==AmoledPalette.BLACK) ? 0xff080808 : stock;
     }

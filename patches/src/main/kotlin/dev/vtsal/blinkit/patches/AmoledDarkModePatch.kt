@@ -19,6 +19,9 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 private const val HELPER = "Ldev/vtsal/blinkit/extension/AmoledTheme;"
 private const val COLOR = "Landroidx/compose/ui/graphics/u;"
 private const val SPEC = "Lcom/blinkit/blink/config/core/color/spec/d;"
+private object AddressPickerLifecycle : Fingerprint(
+    definingClass = "Lcom/blinkit/consumerapp/ui/base/ViewBindingBottomSheetFragment;",
+    name = "l3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V")
 private object AmoledStartup : Fingerprint(
     definingClass = "Lcom/blinkit/BlinkitApplication;",
     name = "f", parameters = emptyList(), returnType = "V")
@@ -115,6 +118,12 @@ val amoledDarkMode = patch(
     extendWith("extensions/extension.mpe")
     execute {
         refineHeaderAndNav()
+        // Shared lifecycle, but runtime permits only the exact native address picker.
+        val address=AddressPickerLifecycle.method
+        val addressCode=checkNotNull(address.implementation).instructions.toList()
+        check(address.accessFlags==17 && address.implementation?.registerCount==3)
+        check(addressCode.map { it.opcode }==listOf(Opcode.INVOKE_VIRTUAL,Opcode.INVOKE_SUPER,Opcode.INVOKE_VIRTUAL,Opcode.RETURN_VOID))
+        address.addInstructions(0,"invoke-static {p0, p1}, $HELPER->attachAddressPicker(Ljava/lang/Object;Landroid/view/View;)V")
         val native = NativeThemeColor.method
         val code = checkNotNull(native.implementation).instructions.toList()
         check(native.accessFlags == 25 && native.implementation?.registerCount == 2)

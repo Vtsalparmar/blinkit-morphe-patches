@@ -47,6 +47,13 @@ public final class AmoledPaletteTest {
         }
         for(int untouched:new int[]{0xff327d14,0xfff8cb46,0xff005b60,0xffe6fff0,0xffffffff,0x80202027,0xff292929,0xff000000})
             equal(untouched,AmoledPalette.historySurface(untouched,true,true));
+        equal(AmoledPalette.BLACK,AmoledPalette.addressSurface(0xff202027,true,true,true));
+        equal(AmoledPalette.SURFACE,AmoledPalette.addressSurface(0xff202027,true,true,false));
+        equal(0xff202027,AmoledPalette.addressSurface(0xff202027,true,false,true));
+        equal(0xff202027,AmoledPalette.addressSurface(0xff202027,false,true,true));
+        equal(0xff327d14,AmoledPalette.addressSurface(0xff327d14,true,true,true));
+        equal(0x8017171c,AmoledPalette.addressSurface(0x8017171c,true,true,true));
+        equal(0xff000000,AmoledPalette.addressSurface(0xff000000,true,true,true));
         System.out.println("AMOLED semantic roles, default-off, light mode, opacity, accent and packing policies passed");
     }
 }

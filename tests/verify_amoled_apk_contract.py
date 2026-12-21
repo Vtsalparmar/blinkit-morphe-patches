@@ -80,6 +80,8 @@ if __name__ == "__main__":
     variant=sys.argv[2]
     wanted={
         "Lcom/blinkit/BlinkitApplication;",
+        "Lcom/blinkit/consumerapp/ui/base/ViewBindingBottomSheetFragment;",
+        "Lcom/blinkit/consumerapp/ui/screens/address/searchAddress/view/SearchAddressBottomSheet;",
         "Lcom/zomato/ui/atomiclib/utils/"+("u0" if variant=="lit" else "v0")+";",
         "Lcom/zomato/ui/atomiclib/utils/g;",
         "Lcom/blinkit/blink/config/compose/theme/context/a;",
@@ -130,4 +132,12 @@ if __name__ == "__main__":
     assert compose[0][0]==0x6e and compose[0][2][:2]==("Ljava/lang/Object;","getClass")
     assert any(x[0]==0x62 and x[2]==(mode,"DARK",mode) for x in compose)
     assert any(x[0]==0x70 and x[2]==(color,"<init>","V",["J"]) for x in compose)
+    sheet="Lcom/blinkit/consumerapp/ui/base/ViewBindingBottomSheetFragment;"
+    picker="Lcom/blinkit/consumerapp/ui/screens/address/searchAddress/view/SearchAddressBottomSheet;"
+    assert defined[picker][0]["super"]=="Lcom/blinkit/consumerapp/ui/base/BaseBottomSheetFragment;"
+    lifecycle=check_method(sheet,"l3","V",["Landroid/view/View;","Landroid/os/Bundle;"],17,3)
+    assert [op[0] for op in lifecycle]==[0x6e,0x6f,0x6e,0x0e]
+    assert lifecycle[0][2][:2]==("Ljava/lang/Object;","getClass")
+    assert lifecycle[2][2]==(sheet,"T3","V",[])
+    print(f"{variant}: address picker lifecycle verified.")
     print(f"{variant}: exact native color, Compose token/appearance/opacity, boxed color and early startup contracts verified.")

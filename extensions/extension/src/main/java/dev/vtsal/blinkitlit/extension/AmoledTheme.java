@@ -34,6 +34,16 @@ public final class AmoledTheme {
             !"com.blinkit.consumerapp.ui.screens.address.searchAddress.view.SearchAddressBottomSheet".equals(fragment.getClass().getName()))return;
         OrderHistoryAppearance.attachAddress(root);
     }
+    private static int feed(int color){
+        if(!active)return color;
+        int result=AmoledPalette.feedSurface(color);
+        return result!=color&&darkActive()?result:color;
+    }
+    public static void panel(android.view.View view,int color){
+        view.setBackgroundColor(view instanceof android.widget.ImageView||view instanceof android.widget.Button?color:feed(color));
+    }
+    public static void panelShape(android.graphics.drawable.GradientDrawable shape,int color){shape.setColor(feed(color));}
+    public static void sectionPaint(android.graphics.Paint paint,int color){paint.setColor(feed(color));}
     public static int navBackground(int stock){
         return darkActive()&&(AmoledPalette.neutral(stock)||stock==AmoledPalette.BLACK) ? 0xff080808 : stock;
     }

@@ -18,7 +18,7 @@ assert glow.count("drawContent.invoke(draw)")==1
 assert 'getField("a").get(null)' in glow
 assert "Paint.Style.STROKE" in glow and "measure.setPath(orbit,true)" in glow
 assert "v.getOverlay().remove(halo)" not in glow
-assert "now-lastComposeDraw>90" in glow
+assert "now-lastComposeDraw>1000" in glow
 assert "ValueAnimator.areAnimatorsEnabled()" in glow
 assert "CartPillGlow.bindLegacy(view)" in cart
 assert "snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot)" in cart
@@ -53,7 +53,7 @@ assert "FLOW_MS=4200L" in glow and "measure.getPosTan" in glow
 assert "w*1.62f,h*.46f" in glow and "matrix.setTranslate(-t*w*1.62f,-t*h*.46f)" in glow
 assert "Bitmap.createBitmap" not in glow
 assert "postFrameCallbackDelayed" in glow and "FRAME_DELAY_MS=24L" in glow
-assert "now-lastComposeDraw>90||!flowEnabled()" in glow
+assert "now-lastComposeDraw>1000||!flowEnabled()" in glow
 assert "scheduleSelf(tick,now+FRAME_DELAY_MS)" in glow and "bloom.stopFrames()" in glow
 assert "CartPillGlow.resumed(a)" in cart and "CartPillGlow.paused(a)" in cart
 assert "foreground.get()!=null&&LiveCartValue.glowEnabled()&&ValueAnimator.areAnimatorsEnabled()" in glow

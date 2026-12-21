@@ -285,8 +285,8 @@ final class LocalCartStrip {
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             images.clear();pictures.removeAllViews();shown=Collections.emptyList();
         }
-        @Override protected void onDraw(Canvas c){
-            super.onDraw(c);
+        @Override protected void dispatchDraw(Canvas c){
+            super.dispatchDraw(c);
             if(!isAttachedToWindow()||!isShown()||!activity.hasWindowFocus()||!LiveCartValue.glowEnabled())return;
             int save=c.save();
             try{c.translate(pill.getLeft(),pill.getTop());CartPillGlow.drawLocal(c,pill);}

@@ -81,5 +81,10 @@ final class AmoledPalette {
         if(canvas&&neutral(stock))return BLACK;
         return historySurface(stock,true,true);
     }
+    static int feedSurface(int stock){
+        int r=(stock>>>16)&255,g=(stock>>>8)&255,b=stock&255;
+        if((stock>>>24)==255&&r>=34&&r<=42&&g>=45&&g<=53&&b>=58&&b<=68&&g-r>=7&&b-g>=9)return BLACK;
+        return historySurface(stock,true,true);
+    }
     static long packed(int argb){return ((long)argb & 0xffffffffL)<<32;}
 }

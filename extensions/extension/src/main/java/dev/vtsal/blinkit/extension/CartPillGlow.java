@@ -10,7 +10,7 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.*;
 import java.util.*;
 
-/** Border-only decoration of the exact stock cart pill. Never redraw its content. */
+/** Visual replacement on the exact cart pill. Native gestures and semantics remain attached. */
 public final class CartPillGlow {
     private static final String PREFIX="com.blinkit.commons.ui.ui.snippets.cartStrip.";
     private static final WeakHashMap<View,Legacy> legacy=new WeakHashMap<>();
@@ -66,8 +66,8 @@ public final class CartPillGlow {
     private static final Path interior=new Path();
     private static final PathMeasure measure=new PathMeasure();
     private static final float[] point=new float[2];
-    private static final float[] widths={35,29,23,18,13,9,6,4,2.5f,1.15f};
-    private static final int[] strengths={4,6,9,12,17,23,30,40,65,235};
+    private static final float[] widths={35,29,23,18,13,9,6,4,2.5f,1.4f};
+    private static final int[] strengths={6,8,12,16,20,26,34,46,72,250};
     private static float lastW,lastH,lastD;
     private static boolean lastDark;
     private static LinearGradient spectrum;
@@ -86,9 +86,88 @@ public final class CartPillGlow {
             new float[]{0,.22f,1},Shader.TileMode.CLAMP);
         lastW=w;lastH=h;lastD=d;lastDark=dark;
     }
+    private static final Paint facePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Typeface bold=Typeface.create("sans-serif-medium",Typeface.BOLD);
+    private static final Path thumbClip=new Path();
+    private static final android.widget.ImageView[] thumbs=new android.widget.ImageView[3];
+    private static List<String> boundImages=Collections.emptyList();
+    private static String previousLabel="",amount="",quantity="";
+    private static void bindPictures(List<String> images){
+        if(boundImages.equals(images))return;
+        boundImages=images;
+        android.content.Context context=appContext.get();
+        Arrays.fill(thumbs,null);
+        if(context==null||images.isEmpty())return;
+        try{
+            Object manager=Class.forName("com.bumptech.glide.c").getMethod("d",android.content.Context.class).invoke(null,context);
+            for(int i=0;i<Math.min(3,images.size());i++){
+                android.widget.ImageView image=new android.widget.ImageView(context);
+                image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                image.layout(0,0,112,112);
+                Object request=manager.getClass().getMethod("o",String.class).invoke(manager,images.get(i));
+                request.getClass().getMethod("I",android.widget.ImageView.class).invoke(request,image);
+                thumbs[i]=image;
+            }
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+    }
+    private static void face(Canvas c,float w,float h,float opacity,boolean night){
+        String label=LiveCartValue.localLabel();
+        if(label==null)return;
+        if(!label.equals(previousLabel)){
+            int split=label.indexOf('₹');
+            if(split<1)return;
+            quantity=label.substring(0,split).replace("·","").replace("•","").trim();
+            amount=label.substring(split);previousLabel=label;
+        }
+        bindPictures(LiveCartValue.localImages());
+        Paint ink=facePaint;
+        int save=c.save();
+        try{
+            if(opacity<.999f)c.saveLayerAlpha(0,0,w,h,Math.round(255*opacity));
+            float r=h/2;
+            ink.setStyle(Paint.Style.FILL);ink.setColor(night?0xff070e0c:0xfffafffc);
+            c.drawRoundRect(0,0,w,h,r,r,ink);
+            float split=w*.615f,side=Math.min(h*.49f,w*.145f),left=h*.22f;
+            int n=Math.min(w/h<3.1f?1:3,boundImages.size());
+            float offset=side*.36f;
+            for(int i=n-1;i>=0;i--){
+                android.widget.ImageView img=thumbs[i];
+                if(img==null||img.getDrawable()==null)continue;
+                int layer=c.save();
+                try{
+                    c.translate(left+i*offset,(h-side)/2-i*side*.065f);
+                    thumbClip.rewind();thumbClip.addRoundRect(0,0,side,side,side*.22f,side*.22f,Path.Direction.CW);
+                    c.clipPath(thumbClip);c.drawColor(Color.WHITE);c.scale(side/112f,side/112f);img.draw(c);
+                }finally{c.restoreToCount(layer);}
+            }
+            boolean ready=n>0&&thumbs[0]!=null&&thumbs[0].getDrawable()!=null;
+            float start=ready?left+side+(n-1)*offset+.10f*h:Math.min(h*.42f,w*.14f);
+            float space=split-start-.08f*h;
+            if(space<w*.16f){start=left+side+.06f*h;space=split-start-.06f*h;}
+            int primary=night?0xfff7fffb:0xff102219;
+            ink.setColor(primary);ink.setTypeface(bold);ink.setTextSize(.29f*h);
+            ink.setTextSize(ink.getTextSize()*Math.min(1f,space/Math.max(1,ink.measureText(amount))));
+            c.drawText(amount,start,.485f*h,ink);
+            ink.setTypeface(Typeface.DEFAULT);ink.setColor(night?0xffb9c6bf:0xff45594f);ink.setTextSize(.185f*h);
+            ink.setTextSize(ink.getTextSize()*Math.min(1f,space/Math.max(1,ink.measureText(quantity))));
+            c.drawText(quantity,start,.74f*h,ink);
+            ink.setColor(night?0x30ffffff:0x26000000);ink.setStrokeWidth(Math.max(1f,h*.009f));
+            c.drawLine(split,.28f*h,split,.72f*h,ink);
+            ink.setColor(primary);ink.setTypeface(bold);ink.setTextSize(.205f*h);
+            float available=w-split-.37f*h;
+            ink.setTextSize(ink.getTextSize()*Math.min(1f,available/ink.measureText("View cart")));
+            float x=split+.10f*h;
+            c.drawText("View cart",x,r-(ink.ascent()+ink.descent())*.5f,ink);
+            float arrow=w-.22f*h;
+            ink.setStrokeWidth(h*.024f);ink.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(arrow,r-.052f*h,arrow+.045f*h,r,ink);
+            c.drawLine(arrow,r+.052f*h,arrow+.045f*h,r,ink);
+        }finally{c.restoreToCount(save);}
+    }
     private static void outer(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
         if(!dimensions(w,h,d)||opacity<=0)return;
         geometry(w,h,d,dark);
+        face(c,w,h,opacity,dark);
         float t=flowEnabled()?(SystemClock.uptimeMillis()%FLOW_MS)/(float)FLOW_MS:0f;
         float reach=HALO_DP*d,r=h*.5f;
         int save=c.save();
@@ -169,7 +248,7 @@ public final class CartPillGlow {
         android.view.Choreographer.getInstance().postFrameCallbackDelayed(t->{
             framePending=false;
             long now=SystemClock.uptimeMillis();
-            if(now-lastComposeDraw>90||!flowEnabled())return;
+            if(now-lastComposeDraw>1000||!flowEnabled())return;
             try{stateSet.invoke(frameState,now);}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
         },FRAME_DELAY_MS);
     }

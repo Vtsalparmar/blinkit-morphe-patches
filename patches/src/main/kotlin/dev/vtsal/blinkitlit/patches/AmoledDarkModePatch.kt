@@ -16,6 +16,45 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
+
+private fun panelTarget(ins: com.android.tools.smali.dexlib2.iface.instruction.Instruction, decoration:Boolean): String? {
+    if(ins.opcode!=Opcode.INVOKE_VIRTUAL && ins.opcode!=Opcode.INVOKE_VIRTUAL_RANGE)return null
+    val ref=(ins as? ReferenceInstruction)?.reference as? MethodReference ?: return null
+    if(ref.returnType!="V" || ref.parameterTypes.map{it.toString()}!=listOf("I"))return null
+    return when {
+        ref.definingClass=="Landroid/view/View;"&&ref.name=="setBackgroundColor"->"panel"
+        ref.definingClass=="Landroid/graphics/drawable/GradientDrawable;"&&ref.name=="setColor"->"panelShape"
+        decoration&&ref.definingClass=="Landroid/graphics/Paint;"&&ref.name=="setColor"->"sectionPaint"
+        else->null
+    }
+}
+private object PanelCalls: Fingerprint(custom={method,clazz->
+    (clazz.type.startsWith("Lcom/blinkit/")||clazz.type.startsWith("Lcom/zomato/ui/"))&&method.implementation?.instructions?.any{panelTarget(it,clazz.type.contains("/cornerBackgroundColorDecoration/"))!=null}==true
+})
+private fun patchPanels(){
+    var count=0
+    PanelCalls.matchAll().forEach { match ->
+        val method=match.method
+        val impl=checkNotNull(method.implementation)
+        impl.instructions.toList().forEachIndexed { i,ins ->
+            val name=panelTarget(ins,method.definingClass.contains("/cornerBackgroundColorDecoration/")) ?: return@forEachIndexed
+            val ref=(ins as ReferenceInstruction).reference as MethodReference
+            val target=ImmutableMethodReference(HELPER,name,listOf(ref.definingClass,"I"),"V")
+            val replacement=when(ins){
+                is FiveRegisterInstruction -> BuilderInstruction35c(Opcode.INVOKE_STATIC,ins.registerCount,ins.registerC,ins.registerD,ins.registerE,ins.registerF,ins.registerG,target)
+                is RegisterRangeInstruction -> BuilderInstruction3rc(Opcode.INVOKE_STATIC_RANGE,ins.startRegister,ins.registerCount,target)
+                else -> error("Unexpected panel invoke encoding")
+            }
+            impl.replaceInstruction(i,replacement)
+            count++
+        }
+    }
+    check(count>0)
+}
+
 private const val HELPER = "Ldev/vtsal/blinkitlit/extension/AmoledTheme;"
 private const val COLOR = "Landroidx/compose/ui/graphics/u;"
 private const val SPEC = "Lcom/blinkit/blink/config/core/color/spec/d;"
@@ -174,5 +213,6 @@ val amoledDarkMode = patch(
         check(startup.accessFlags == 17 && startup.implementation?.registerCount == 20)
         check(checkNotNull(startup.implementation).instructions.first().opcode == Opcode.MOVE_OBJECT_FROM16)
         startup.addInstructions(0, "invoke-static/range {p0 .. p0}, $HELPER->install(Landroid/app/Application;)V")
+        patchPanels()
     }
 }

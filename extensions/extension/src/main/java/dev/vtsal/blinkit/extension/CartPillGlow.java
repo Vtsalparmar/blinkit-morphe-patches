@@ -60,14 +60,21 @@ public final class CartPillGlow {
     // Main-thread renderer shared by Compose, native strips and local tab pills.
     // Shader coordinates use the measured pill, never a fixed screenshot size.
     // A bounded, reusable alpha texture in normalized pill coordinates.
-    private static final int W=256,H=96,N=256;
-    private static final Paint rim=new Paint(Paint.FILTER_BITMAP_FLAG);
+    private static final int W=384,H=160,N=512;
+    private static final Paint rim=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
     private static final RectF dest=new RectF();
     private static final int[] pixels=new int[W*H],phase=new int[W*H],rgb=new int[2*N];
     private static final float[] distance=new float[W*H],power=new float[2*N],spread=new float[2*N],fall=new float[1025];
     private static Bitmap texture;
-    private static float lastRatio,angle;
-    private static long lastTime;
+    private static float lastRatio;
+    private static final float[] hues=new float[8],levels=new float[8],widths=new float[8];
+    private static float blend(float[] values,int index){
+        float u=index*(8f/N);
+        int a=(int)u;
+        u-=a;
+        u=u*u*(3-2*u);
+        return values[a]+(values[(a+1)&7]-values[a])*u;
+    }
     private static void geometry(float ratio){
         if(texture==null){
             texture=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
@@ -81,7 +88,12 @@ public final class CartPillGlow {
         for(int j=0,k=0;j<H;j++)for(int i=0;i<W;i++,k++){
             double x=((i+.5)/W-.5)*(ratio+1.5),y=((j+.5)/H-.5)*2.5;
             distance[k]=(float)(Math.hypot(Math.max(0,Math.abs(x)-(ratio-1)*.5),y)-.5);
-            phase[k]=((int)Math.round(Math.atan2(y,x*1.725/ratio)*N/(2*Math.PI)))&255;
+            // Arc length along the nearest straight or curved section.
+            double half=(ratio-1)*.5;
+            double along=x>half?2*half+.5*(Math.PI*.5+Math.atan2(y,x-half)):
+                x< -half?4*half+Math.PI*.5+.5*(Math.PI*.5+Math.atan2(-y,-x-half)):
+                y<0?x+half:3*half+Math.PI*.5-x;
+            phase[k]=(int)Math.round(along*N/(4*half+Math.PI))&(N-1);
         }
     }
     // Color.rgb includes opaque alpha. Replace it with the glow's falloff.
@@ -192,26 +204,24 @@ public final class CartPillGlow {
     }
     private static void border(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
         if(w<=0||h<=0)return;
-        float ratio=Math.max(1,Math.round(w/h*128)/128f);
+        float ratio=Math.max(1,w/h);
         geometry(ratio);
-        long time=SystemClock.uptimeMillis();
-        if(flowEnabled()){
-            float dt=Math.min(80,time-lastTime)*.001f;
-            angle=(angle+dt*(.96f+1.4f*(2*drift(time,7,3300)-1)))%6.2831853f;
-        }
-        lastTime=time;
-        float bloom=flowEnabled()?.75f*drift(time,4,3100)+.25f*drift(time,15,1700):.5f;
+        long time=flowEnabled()?SystemClock.uptimeMillis():0L;
         int[] palette=dark?DARK_HALO:LIGHT_HALO;
+        // Each region evolves locally. No common rotation or synchronized reset.
+        for(int j=0;j<8;j++){
+            float hue=.76f*drift(time,j,2057+167*j)+.24f*drift(time,32+j,4171-163*j);
+            hues[j]=Math.max(0,Math.min(1,.5f+1.55f*(hue-.5f)));
+            levels[j]=drift(time,8+j,1433+157*j);
+            widths[j]=drift(time,16+j,2707-113*j);
+        }
         for(int i=0;i<N;i++){
-            double a=i*2*Math.PI/N-angle;
-            float s=.5f+.5f*(float)Math.cos(a-.65);
-            rgb[i]=tone(palette,.5f+.5f*(float)Math.cos(a));
-            rgb[i+N]=tone(DARK_HALO,.5f+.5f*(float)Math.cos(a+.45));
-            float moving=.24f+.76f*s;
-            spread[i]=320*64/(11+14*moving*(.55f+.45f*bloom)+6*pulse);
-            spread[N+i]=320*64/(11+2*s);
-            power[i]=255*Math.min(.99f,(.48f+.42f*moving+.16f*pulse)*1.12f*(dark?1:.95f));
-            power[N+i]=255*(.21f+.20f*s+.10f*pulse)*(dark?1:.66f);
+            float level=blend(levels,i),width=blend(widths,i);
+            rgb[i]=rgb[i+N]=tone(palette,blend(hues,i));
+            spread[i]=320*64/(12+12*width+5*pulse);
+            spread[N+i]=320*64/(6+2.5f*level);
+            // Identical colour and opacity at distance zero on both sides.
+            power[i]=power[N+i]=255*Math.min(.97f,(.56f+.38f*level+.14f*pulse)*(dark?1:.90f));
         }
         for(int k=0;k<pixels.length;k++){
             float x=distance[k];

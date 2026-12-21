@@ -49,7 +49,7 @@ assert [offset for offset,words in fixture if clip_match((offset,words))]==[499]
 print("Original APK duplicate clip operand fixture passed")
 
 # Diffuse lights share the measured edge and use independent smooth motion.
-assert "FLOW_MS" not in glow and "angle+dt" in glow
+assert "FLOW_MS" not in glow and "angle+dt" not in glow and "blend(hues,i)" in glow
 assert "drift(time" in glow and "texture.setPixels" in glow and "rim.setStrokeWidth" not in glow
 assert glow.count("Bitmap.createBitmap")==1 and "if(texture==null)" in glow
 assert "postFrameCallbackDelayed" in glow and "FRAME_DELAY_MS=24L" in glow
@@ -115,4 +115,6 @@ for package in ("blinkit", "blinkitlit"):
             }
         }""")
         subprocess.run(["java",str(test)],check=True)
+    assert "power[i]=power[N+i]=" in code and "rgb[i]=rgb[i+N]=" in code
+    assert "Math.cos(" not in code and "blend(widths,i)" in code
 print("Both cart renderers preserved all 256 alpha levels across dark and light palettes")

@@ -91,7 +91,8 @@ public final class CartPillGlow {
     private static final Path thumbClip=new Path();
     private static final android.widget.ImageView[] thumbs=new android.widget.ImageView[3];
     private static List<String> boundImages=Collections.emptyList();
-    private static String previousLabel="",amount="",quantity="";
+    private static String previousLabel="";
+    private static long lastValidAt;
     private static void bindPictures(List<String> images){
         if(boundImages.equals(images))return;
         boundImages=images;
@@ -112,14 +113,15 @@ public final class CartPillGlow {
     }
     private static void face(Canvas c,float w,float h,float opacity,boolean night){
         String label=LiveCartValue.localLabel();
-        if(label==null)return;
-        if(!label.equals(previousLabel)){
-            int split=label.indexOf('₹');
-            if(split<1)return;
-            quantity=label.substring(0,split).replace("·","").replace("•","").trim();
-            amount=label.substring(split);previousLabel=label;
+        long now=SystemClock.uptimeMillis();
+        if(label!=null){
+            previousLabel=label;
+            lastValidAt=now;
+            if(!boundImages.equals(LiveCartValue.localImages())) bindPictures(LiveCartValue.localImages());
+        }else if(now-lastValidAt>750){
+            previousLabel="";
+            bindPictures(Collections.emptyList());
         }
-        bindPictures(LiveCartValue.localImages());
         Paint ink=facePaint;
         int save=c.save();
         try{
@@ -127,9 +129,9 @@ public final class CartPillGlow {
             float r=h/2;
             ink.setStyle(Paint.Style.FILL);ink.setColor(night?0xff070e0c:0xfffafffc);
             c.drawRoundRect(0,0,w,h,r,r,ink);
-            float split=w*.615f,side=Math.min(h*.49f,w*.145f),left=h*.22f;
-            int n=Math.min(w/h<3.1f?1:3,boundImages.size());
-            float offset=side*.36f;
+            float side=Math.min(.62f*h,w*.185f),left=.15f*h;
+            int n=Math.min(w/h>=3.8f?2:1,boundImages.size());
+            float offset=side*.32f;
             for(int i=n-1;i>=0;i--){
                 android.widget.ImageView img=thumbs[i];
                 if(img==null||img.getDrawable()==null)continue;
@@ -141,24 +143,18 @@ public final class CartPillGlow {
                 }finally{c.restoreToCount(layer);}
             }
             boolean ready=n>0&&thumbs[0]!=null&&thumbs[0].getDrawable()!=null;
-            float start=ready?left+side+(n-1)*offset+.10f*h:Math.min(h*.42f,w*.14f);
-            float space=split-start-.08f*h;
-            if(space<w*.16f){start=left+side+.06f*h;space=split-start-.06f*h;}
-            int primary=night?0xfff7fffb:0xff102219;
-            ink.setColor(primary);ink.setTypeface(bold);ink.setTextSize(.29f*h);
-            ink.setTextSize(ink.getTextSize()*Math.min(1f,space/Math.max(1,ink.measureText(amount))));
-            c.drawText(amount,start,.485f*h,ink);
-            ink.setTypeface(Typeface.DEFAULT);ink.setColor(night?0xffb9c6bf:0xff45594f);ink.setTextSize(.185f*h);
-            ink.setTextSize(ink.getTextSize()*Math.min(1f,space/Math.max(1,ink.measureText(quantity))));
-            c.drawText(quantity,start,.74f*h,ink);
-            ink.setColor(night?0x30ffffff:0x26000000);ink.setStrokeWidth(Math.max(1f,h*.009f));
-            c.drawLine(split,.28f*h,split,.72f*h,ink);
-            ink.setColor(primary);ink.setTypeface(bold);ink.setTextSize(.205f*h);
-            float available=w-split-.37f*h;
-            ink.setTextSize(ink.getTextSize()*Math.min(1f,available/ink.measureText("View cart")));
-            float x=split+.10f*h;
-            c.drawText("View cart",x,r-(ink.ascent()+ink.descent())*.5f,ink);
-            float arrow=w-.22f*h;
+            float start=ready?left+side+(n-1)*offset+.17f*h:.29f*h;
+            float space=Math.max(1,w-start-.61f*h);
+            ink.setColor(night?0xfff7fffb:0xff102219);
+            ink.setTypeface(bold);
+            ink.setTextSize(.30f*h);
+            ink.setTextSize(ink.getTextSize()*Math.min(1f,space/ink.measureText("View cart")));
+            c.drawText("View cart",start,previousLabel.isEmpty()?r-(ink.ascent()+ink.descent())*.5f:.465f*h,ink);
+            ink.setTypeface(Typeface.DEFAULT);
+            ink.setTextSize(.215f*h);
+            ink.setTextSize(ink.getTextSize()*Math.min(1f,space/Math.max(1,ink.measureText(previousLabel))));
+            c.drawText(previousLabel,start,.755f*h,ink);
+            float arrow=w-.36f*h;
             ink.setStrokeWidth(h*.024f);ink.setStrokeCap(Paint.Cap.ROUND);
             c.drawLine(arrow,r-.052f*h,arrow+.045f*h,r,ink);
             c.drawLine(arrow,r+.052f*h,arrow+.045f*h,r,ink);
@@ -166,8 +162,11 @@ public final class CartPillGlow {
     }
     private static void outer(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
         if(!dimensions(w,h,d)||opacity<=0)return;
-        geometry(w,h,d,dark);
         face(c,w,h,opacity,dark);
+        border(c,w,h,d,pulse,opacity,dark);
+    }
+    private static void border(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
+        geometry(w,h,d,dark);
         float t=flowEnabled()?(SystemClock.uptimeMillis()%FLOW_MS)/(float)FLOW_MS:0f;
         float reach=HALO_DP*d,r=h*.5f;
         int save=c.save();
@@ -216,20 +215,30 @@ public final class CartPillGlow {
             switch(method.getName()){
                 case "invoke":
                     Object draw=args[0];
-                    drawContent.invoke(draw);
+                    boolean painted=false;
                     try{
                         if(!LiveCartValue.glowEnabled()||InsightsNavigation.coveringStockCart())return unit;
                         stateGet.invoke(frameState);
                         long packed=((Number)scopeSize.invoke(draw)).longValue();
                         float w=Float.intBitsToFloat((int)(packed>>>32)),h=Float.intBitsToFloat((int)packed);
                         float d=((Number)density.invoke(draw)).floatValue();
-                        if(!dimensions(w,h,d))return unit;
+                        if(!(w>0&&h>0&&d>0)||h>104*d)return unit;
+                        
                         Canvas c=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(draw)));
                         long now=SystemClock.uptimeMillis();lastComposeDraw=now;LiveCartValue.composePillDrawn();
-                        outer(c,w,h,d,pulse(now),1f,dark());
+                        if(dimensions(w,h,d))outer(c,w,h,d,pulse(now),1f,dark());
+                        else {
+                            float fullH=Math.max(h,42*d),fullW=Math.max(w,fullH*3.3f);
+                            int save=c.save();
+                            try{
+                                c.scale(w/fullW,h/fullH);
+                                outer(c,fullW,fullH,d,pulse(now),1f,dark());
+                            }finally{c.restoreToCount(save);}
+                        }
+                        painted=true;
                         composeReport("External halo drawn");
                         if(flowEnabled())requestFrame();
-                    }catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Outer draw failed: "+e.getClass().getSimpleName());}
+                    }catch(ReflectiveOperationException|RuntimeException|LinkageError e){composeReport("Outer draw failed: "+e.getClass().getSimpleName());}finally{if(!painted)drawContent.invoke(draw);}
                     return unit;
                 case "hashCode":return System.identityHashCode(proxy);
                 case "equals":return args!=null&&args.length==1&&proxy==args[0];
@@ -296,7 +305,7 @@ public final class CartPillGlow {
         void attach(View v){if(tree!=null&&tree.isAlive())return;tree=v.getViewTreeObserver();tree.addOnPreDrawListener(this);}
         boolean visible(){
             View v=pill.get(),l=label.get();
-            if(v==null||l==null||!LiveCartValue.glowEnabled()||InsightsNavigation.coveringStockCart()||!v.isAttachedToWindow()||!l.isShown()||!v.isShown()||v.getWindowVisibility()!=View.VISIBLE||!v.getGlobalVisibleRect(visibleRect))return false;
+            if(v==null||!LiveCartValue.glowEnabled()||InsightsNavigation.coveringStockCart()||!v.isAttachedToWindow()||!v.isShown()||v.getWindowVisibility()!=View.VISIBLE||!v.getGlobalVisibleRect(visibleRect))return false;
             if(!dimensions(v.getWidth(),v.getHeight(),v.getResources().getDisplayMetrics().density))return false;
             for(View a=v;a!=null;a=a.getParent() instanceof View?(View)a.getParent():null)if(a.getAlpha()<.03f)return false;
             try{Object text=l.getClass().getMethod("getText").invoke(l);return text instanceof CharSequence&&CartValuePolicy.count(text.toString())>0;}
@@ -350,10 +359,27 @@ public final class CartPillGlow {
                 bloom.setBounds(x-pad,y-pad,x+v.getWidth()+pad,y+v.getHeight()+pad);
             if(animating(SystemClock.uptimeMillis()))bloom.invalidateSelf();
         }
+        final Drawable skin=new Drawable(){
+            @Override public void draw(Canvas c){
+                View v=pill.get();
+                if(v!=null&&LiveCartValue.glowEnabled()&&v.getHeight()>0&&v.getWidth()>0)
+                    face(c,v.getWidth(),v.getHeight(),1f,SettingsStyle.dark(v.getContext()));
+            }
+            @Override public void setAlpha(int a){}
+            @Override public void setColorFilter(ColorFilter f){}
+            @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+        };
+        boolean mounted;
         void update(){
             View v=pill.get();if(v==null){removeBloom();return;}
             try{
                 boolean show=visible();
+                boolean want=LiveCartValue.glowEnabled()&&v.isAttachedToWindow();
+                if(want!=mounted){
+                    if(want)v.getOverlay().add(skin);else v.getOverlay().remove(skin);
+                    mounted=want;
+                }
+                if(mounted)skin.setBounds(0,0,v.getWidth(),v.getHeight());
                 if(!show){if(haloHost.get()!=null){removeBloom();legacyReport("Pill hidden");}}
                 else updateBloom(v);
             }catch(RuntimeException ignored){}
@@ -362,13 +388,13 @@ public final class CartPillGlow {
         @Override public void onViewAttachedToWindow(View v){attach(v);update();}
         @Override public void onViewDetachedFromWindow(View v){
             if(tree!=null&&tree.isAlive())tree.removeOnPreDrawListener(this);
-            tree=null;removeBloom();
+            tree=null;removeBloom();v.getOverlay().remove(skin);mounted=false;
         }
     }
     private static final class OuterHalo extends Drawable{
         final Legacy watch;
         private final Runnable tick=()->{
-            if(flowEnabled()&&watchVisible())invalidateSelf();
+            if(flowEnabled()&&watchVisible()){invalidateSelf();watch.skin.invalidateSelf();}
         };
         OuterHalo(Legacy watch){this.watch=watch;}
         private boolean watchVisible(){View h=watch.haloHost.get();return h!=null&&h.isAttachedToWindow()&&watch.visible();}
@@ -386,7 +412,7 @@ public final class CartPillGlow {
             float d=v.getResources().getDisplayMetrics().density;
             long now=SystemClock.uptimeMillis();
             int save=c.save();
-            try{c.translate(x,y);outer(c,v.getWidth(),v.getHeight(),d,pulse(now),alpha,SettingsStyle.dark(v.getContext()));}
+            try{c.translate(x,y);border(c,v.getWidth(),v.getHeight(),d,pulse(now),alpha,SettingsStyle.dark(v.getContext()));}
             finally{c.restoreToCount(save);}
             legacyReport("Outer halo drawn");
             stopFrames();

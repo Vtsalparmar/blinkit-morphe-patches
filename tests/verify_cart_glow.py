@@ -88,3 +88,6 @@ assert 'return "Order Again".equalsIgnoreCase(name)' in local
 assert "historyBindings" in local and "if(existing!=null)existing.dispose()" in local
 assert "Cart pill mounted" in local and "Waiting for visible selected history tab" in local
 print("Seamless edge feather and native controller-based Order Again cart guards passed")
+
+assert 'c.drawText(previousLabel,start' in glow and 'c.drawText(amount,' not in glow
+assert 'finally{if(!painted)drawContent.invoke(draw);}' in glow and 'v.getOverlay().add(skin)' in glow

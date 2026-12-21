@@ -227,7 +227,12 @@ public final class CartPillGlow {
             float x=distance[k];
             int i=phase[k]+(x<0?N:0);
             int f=Math.min(1024,(int)(Math.abs(x)*spread[i]));
-            pixels[k]=glowPixel(rgb[i],(int)(power[i]*fall[f]));
+            float fade=power[i]*fall[f];
+            if(x>.5f){
+                float u=Math.min(1,(x-.5f)*4.5f);
+                fade*=1-u*u*(3-2*u);
+            }
+            pixels[k]=glowPixel(rgb[i],(int)fade);
         }
         texture.setPixels(pixels,0,W,0,0,W,H);
         float pad=.75f*h;

@@ -100,7 +100,7 @@ import re, tempfile, subprocess
 from pathlib import Path
 for package in ("blinkit", "blinkitlit"):
     code = Path(f"extensions/extension/src/main/java/dev/vtsal/{package}/extension/CartPillGlow.java").read_text()
-    assert "pixels[k]=glowPixel(rgb[i],(int)(power[i]*fall[f]));" in code
+    assert "pixels[k]=glowPixel(rgb[i],(int)fade);" in code
     method = re.search(r"private static int glowPixel\([^}]+}", code).group()
     with tempfile.TemporaryDirectory() as folder:
         test = Path(folder)/"GlowPixelTest.java"

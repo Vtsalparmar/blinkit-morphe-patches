@@ -103,6 +103,7 @@ public final class LiveCartValue {
         });
     }
     static boolean glowEnabled(){return enabled();}
+    static long localQuantity(){return latest.quantity;}
     static String localLabel(){Snapshot s=latest;return enabled()&&s.amount!=null&&s.quantity>0?CartValuePolicy.label(s.quantity+(s.quantity==1?" item":" items"),s.amount):null;}
     static List<String> localImages(){return enabled()?latest.images:java.util.Collections.emptyList();}
     private static boolean enabled(){return RuntimePreferences.enabled("cart_value");}

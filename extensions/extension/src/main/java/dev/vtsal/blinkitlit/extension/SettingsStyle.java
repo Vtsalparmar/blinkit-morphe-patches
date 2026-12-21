@@ -17,6 +17,11 @@ final class SettingsStyle {
     // Read the verified Blinkit preference helpers without changing the user's theme.
     // For System Default use system configuration; explicit choices use the app preference.
     static boolean dark(Context c){
+        if(c instanceof PatchSettingsActivity){
+            Boolean night=AmoledTheme.currentNight();
+            if(night!=null)return night;
+            return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+        }
         try {
             Class<?> appearance=Class.forName("org.chromium.support_lib_boundary.util.b");
             boolean follow=Boolean.TRUE.equals(appearance.getMethod("b0").invoke(null));

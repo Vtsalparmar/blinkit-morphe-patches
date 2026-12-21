@@ -24,6 +24,17 @@ public final class AmoledTheme {
         try{return Class.forName(type).getField(name);}
         catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
     }
+    static Boolean currentNight(){
+        try{
+            Object mode=Native.mode==null?null:Native.mode.get(null);
+            if(mode instanceof Enum){
+                String name=((Enum<?>)mode).name();
+                if("LIGHT".equals(name))return Boolean.FALSE;
+                if("DARK".equals(name))return Boolean.TRUE;
+            }
+        }catch(IllegalAccessException|RuntimeException|LinkageError ignored){}
+        return null;
+    }
     static boolean darkActive(){
         if(!active)return false;
         try{return Native.mode!=null&&isDark(Native.mode.get(null));}

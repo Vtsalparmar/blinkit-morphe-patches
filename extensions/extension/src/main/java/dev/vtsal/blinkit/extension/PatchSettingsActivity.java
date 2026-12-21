@@ -27,6 +27,8 @@ public final class PatchSettingsActivity extends Activity {
         setTheme(renderedDark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(b);
         CommunityTransitions.configure(this);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(SettingsStyle.background(this)));
+        if(Build.VERSION.SDK_INT>=29)getWindow().getDecorView().setForceDarkAllowed(false);
         try { applied=getPackageManager().getApplicationInfo(getPackageName(),PackageManager.GET_META_DATA).metaData; }
         catch(PackageManager.NameNotFoundException ignored){}
         render();
@@ -86,7 +88,7 @@ public final class PatchSettingsActivity extends Activity {
             }
         }
         createCard(24);
-        addLinkRow("vts:) patches","morphe blinkit 0.0.16",SettingsGlyph.REPOSITORY,
+        addLinkRow("vts:) patches","morphe blinkit 0.0.17",SettingsGlyph.REPOSITORY,
             SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
         addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
             renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");

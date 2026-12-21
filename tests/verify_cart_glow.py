@@ -118,3 +118,10 @@ for package in ("blinkit", "blinkitlit"):
     assert "power[i]=power[N+i]=" in code and "rgb[i]=rgb[i+N]=" in code
     assert "Math.cos(" not in code and "blend(widths,i)" in code
 print("Both cart renderers preserved all 256 alpha levels across dark and light palettes")
+
+for folder in [base,Path(str(base).replace("/blinkit/","/blinkitlit/"))]:
+    code=(folder/"CartPillGlow.java").read_text()
+    assert "AmoledTheme.currentNight()" in (folder/"SettingsStyle.java").read_text()
+
+    assert "quantity<lastQuantity" in code and "pictures(c,w,h,oldThumbs)" in code
+    assert "c.drawText(outgoingLabel" in code and "prior.indexOf(images.get(i))" in code

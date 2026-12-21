@@ -129,6 +129,8 @@ public final class CartPillGlow {
     private static long lastValidAt;
     private static void bindPictures(List<String> images){
         if(boundImages.equals(images))return;
+        List<String> prior=boundImages;
+        android.widget.ImageView[] cached=thumbs.clone();
         boundImages=images;
         android.content.Context context=appContext.get();
         Arrays.fill(thumbs,null);
@@ -136,6 +138,10 @@ public final class CartPillGlow {
         try{
             Object manager=Class.forName("com.bumptech.glide.c").getMethod("d",android.content.Context.class).invoke(null,context);
             for(int i=0;i<Math.min(4,images.size());i++){
+                int index=prior.indexOf(images.get(i));
+                if(index>=0&&index<cached.length&&cached[index]!=null&&cached[index].getDrawable()!=null){
+                    thumbs[i]=cached[index];continue;
+                }
                 android.widget.ImageView image=new android.widget.ImageView(context);
                 image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                 image.layout(0,0,112,112);
@@ -145,32 +151,18 @@ public final class CartPillGlow {
             }
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
     }
-    private static void face(Canvas c,float w,float h,float opacity,boolean night){
-        String label=LiveCartValue.localLabel();
-        long now=SystemClock.uptimeMillis();
-        if(label!=null){
-            previousLabel=label;
-            lastValidAt=now;
-            if(!boundImages.equals(LiveCartValue.localImages())) bindPictures(LiveCartValue.localImages());
-        }else if(now-lastValidAt>750){
-            previousLabel="";
-            bindPictures(Collections.emptyList());
-        }
-        Paint ink=facePaint;
-        int save=c.save();
-        try{
-            if(opacity<.999f)c.saveLayerAlpha(0,0,w,h,Math.round(255*opacity));
-            float r=h/2;
-            ink.setStyle(Paint.Style.FILL);ink.setColor(night?0xff08110c:0xff008700);
-            c.drawRoundRect(0,0,w,h,r,r,ink);
+    private static final android.widget.ImageView[] oldThumbs=new android.widget.ImageView[4];
+    private static long lastQuantity,removedAt;
+    private static String outgoingLabel="";
+    private static float pictures(Canvas c,float w,float h,android.widget.ImageView[] group){
             int n=0;
-            for(android.widget.ImageView t:thumbs)if(t!=null&&t.getDrawable()!=null)n++;
+            for(android.widget.ImageView t:group)if(t!=null&&t.getDrawable()!=null)n++;
             int cols=n==4?2:n,rows=n==4?2:1;
             float left=h*(rows==2?.27f:.17f),gap=.035f*h;
             float side=Math.min(h*(n==4?.34f:n==3?.39f:n==2?.48f:.62f),w*.31f/Math.max(1,cols)-gap);
             float offset=side+gap;
             int slot=0;
-            for(android.widget.ImageView img:thumbs){
+            for(android.widget.ImageView img:group){
                 if(img==null||img.getDrawable()==null)continue;
                 int i=slot++;
                 int layer=c.save();
@@ -180,7 +172,57 @@ public final class CartPillGlow {
                     c.clipPath(thumbClip);c.drawColor(Color.WHITE);c.scale(side/112f,side/112f);img.draw(c);
                 }finally{c.restoreToCount(layer);}
             }
-            float start=n>0?left+side+(cols-1)*offset+.13f*h:.29f*h;
+            return n>0?left+side+(cols-1)*offset+.13f*h:.29f*h;
+    }
+    private static void face(Canvas c,float w,float h,float opacity,boolean night){
+        String label=LiveCartValue.localLabel();
+        long now=SystemClock.uptimeMillis();
+        if(label!=null){
+            long quantity=LiveCartValue.localQuantity();
+            if(quantity!=lastQuantity){
+                if(quantity>0&&quantity<lastQuantity&&now-lastValidAt<750&&flowEnabled()){
+                    removedAt=now;
+                    outgoingLabel=previousLabel;
+                    System.arraycopy(thumbs,0,oldThumbs,0,thumbs.length);
+                }else{removedAt=0;Arrays.fill(oldThumbs,null);}
+                lastQuantity=quantity;
+            }
+            previousLabel=label;
+            lastValidAt=now;
+            if(!boundImages.equals(LiveCartValue.localImages())) bindPictures(LiveCartValue.localImages());
+        }else if(now-lastValidAt>750){
+            previousLabel="";lastQuantity=0;
+            bindPictures(Collections.emptyList());
+        }
+        Paint ink=facePaint;
+        int save=c.save();
+        try{
+            if(opacity<.999f)c.saveLayerAlpha(0,0,w,h,Math.round(255*opacity));
+            float r=h/2;
+            ink.setStyle(Paint.Style.FILL);ink.setColor(night?0xff08110c:0xff008700);
+            c.drawRoundRect(0,0,w,h,r,r,ink);
+            float progress=removedAt==0?1f:Math.min(1f,(now-removedAt)/340f);
+            if(!flowEnabled())progress=1f;
+            progress=progress*progress*(3-2*progress);
+            float start;
+            if(progress<1f){
+                int outgoing=c.saveLayerAlpha(0,0,w,h,Math.round(255*(1-progress)));
+                float from;
+                try{
+                    c.translate(0,-.14f*h*progress);
+                    from=pictures(c,w,h,oldThumbs);
+                }finally{c.restoreToCount(outgoing);}
+                int incoming=c.saveLayerAlpha(0,0,w,h,Math.round(255*progress));
+                float to;
+                try{
+                    c.translate(0,.14f*h*(1-progress));
+                    to=pictures(c,w,h,thumbs);
+                }finally{c.restoreToCount(incoming);}
+                start=from+(to-from)*progress;
+            }else{
+                if(removedAt!=0){removedAt=0;Arrays.fill(oldThumbs,null);}
+                start=pictures(c,w,h,thumbs);
+            }
             float space=Math.max(1,w-start-.61f*h);
             ink.setColor(Color.WHITE);
             ink.setTypeface(bold);
@@ -190,7 +232,16 @@ public final class CartPillGlow {
             ink.setTypeface(Typeface.DEFAULT);
             ink.setTextSize(.215f*h);
             ink.setTextSize(ink.getTextSize()*Math.min(1f,space/Math.max(1,ink.measureText(previousLabel))));
-            c.drawText(previousLabel,start,.755f*h,ink);
+            if(progress<1f){
+                int clip=c.save();
+                try{
+                    c.clipRect(start,.505f*h,start+space,.87f*h);
+                    ink.setAlpha(Math.round(255*(1-progress)));
+                    c.drawText(outgoingLabel,start,(.755f-.24f*progress)*h,ink);
+                    ink.setAlpha(Math.round(255*progress));
+                    c.drawText(previousLabel,start,(.755f+.24f*(1-progress))*h,ink);
+                }finally{ink.setAlpha(255);c.restoreToCount(clip);}
+            }else c.drawText(previousLabel,start,.755f*h,ink);
             float arrow=w-.36f*h;
             ink.setStrokeWidth(h*.024f);ink.setStrokeCap(Paint.Cap.ROUND);
             c.drawLine(arrow,r-.052f*h,arrow+.045f*h,r,ink);

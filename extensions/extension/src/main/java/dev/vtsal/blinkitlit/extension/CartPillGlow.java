@@ -14,8 +14,8 @@ import java.util.*;
 public final class CartPillGlow {
     private static final String PREFIX="com.blinkit.commons.ui.ui.snippets.cartStrip.";
     private static final WeakHashMap<View,Legacy> legacy=new WeakHashMap<>();
-    private static final long PULSE_MS=520;
-    private static final float HALO_DP=24f;
+    private static final long PULSE_MS=1800;
+    private static final float HALO_DP=48f;
     private static final long seed=new Random().nextLong();
     private static final long FRAME_DELAY_MS=24L;
     private static WeakReference<android.app.Activity> foreground=new WeakReference<>(null);
@@ -31,8 +31,8 @@ public final class CartPillGlow {
     }
     private static boolean flowEnabled(){return foreground.get()!=null&&LiveCartValue.glowEnabled()&&ValueAnimator.areAnimatorsEnabled();}
     private static WeakReference<android.content.Context> appContext=new WeakReference<>(null);
-    private static final int[] LIGHT_HALO={0xffc4a300,0xff12a94b,0xff00aaa6,0xff098bdc,0xffc03abb,0xffc4a300};
-    private static final int[] DARK_HALO={0xffffe600,0xff41ff42,0xff00ffc1,0xff16caff,0xffff39de,0xffffe600};
+    private static final int[] LIGHT_HALO={0xff00c696,0xff00b531,0xfff0a700};
+    private static final int[] DARK_HALO={0xff19ffcf,0xff3eff43,0xffffdd26};
     static void install(android.content.Context c){appContext=new WeakReference<>(c.getApplicationContext());}
     private static boolean dark(){android.content.Context c=appContext.get();return c==null||SettingsStyle.dark(c);}
     // Original cart_strip_v3.xml and cart_strip_3d.xml share this exact inner container.
@@ -53,35 +53,44 @@ public final class CartPillGlow {
             try{stateSet.invoke(frameState,changedAt);}catch(ReflectiveOperationException|RuntimeException ignored){}
     }
     private static boolean animating(long now){return changedAt>0&&now>=changedAt&&now-changedAt<PULSE_MS&&flowEnabled();}
-    private static float pulse(long now){return animating(now)?(float)Math.sin(Math.PI*(now-changedAt)/PULSE_MS):0f;}
+    private static float pulse(long now){return animating(now)?Math.min(1f,(float)(1.5*(1-Math.exp(-.015*(now-changedAt)))*Math.exp(-.0013*(now-changedAt)))):0f;}
     private static boolean dimensions(float w,float h,float d){
         return d>0&&Float.isFinite(w)&&Float.isFinite(h)&&h>=24*d&&h<=104*d&&w>=h*1.65f;
     }
     // Main-thread renderer shared by Compose, native strips and local tab pills.
     // Shader coordinates use the measured pill, never a fixed screenshot size.
-    private static final Paint rim=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final Matrix matrix=new Matrix();
-    private static final RectF bounds=new RectF();
-    private static final Path orbit=new Path();
-    private static final PathMeasure measure=new PathMeasure();
-    private static final float[] point=new float[2];
-    private static float lastW,lastH,lastD;
-    private static boolean lastDark;
-    private static final RadialGradient[] lights=new RadialGradient[10];
-    private static void geometry(float w,float h,float d,boolean dark){
-        if(lastW==w&&lastH==h&&lastD==d&&lastDark==dark)return;
-        bounds.set(0,0,w,h);
-        orbit.rewind();orbit.addRoundRect(bounds,h/2,h/2,Path.Direction.CW);
-        measure.setPath(orbit,true);
-        int[] colors=dark?DARK_HALO:LIGHT_HALO;
-        int base=dark?5:0;
-        for(int i=0;i<5;i++){
-            int color=colors[i],rgb=color&0xffffff;
-            if(lights[base+i]==null)lights[base+i]=new RadialGradient(0,0,1,
-                new int[]{color,0xcc000000|rgb,0x58000000|rgb,0x13000000|rgb,rgb},
-                new float[]{0,.2f,.46f,.74f,1},Shader.TileMode.CLAMP);
+    // A bounded, reusable alpha texture in normalized pill coordinates.
+    private static final int W=256,H=96,N=256;
+    private static final Paint rim=new Paint(Paint.FILTER_BITMAP_FLAG);
+    private static final RectF dest=new RectF();
+    private static final int[] pixels=new int[W*H],phase=new int[W*H],rgb=new int[2*N];
+    private static final float[] distance=new float[W*H],power=new float[2*N],spread=new float[2*N],fall=new float[1025];
+    private static Bitmap texture;
+    private static float lastRatio,angle;
+    private static long lastTime;
+    private static void geometry(float ratio){
+        if(texture==null){
+            texture=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
+            for(int i=0;i<fall.length;i++){
+                double z=i/320.;
+                fall[i]=(float)(.75*Math.exp(-z*z)+.25*Math.exp(-4.8*z*z));
+            }
         }
-        lastW=w;lastH=h;lastD=d;lastDark=dark;
+        if(lastRatio==ratio)return;
+        lastRatio=ratio;
+        for(int j=0,k=0;j<H;j++)for(int i=0;i<W;i++,k++){
+            double x=((i+.5)/W-.5)*(ratio+1.5),y=((j+.5)/H-.5)*2.5;
+            distance[k]=(float)(Math.hypot(Math.max(0,Math.abs(x)-(ratio-1)*.5),y)-.5);
+            phase[k]=((int)Math.round(Math.atan2(y,x*1.725/ratio)*N/(2*Math.PI)))&255;
+        }
+    }
+    private static int tone(int[] palette,float value){
+        float t=Math.max(0,Math.min(2,value*2));
+        int i=t<1?0:1;
+        t-=i;t=t*t*(3-2*t);
+        int a=palette[i],b=palette[i+1];
+        return Color.rgb((int)(Color.red(a)*(1-t)+Color.red(b)*t),
+            (int)(Color.green(a)*(1-t)+Color.green(b)*t),(int)(Color.blue(a)*(1-t)+Color.blue(b)*t));
     }
     private static float sample(long key){
         long x=(key^seed)*0x9e3779b97f4a7c15L;
@@ -98,7 +107,7 @@ public final class CartPillGlow {
     private static final Paint facePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Typeface bold=Typeface.create("sans-serif-medium",Typeface.BOLD);
     private static final Path thumbClip=new Path();
-    private static final android.widget.ImageView[] thumbs=new android.widget.ImageView[3];
+    private static final android.widget.ImageView[] thumbs=new android.widget.ImageView[4];
     private static List<String> boundImages=Collections.emptyList();
     private static String previousLabel="";
     private static long lastValidAt;
@@ -110,9 +119,9 @@ public final class CartPillGlow {
         if(context==null||images.isEmpty())return;
         try{
             Object manager=Class.forName("com.bumptech.glide.c").getMethod("d",android.content.Context.class).invoke(null,context);
-            for(int i=0;i<Math.min(3,images.size());i++){
+            for(int i=0;i<Math.min(4,images.size());i++){
                 android.widget.ImageView image=new android.widget.ImageView(context);
-                image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
                 image.layout(0,0,112,112);
                 Object request=manager.getClass().getMethod("o",String.class).invoke(manager,images.get(i));
                 request.getClass().getMethod("I",android.widget.ImageView.class).invoke(request,image);
@@ -136,25 +145,28 @@ public final class CartPillGlow {
         try{
             if(opacity<.999f)c.saveLayerAlpha(0,0,w,h,Math.round(255*opacity));
             float r=h/2;
-            ink.setStyle(Paint.Style.FILL);ink.setColor(night?0xff070e0c:0xfffafffc);
+            ink.setStyle(Paint.Style.FILL);ink.setColor(night?0xff08110c:0xff008700);
             c.drawRoundRect(0,0,w,h,r,r,ink);
-            float side=Math.min(.62f*h,w*.185f),left=.15f*h;
-            int n=Math.min(w/h>=3.8f?2:1,boundImages.size());
-            float offset=side*.32f;
-            for(int i=n-1;i>=0;i--){
-                android.widget.ImageView img=thumbs[i];
+            int n=0;
+            for(android.widget.ImageView t:thumbs)if(t!=null&&t.getDrawable()!=null)n++;
+            int cols=n==4?2:n,rows=n==4?2:1;
+            float left=h*(rows==2?.27f:.17f),gap=.035f*h;
+            float side=Math.min(h*(n==4?.34f:n==3?.39f:n==2?.48f:.62f),w*.31f/Math.max(1,cols)-gap);
+            float offset=side+gap;
+            int slot=0;
+            for(android.widget.ImageView img:thumbs){
                 if(img==null||img.getDrawable()==null)continue;
+                int i=slot++;
                 int layer=c.save();
                 try{
-                    c.translate(left+i*offset,(h-side)/2-i*side*.065f);
+                    c.translate(left+(i%cols)*offset,(h-side-(rows-1)*offset)/2+(i/cols)*offset);
                     thumbClip.rewind();thumbClip.addRoundRect(0,0,side,side,side*.22f,side*.22f,Path.Direction.CW);
                     c.clipPath(thumbClip);c.drawColor(Color.WHITE);c.scale(side/112f,side/112f);img.draw(c);
                 }finally{c.restoreToCount(layer);}
             }
-            boolean ready=n>0&&thumbs[0]!=null&&thumbs[0].getDrawable()!=null;
-            float start=ready?left+side+(n-1)*offset+.17f*h:.29f*h;
+            float start=n>0?left+side+(cols-1)*offset+.13f*h:.29f*h;
             float space=Math.max(1,w-start-.61f*h);
-            ink.setColor(night?0xfff7fffb:0xff102219);
+            ink.setColor(Color.WHITE);
             ink.setTypeface(bold);
             ink.setTextSize(.30f*h);
             ink.setTextSize(ink.getTextSize()*Math.min(1f,space/ink.measureText("View cart")));
@@ -175,32 +187,39 @@ public final class CartPillGlow {
         border(c,w,h,d,pulse,opacity,dark);
     }
     private static void border(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
-        geometry(w,h,d,dark);
-        long time=flowEnabled()?SystemClock.uptimeMillis():0L;
-        float length=measure.getLength();
-        float reach=Math.min(HALO_DP*d,.46f*h);
-        float shift=.52f*drift(time,70,5243)+.15f*drift(time,71,2347);
-        rim.setStyle(Paint.Style.FILL);
-        try{
-            // Diffuse overlapping light across the actual edge, without an outline.
-            for(int i=0;i<10;i++){
-                float center=i*.1f+shift+.14f*(drift(time,i,1987+137*i)-.5f);
-                float power=drift(time,10+i,1049+113*i);
-                float radius=reach*(.55f+.45f*drift(time,20+i,1571+89*i));
-                int steps=Math.max(2,Math.min(12,(int)Math.ceil(.10f*length/(radius*.56f))));
-                RadialGradient light=lights[(dark?5:0)+(i/2)];
-                rim.setShader(light);
-                for(int j=0;j<steps;j++){
-                    float pos=center+((j+.5f)/steps-.5f)*.1f;
-                    if(!measure.getPosTan((pos-(float)Math.floor(pos))*length,point,null))continue;
-                    matrix.setScale(radius,radius);
-                    matrix.postTranslate(point[0],point[1]);
-                    light.setLocalMatrix(matrix);
-                    rim.setAlpha(Math.round((dark?99:75)*opacity*(.22f+.78f*power)*(1+.15f*pulse)));
-                    c.drawCircle(point[0],point[1],radius,rim);
-                }
-            }
-        }finally{rim.setShader(null);}
+        if(w<=0||h<=0)return;
+        float ratio=Math.max(1,Math.round(w/h*128)/128f);
+        geometry(ratio);
+        long time=SystemClock.uptimeMillis();
+        if(flowEnabled()){
+            float dt=Math.min(80,time-lastTime)*.001f;
+            angle=(angle+dt*(.96f+1.4f*(2*drift(time,7,3300)-1)))%6.2831853f;
+        }
+        lastTime=time;
+        float bloom=flowEnabled()?.75f*drift(time,4,3100)+.25f*drift(time,15,1700):.5f;
+        int[] palette=dark?DARK_HALO:LIGHT_HALO;
+        for(int i=0;i<N;i++){
+            double a=i*2*Math.PI/N-angle;
+            float s=.5f+.5f*(float)Math.cos(a-.65);
+            rgb[i]=tone(palette,.5f+.5f*(float)Math.cos(a));
+            rgb[i+N]=tone(DARK_HALO,.5f+.5f*(float)Math.cos(a+.45));
+            float moving=.24f+.76f*s;
+            spread[i]=320*64/(11+14*moving*(.55f+.45f*bloom)+6*pulse);
+            spread[N+i]=320*64/(11+2*s);
+            power[i]=255*Math.min(.99f,(.48f+.42f*moving+.16f*pulse)*1.12f*(dark?1:.95f));
+            power[N+i]=255*(.21f+.20f*s+.10f*pulse)*(dark?1:.66f);
+        }
+        for(int k=0;k<pixels.length;k++){
+            float x=distance[k];
+            int i=phase[k]+(x<0?N:0);
+            int f=Math.min(1024,(int)(Math.abs(x)*spread[i]));
+            pixels[k]=((int)(power[i]*fall[f])<<24)|rgb[i];
+        }
+        texture.setPixels(pixels,0,W,0,0,W,H);
+        float pad=.75f*h;
+        dest.set(-pad,-pad,w+pad,h+pad);
+        rim.setAlpha(Math.round(255*opacity));
+        c.drawBitmap(texture,null,dest,rim);
     }
     private static void prepareCompose()throws ReflectiveOperationException{
         if(outerCallback!=null)return;

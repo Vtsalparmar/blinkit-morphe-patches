@@ -16,7 +16,7 @@ assert "val pillClip = code.withIndex().single" not in patch
 assert "pillClip.index < pillBackground.index" in patch
 assert glow.count("drawContent.invoke(draw)")==1
 assert 'getField("a").get(null)' in glow
-assert "Paint.Style.STROKE" not in glow and "measure.setPath(orbit,true)" in glow
+assert "Paint.Style.STROKE" not in glow and "Math.hypot(" in glow
 assert "v.getOverlay().remove(halo)" not in glow
 assert "now-lastComposeDraw>1000" in glow
 assert "ValueAnimator.areAnimatorsEnabled()" in glow
@@ -25,8 +25,8 @@ assert "snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot)" in ca
 assert "NATIVE_PILL_ID=0x7f0b05aa" in glow and "owner.findViewById(NATIVE_PILL_ID)" in glow
 assert 'pill="r"' not in glow and 'pill="d"' not in glow
 assert "Outer halo drawn" in glow and "Outer modifier failed:" in glow
-assert "HALO_DP=24f" in glow and "c.clipOutPath(" not in glow
-assert "dark?DARK_HALO:LIGHT_HALO" in glow and "Shader.TileMode.CLAMP" in glow
+assert "HALO_DP=48f" in glow and "c.clipOutPath(" not in glow
+assert "dark?DARK_HALO:LIGHT_HALO" in glow and "tone(palette" in glow
 assert "CartPillGlow.install(app)" in cart and "SettingsStyle.dark(v.getContext())" in glow
 assert "outer(c,w,h,d,pulse(now),1f,dark())" in glow
 assert "parentCandidates.singleOrNull()" in patch and "composeOuterModifier" in patch
@@ -49,9 +49,9 @@ assert [offset for offset,words in fixture if clip_match((offset,words))]==[499]
 print("Original APK duplicate clip operand fixture passed")
 
 # Diffuse lights share the measured edge and use independent smooth motion.
-assert "FLOW_MS" not in glow and "measure.getPosTan" in glow
-assert "drift(time" in glow and "new RadialGradient" in glow and "rim.setStrokeWidth" not in glow
-assert "Bitmap.createBitmap" not in glow
+assert "FLOW_MS" not in glow and "angle+dt" in glow
+assert "drift(time" in glow and "texture.setPixels" in glow and "rim.setStrokeWidth" not in glow
+assert glow.count("Bitmap.createBitmap")==1 and "if(texture==null)" in glow
 assert "postFrameCallbackDelayed" in glow and "FRAME_DELAY_MS=24L" in glow
 assert "now-lastComposeDraw>1000||!flowEnabled()" in glow
 assert "scheduleSelf(tick,now+FRAME_DELAY_MS)" in glow and "bloom.stopFrames()" in glow
@@ -75,8 +75,8 @@ print("scoped missing-tab cart rendering and native checkout contracts passed")
 for ns in ("blinkit","blinkitlit"):
     folder=base.parent.parent/ns/"extension"
     source=(folder/"CartPillGlow.java").read_text()
-    assert "c.clipOutPath(" not in source and "rim.setShader(null)" in source
-    assert "lastW==w&&lastH==h&&lastD==d&&lastDark==dark" in source
+    assert "c.clipOutPath(" not in source and "c.drawBitmap(texture" in source
+    assert "if(lastRatio==ratio)return;" in source
     gate=(folder/"VibrationGate.java").read_text()
     for event in ("onScrollProgress","onScrollLimit","onSnapToItem"):
         assert "if(!RuntimePreferences.haptics())provider."+event in gate
@@ -91,3 +91,6 @@ print("Seamless edge feather and native controller-based Order Again cart guards
 
 assert 'c.drawText(previousLabel,start' in glow and 'c.drawText(amount,' not in glow
 assert 'finally{if(!painted)drawContent.invoke(draw);}' in glow and 'v.getOverlay().add(skin)' in glow
+
+    
+assert "images.size()<4" in cart and "n==4?2:n" in glow and "ScaleType.FIT_CENTER" in glow

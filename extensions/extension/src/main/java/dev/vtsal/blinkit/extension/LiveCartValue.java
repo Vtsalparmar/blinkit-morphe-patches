@@ -163,7 +163,7 @@ public final class LiveCartValue {
                 if(total==null)return Snapshot.EMPTY;
                 count+=n;distinct++;
                 // APK CartItemUiData.v() returns the native imageUrl field.
-                if(images.size()<3)try{
+                if(images.size()<4)try{
                     Object image=row.getClass().getMethod("v").invoke(row);
                     if(image instanceof String&&((String)image).startsWith("https://")&&!images.contains(image))images.add((String)image);
                 }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}

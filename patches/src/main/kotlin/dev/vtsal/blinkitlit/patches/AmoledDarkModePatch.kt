@@ -21,7 +21,7 @@ private const val COLOR = "Landroidx/compose/ui/graphics/u;"
 private const val SPEC = "Lcom/blinkit/blink/config/core/color/spec/d;"
 private object AddressPickerLifecycle : Fingerprint(
     definingClass = "Lcom/blinkit/consumerapp/ui/base/ViewBindingBottomSheetFragment;",
-    name = "l3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V")
+    name = "m3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V")
 private object AmoledStartup : Fingerprint(
     definingClass = "Lcom/blinkit/BlinkitApplication;",
     name = "f", parameters = emptyList(), returnType = "V")

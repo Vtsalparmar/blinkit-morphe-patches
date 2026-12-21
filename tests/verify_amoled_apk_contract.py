@@ -135,9 +135,11 @@ if __name__ == "__main__":
     sheet="Lcom/blinkit/consumerapp/ui/base/ViewBindingBottomSheetFragment;"
     picker="Lcom/blinkit/consumerapp/ui/screens/address/searchAddress/view/SearchAddressBottomSheet;"
     assert defined[picker][0]["super"]=="Lcom/blinkit/consumerapp/ui/base/BaseBottomSheetFragment;"
-    lifecycle=check_method(sheet,"l3","V",["Landroid/view/View;","Landroid/os/Bundle;"],17,3)
+    lifecycle_name="m3" if variant=="lit" else "l3"
+    lifecycle=check_method(sheet,lifecycle_name,"V",["Landroid/view/View;","Landroid/os/Bundle;"],17,3)
     assert [op[0] for op in lifecycle]==[0x6e,0x6f,0x6e,0x0e]
     assert lifecycle[0][2][:2]==("Ljava/lang/Object;","getClass")
-    assert lifecycle[2][2]==(sheet,"T3","V",[])
+    assert lifecycle[1][2]==("Lcom/blinkit/commons/ui/base/ui/bottomsheet/BaseBottomSheetFragment;",lifecycle_name,"V",["Landroid/view/View;","Landroid/os/Bundle;"])
+    assert lifecycle[2][2][0]==sheet and lifecycle[2][2][2:]==("V",[])
     print(f"{variant}: address picker lifecycle verified.")
     print(f"{variant}: exact native color, Compose token/appearance/opacity, boxed color and early startup contracts verified.")

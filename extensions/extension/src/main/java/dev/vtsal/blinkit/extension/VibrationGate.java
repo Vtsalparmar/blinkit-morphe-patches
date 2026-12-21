@@ -22,4 +22,16 @@ public final class VibrationGate {
     public static void vibrate(Vibrator vibrator,long[] pattern,int repeat) {
         if (!RuntimePreferences.haptics()) vibrator.vibrate(pattern,repeat);
     }
+    // Kept separate so Android versions before API 35 never load this type.
+    public static final class Scroll {
+        public static void onScrollProgress(android.view.ScrollFeedbackProvider provider,int id,int source,int axis,int delta){
+            if(!RuntimePreferences.haptics())provider.onScrollProgress(id,source,axis,delta);
+        }
+        public static void onScrollLimit(android.view.ScrollFeedbackProvider provider,int id,int source,int axis,boolean start){
+            if(!RuntimePreferences.haptics())provider.onScrollLimit(id,source,axis,start);
+        }
+        public static void onSnapToItem(android.view.ScrollFeedbackProvider provider,int id,int source,int axis){
+            if(!RuntimePreferences.haptics())provider.onSnapToItem(id,source,axis);
+        }
+    }
 }

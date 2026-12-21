@@ -16,8 +16,7 @@ public final class CartPillGlow {
     private static final WeakHashMap<View,Legacy> legacy=new WeakHashMap<>();
     private static final long PULSE_MS=520;
     private static final float HALO_DP=18f;
-    private static final long FLOW_MS=6400L;
-    private static final int FLOW_FRAMES=16;
+    private static final long FLOW_MS=4200L;
     private static final long FRAME_DELAY_MS=24L;
     private static WeakReference<android.app.Activity> foreground=new WeakReference<>(null);
     static void resumed(android.app.Activity a){
@@ -31,13 +30,9 @@ public final class CartPillGlow {
         for(Legacy l:new ArrayList<>(legacy.values()))if(l!=null)l.bloom.stopFrames();
     }
     private static boolean flowEnabled(){return foreground.get()!=null&&LiveCartValue.glowEnabled()&&ValueAnimator.areAnimatorsEnabled();}
-    private static final android.util.LruCache<String,Bitmap> BLOOMS=new android.util.LruCache<String,Bitmap>(4*1024*1024){
-        @Override protected int sizeOf(String key,Bitmap value){return value.getAllocationByteCount();}
-    };
-    private static final Paint BLOOM_PAINT=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private static WeakReference<android.content.Context> appContext=new WeakReference<>(null);
-    private static final int[] LIGHT_HALO={0xff00c68c,0xff39c959,0xffc7cf24};
-    private static final int[] DARK_HALO={0xff62ffcf,0xffa0fa8b,0xffffe563};
+    private static final int[] LIGHT_HALO={0xffc4a300,0xff12a94b,0xff00aaa6,0xff098bdc,0xffc03abb,0xffc4a300};
+    private static final int[] DARK_HALO={0xffffe600,0xff41ff42,0xff00ffc1,0xff16caff,0xffff39de,0xffffe600};
     static void install(android.content.Context c){appContext=new WeakReference<>(c.getApplicationContext());}
     private static boolean dark(){android.content.Context c=appContext.get();return c==null||SettingsStyle.dark(c);}
     // Original cart_strip_v3.xml and cart_strip_3d.xml share this exact inner container.
@@ -62,97 +57,66 @@ public final class CartPillGlow {
     private static boolean dimensions(float w,float h,float d){
         return d>0&&Float.isFinite(w)&&Float.isFinite(h)&&h>=24*d&&h<=104*d&&w>=h*1.65f;
     }
-    /** Actual continuous exterior light, not stacked outlines. Generate a
-     * transparent bitmap at density-independent resolution, with Gaussian
-     * alpha based on signed distance from the exact capsule. Cache it and
-     * use ordinary GPU bitmap drawing, independent of mask-filter support. */
-    // Arc-length coordinate around the capsule, clockwise from top-left.
-    // Unlike a diagonal gradient, the moving highlight travels along both
-    // long edges and rounded ends at a nearly constant apparent speed.
-    private static double perimeter(float x,float y,float w,float h){
-        double r=h/2.0,straight=w-h,length=2*straight+2*Math.PI*r,s;
-        if(x>w-r){s=straight+r*(Math.atan2(y-r,x-(w-r))+Math.PI/2);}
-        else if(x<r){double a=Math.atan2(y-r,x-r);if(a<0)a+=2*Math.PI;s=2*straight+Math.PI*r+r*(a-Math.PI/2);}
-        else if(y<r){s=x-r;}else{s=straight+Math.PI*r+w-r-x;}
-        return s/length;
-    }
-    private static double wrap(double x){return x-Math.floor(x);}
-    private static double wave(double x,int power){return Math.pow(.5+.5*Math.cos(2*Math.PI*x),power);}
-    private static double flowWeight(double s,double phase){
-        // Unequal lobes, with deliberately different width and intensity.
-        return Math.min(1.0,wave(s-phase,5)+.38*wave(s-phase-.43,9));
-    }
-    private static Bitmap bloomBitmap(int w,int h,boolean dark,int frame){
-        String key=w+"x"+h+":"+dark+":"+frame;
-        Bitmap cached=BLOOMS.get(key);if(cached!=null)return cached;
-        int pad=(int)HALO_DP,bw=w+2*pad,bh=h+2*pad;
-        if(w<1||h<1||bw>1024||bh>256)return null;
-        int[] pixels=new int[bw*bh],colors=dark?DARK_HALO:LIGHT_HALO;
-        float radius=h/2f,left=radius,right=w-radius;
-        double phase=frame/(double)FLOW_FRAMES;
-        for(int y=0;y<bh;y++)for(int x=0;x<bw;x++){
-            float px=x+.5f-pad,py=y+.5f-pad;
-            double dx=px-Math.max(left,Math.min(right,px)),dy=py-radius;
-            double dist=Math.hypot(dx,dy)-radius;
-            // A sub-dp feather overlaps only the antialiased edge. No dark
-            // gap between the stock capsule and the exterior light.
-            if(dist<=-1.0||dist>=pad)continue;
-            double falloff=Math.exp(-.5*dist*dist/49.0);
-            double taper=Math.min(1.0,(pad-dist)/4.0);
-            double s=perimeter(px,py,w,h);
-            double weight=frame<0?1.0:flowWeight(s,phase);
-            // Fade reaches full intensity AT the edge, not 1.6dp outside.
-            // No stroke is drawn; only the Gaussian light texture.
-            double edge=Math.min(1.0,dist+1.0);edge=edge*edge*(3-2*edge);
-            int alpha=(int)Math.round((dark?192:163)*falloff*taper*weight*edge);
-            float u=Math.max(0f,Math.min(1f,(px/w*.78f+py/h*.22f)));
-            // The stable ambient texture uses the original palette. Moving
-            // lobes carry a seamless mint/green/gold gradient around the rim.
-            double colorPos=frame<0?u*2:wrap(s-phase+.22)*3;
-            int i=Math.min(2,(int)colorPos);float q=(float)(colorPos-i);
-            int a=colors[i],b=colors[(i+1)%3];
-            int red=Math.round(Color.red(a)+(Color.red(b)-Color.red(a))*q);
-            int green=Math.round(Color.green(a)+(Color.green(b)-Color.green(a))*q);
-            int blue=Math.round(Color.blue(a)+(Color.blue(b)-Color.blue(a))*q);
-            pixels[y*bw+x]=Color.argb(alpha,red,green,blue);
-        }
-        Bitmap bitmap=Bitmap.createBitmap(pixels,bw,bh,Bitmap.Config.ARGB_8888);
-        BLOOMS.put(key,bitmap);return bitmap;
+    // Main-thread renderer shared by Compose, native strips and local tab pills.
+    // Shader coordinates use the measured pill, never a fixed screenshot size.
+    private static final Paint rim=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Matrix matrix=new Matrix();
+    private static final RectF bounds=new RectF();
+    private static final Path orbit=new Path();
+    private static final Path interior=new Path();
+    private static final PathMeasure measure=new PathMeasure();
+    private static final float[] point=new float[2];
+    private static final float[] widths={35,29,23,18,13,9,6,4,2.5f,1.15f};
+    private static final int[] strengths={4,6,9,12,17,23,30,40,65,235};
+    private static float lastW,lastH,lastD;
+    private static boolean lastDark;
+    private static LinearGradient spectrum;
+    private static RadialGradient spark;
+    private static void geometry(float w,float h,float d,boolean dark){
+        if(spectrum!=null&&lastW==w&&lastH==h&&lastD==d&&lastDark==dark)return;
+        float r=h/2;
+        bounds.set(0,0,w,h);
+        orbit.rewind();orbit.addRoundRect(bounds,r,r,Path.Direction.CW);
+        measure.setPath(orbit,true);
+        float inset=Math.min(3.5f*d,h*.09f);
+        interior.rewind();interior.addRoundRect(new RectF(inset,inset,w-inset,h-inset),r-inset,r-inset,Path.Direction.CW);
+        spectrum=new LinearGradient(0,0,w*1.62f,h*.46f,dark?DARK_HALO:LIGHT_HALO,
+            new float[]{0,.25f,.53f,.69f,.84f,1},Shader.TileMode.REPEAT);
+        spark=new RadialGradient(0,0,1,new int[]{0xffffffff,0x98ffffff,0x00ffffff},
+            new float[]{0,.22f,1},Shader.TileMode.CLAMP);
+        lastW=w;lastH=h;lastD=d;lastDark=dark;
     }
     private static void outer(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
-        if(!dimensions(w,h,d)||opacity<=0f)return;
-        int bw=Math.round(w/d),bh=Math.round(h/d);
-        Bitmap bitmap=bloomBitmap(bw,bh,dark,-1);
-        if(bitmap==null)return;
-        long now=SystemClock.uptimeMillis();
-        double phase=flowEnabled()?(now%FLOW_MS)/(double)FLOW_MS:.18;
-        double framePosition=phase*FLOW_FRAMES;
-        int first=(int)framePosition,next=(first+1)%FLOW_FRAMES;
-        float fraction=(float)(framePosition-first);
-        Bitmap movingA=bloomBitmap(bw,bh,dark,first),movingB=bloomBitmap(bw,bh,dark,next);
-        float breathing=(float)(.94+.06*Math.sin(2*Math.PI*phase));
-        float reach=HALO_DP*d;
+        if(!dimensions(w,h,d)||opacity<=0)return;
+        geometry(w,h,d,dark);
+        float t=flowEnabled()?(SystemClock.uptimeMillis()%FLOW_MS)/(float)FLOW_MS:0f;
+        float reach=HALO_DP*d,r=h*.5f;
         int save=c.save();
         try{
             c.clipRect(-reach,-reach,w+reach,h+reach);
-            Path interior=new Path();
-            float feather=.65f*d;
-            interior.addRoundRect(new RectF(feather,feather,w-feather,h-feather),h/2-feather,h/2-feather,Path.Direction.CW);
             c.clipOutPath(interior);
-            RectF area=new RectF(-reach,-reach,w+reach,h+reach);
-            // A faint steady base plus cross-faded moving light textures.
-            // No per-frame bitmap allocation once the size/theme cache warms.
-            float boost=opacity*(1f+.15f*pulse);
-            BLOOM_PAINT.setAlpha(Math.min(255,Math.round(70*boost)));
-            c.drawBitmap(bitmap,null,area,BLOOM_PAINT);
-            if(movingA!=null&&movingB!=null){
-                float strength=220*boost*breathing;
-                BLOOM_PAINT.setAlpha(Math.min(255,Math.round(strength*(1-fraction))));
-                c.drawBitmap(movingA,null,area,BLOOM_PAINT);
-                BLOOM_PAINT.setAlpha(Math.min(255,Math.round(strength*fraction)));
-                c.drawBitmap(movingB,null,area,BLOOM_PAINT);
+            float gain=opacity*(1+.12f*pulse);
+            matrix.setTranslate(-t*w*1.62f,-t*h*.46f);
+            spectrum.setLocalMatrix(matrix);
+            rim.setShader(spectrum);rim.setStyle(Paint.Style.STROKE);
+            float scale=Math.min(d,h/42f);
+            for(int j=0;j<widths.length;j++){
+                rim.setStrokeWidth(widths[j]*scale);
+                rim.setAlpha(Math.min(255,Math.round(strengths[j]*gain*(dark||j==widths.length-1?1f:.72f))));
+                c.drawRoundRect(bounds,r,r,rim);
             }
-        }finally{c.restoreToCount(save);}
+            // Two soft white cores follow the real rounded perimeter at constant speed.
+            rim.setShader(spark);rim.setStyle(Paint.Style.FILL);
+            for(int j=0;j<2;j++){
+                float pos=(t+(j==0?.12f:.62f))%1f;
+                if(!measure.getPosTan(pos*measure.getLength(),point,null))continue;
+                float x=point[0],y=point[1];
+                float radius=Math.min(16*scale,h*.32f);
+                matrix.setScale(radius,radius);matrix.postTranslate(x,y);spark.setLocalMatrix(matrix);
+                rim.setAlpha(Math.min(255,Math.round((dark?68:38)*gain)));
+                c.drawCircle(x,y,radius,rim);
+            }
+        }finally{rim.setShader(null);c.restoreToCount(save);}
     }
     private static void prepareCompose()throws ReflectiveOperationException{
         if(outerCallback!=null)return;

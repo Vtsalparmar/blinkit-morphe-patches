@@ -36,10 +36,14 @@ private object Haptic : Fingerprint(
 
 private const val VIBRATION_GATE = "Ldev/vtsal/blinkitlit/extension/VibrationGate;"
 private fun vibrationTarget(ins: com.android.tools.smali.dexlib2.iface.instruction.Instruction): MethodReference? {
-    if (ins.opcode != Opcode.INVOKE_VIRTUAL && ins.opcode != Opcode.INVOKE_VIRTUAL_RANGE) return null
+    if (ins.opcode != Opcode.INVOKE_VIRTUAL && ins.opcode != Opcode.INVOKE_VIRTUAL_RANGE && ins.opcode != Opcode.INVOKE_INTERFACE && ins.opcode != Opcode.INVOKE_INTERFACE_RANGE) return null
     val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference ?: return null
     val args = ref.parameterTypes.map { it.toString() }
     return ref.takeIf {
+        (ref.definingClass == "Landroid/view/ScrollFeedbackProvider;" && ref.returnType == "V" &&
+            ((ref.name == "onScrollProgress" && args == listOf("I","I","I","I")) ||
+             (ref.name == "onScrollLimit" && args == listOf("I","I","I","Z")) ||
+             (ref.name == "onSnapToItem" && args == listOf("I","I","I")))) ||
         (ref.definingClass == "Landroid/view/View;" && ref.name == "performHapticFeedback" &&
             ref.returnType == "Z" && args in listOf(listOf("I"), listOf("I", "I"))) ||
         (ref.definingClass == "Landroid/os/Vibrator;" && ref.name == "vibrate" && ref.returnType == "V" &&
@@ -58,7 +62,9 @@ private fun gateFrameworkVibrations() {
         val impl = checkNotNull(method.implementation)
         impl.instructions.toList().forEachIndexed { i, ins ->
             val ref = vibrationTarget(ins) ?: return@forEachIndexed
-            val target = ImmutableMethodReference(VIBRATION_GATE, ref.name,
+            val owner = if (ref.definingClass == "Landroid/view/ScrollFeedbackProvider;")
+                VIBRATION_GATE.dropLast(1) + "\$Scroll;" else VIBRATION_GATE
+            val target = ImmutableMethodReference(owner, ref.name,
                 listOf(ref.definingClass) + ref.parameterTypes.map { it.toString() }, ref.returnType)
             val replacement = when (ins) {
                 is FiveRegisterInstruction -> BuilderInstruction35c(Opcode.INVOKE_STATIC,

@@ -140,10 +140,12 @@ public final class DeliveryPromotionPolicy {
         if(!type(o,PAGER)&&!type(o,MONET))return false;
         Object required=get(o,"mandatoryItemIds");
         if(required instanceof List&&!((List<?>)required).isEmpty())return false;
-        if(get(o,"formId")!=null)return false;
+        Object form=get(o,"formId");
+        if(form!=null&&(!(form instanceof String)||!((String)form).trim().isEmpty()))return false;
         Object list=get(o,"items");
         if(!(list instanceof List)||((List<?>)list).isEmpty()||((List<?>)list).size()>60)return false;
         boolean dedicated=type(o,MONET),positive=false,unknown=false,allPassive=true;
+        boolean groupBadge=badge(get(o,"overlayBadgeData"),0);
         // The dedicated monetization type is sufficient evidence, but never
         // delete a mixed carousel containing any non-media/essential card.
         for(Object item:(List<?>)list){
@@ -156,7 +158,7 @@ public final class DeliveryPromotionPolicy {
         // Inspect the dedicated heading separately from possibly many slides.
         m.read(get(o,"heading"),0);
         if(m.essential||m.remaining<=0)return false;
-        if(dedicated)return true;
+        if(dedicated||groupBadge)return true;
         // Generic pagers require positive ad evidence. For a tracking header
         // only, allow other inert media-only slides within that same ad pager.
         // Unknown interactive or mixed carousels are left exactly as supplied.

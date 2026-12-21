@@ -53,7 +53,7 @@ public final class DeliveryPromotionPolicyTest {
         BVImageTextSnippetType68Data control=card("Ad","Add more items");
         BVImageTextSnippetType68Data toggle=card("Ad",null);toggle.rightToggleButton=new Object();
         BViewPagerData adPager=pager(tata,promo);
-        BViewPagerData mixed=pager(tata,status);
+        BViewPagerData mixedPager=pager(tata,status);
         BViewPagerData promoAndControl=pager(tata,control);
         BViewPagerData promoAndToggle=pager(tata,toggle);
         BViewPagerData promoAndUnknown=pager(tata,unknown);
@@ -62,7 +62,7 @@ public final class DeliveryPromotionPolicyTest {
         Object more=row("Forgot to add something?","Add more items");
         Object support=row("Contact support","Cancel order");
         Object tip=row("Delivery partner","Add a tip");
-        List<?> rows=List.of(adPager,status,map,more,tip,support,mixed,promoAndControl,promoAndToggle,promoAndUnknown,unlabelled);
+        List<?> rows=List.of(adPager,status,map,more,tip,support,mixedPager,promoAndControl,promoAndToggle,promoAndUnknown,unlabelled);
         List<?> expected=rows.subList(1,rows.size());
         expect(DeliveryPromotionPolicy.filterHeader(rows).equals(expected),"Only standalone ad pager removed");
         BViewPagerData required=pager(tata,promo);required.mandatoryItemIds=List.of("required");
@@ -70,6 +70,8 @@ public final class DeliveryPromotionPolicyTest {
         expect(adPager.items.size()==2&&rows.size()==11,"No nested pager or input list mutation");
         expect(DeliveryPromotionPolicy.filterHeader(expected)==expected,"Protect ordinary/mixed cards");
         expect(DeliveryPromotionPolicy.filterHeader(List.of(pager(tata,plain),map)).equals(List.of(map)),"Ad header with passive media");
+        BViewPagerData groupBadge=pager(plain,plain);OverlayBadgeData adOverlay=new OverlayBadgeData();adOverlay.text=text("Ad");groupBadge.overlayBadgeData=List.of(adOverlay);
+        expect(DeliveryPromotionPolicy.filter(List.of(groupBadge,map)).equals(List.of(map)),"Pager-wide ad badge evidence");
         expect(DeliveryPromotionPolicy.filter(List.of(pager(tata,plain),map)).size()==2,"Do not infer ad-only outside header");
         CrystalCarouselData monet=new CrystalCarouselData();monet.items=List.of(new BV2ImageTextSnippetType68Data());
         expect(DeliveryPromotionPolicy.filter(List.of(monet,status)).equals(List.of(status)),"Dedicated monetization carousel");

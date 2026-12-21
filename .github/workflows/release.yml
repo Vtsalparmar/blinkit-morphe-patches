@@ -1,4 +1,4 @@
-name: v0.0.17 AMOLED candidate
+name: v0.0.18 custom icon candidate
 on:
   push:
     branches: [feature/amoled-dark-mode]
@@ -67,6 +67,21 @@ jobs:
               'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/OrderHistoryAppearance.java',
               'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/EmbeddedHistoryInsets.java',
               'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/OrderHistoryAppearance.java',
+              'patches/src/main/kotlin/dev/vtsal/blinkit/patches/ExperiencePatches.kt',
+              'extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ProfileIconPicker.java',
+              'patches/src/main/kotlin/dev/vtsal/blinkitlit/patches/ExperiencePatches.kt',
+              'extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension/ProfileIconPicker.java',
+              'tests/verify_icon_assets.py',
+              'patches/src/main/resources/blinkit/icons/emerald_speed.webp',
+              'patches/src/main/resources/blinkit/icons/electric_black.webp',
+              'patches/src/main/resources/blinkit/icons/winking_b.webp',
+              'patches/src/main/resources/blinkit/icons/wordmark_3d.webp',
+              'patches/src/main/resources/blinkit/icons/emerald_glow.webp',
+              'patches/src/main/resources/blinkit/adaptive/emerald_speed.webp',
+              'patches/src/main/resources/blinkit/adaptive/electric_black.webp',
+              'patches/src/main/resources/blinkit/adaptive/winking_b.webp',
+              'patches/src/main/resources/blinkit/adaptive/wordmark_3d.webp',
+              'patches/src/main/resources/blinkit/adaptive/emerald_glow.webp',
           }
           assert changed==allowed, (changed-allowed,allowed-changed)
           print("Scoped AMOLED changes verified",len(changed))
@@ -145,25 +160,25 @@ jobs:
           mkdir -p /tmp/amoled-policy
           javac -d /tmp/amoled-policy extensions/extension/src/main/java/dev/vtsal/blinkit/extension/AmoledPalette.java tests/AmoledPaletteTest.java
           java -cp /tmp/amoled-policy dev.vtsal.blinkit.extension.AmoledPaletteTest
-      - name: Build Blinkit 0.0.17 test bundle
+      - name: Build Blinkit 0.0.18 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
-      - name: Verify four approved icon assets in MPP
+      - name: Verify nine approved icon assets and picker registration in MPP
         run: python3 tests/verify_icon_assets.py
       - name: Preserve Android-ready bundle before metadata generation
         run: |
           mkdir -p release-staging
-          cp patches/build/libs/patches-0.0.17.mpp release-staging/patches-0.0.17.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.17.mpp 0.0.17 18.45.1 0.0.17
+          cp patches/build/libs/patches-0.0.18.mpp release-staging/patches-0.0.18.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.18.mpp 0.0.18 18.45.1 0.0.18
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
       - name: Verify exact 34-patch dual-app test metadata
-        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.0.17.mpp
+        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.0.18.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.17.mpp 0.0.17 18.45.1 0.0.17
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.18.mpp 0.0.18 18.45.1 0.0.18
       - name: Generate candidate source metadata and documentation
         run: |
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
@@ -171,7 +186,7 @@ jobs:
           cp patches-list.json PATCHES.md README.md release-metadata/
       - name: Generate test bundle checksum
         run: |
-          (cd release-staging && sha256sum patches-0.0.17.mpp) > release-staging/SHA256SUMS
+          (cd release-staging && sha256sum patches-0.0.18.mpp) > release-staging/SHA256SUMS
       - name: Download and verify exact Lit APK and official CLI
         env:
           LIT_FILE: 1XKoOCWcOc37nrqGDx0_ruQ_p8ooq5jgf
@@ -209,7 +224,7 @@ jobs:
           export JAVA_TOOL_OPTIONS="-Xmx5g"
           mapfile -t names < <(jq -r '.patches[]|select(.compatiblePackages[0].packageName=="com.grofers.customerapp.lit")|.name' patches-list.json)
           test "${#names[@]}" = 17
-          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.17.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
+          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.18.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
           test -s "$work/patched.apk"
           test -s "$work/result.json"
           python3 - <<'PY'
@@ -235,8 +250,13 @@ jobs:
           print("PATCH_MARKERS",sorted(x for x in names if x and "vtsal" in x))
           aliases={e.attrib[ns+"name"]:e.attrib[ns+"targetActivity"] for e in root.findall("./application/activity-alias")}
           stock={f"com.grofers.customerapp.{x}" for x in ("DEFAULT","HFS","CHRISTMAS")}
-          gallery={f"com.grofers.customerapp.lit.PATCH_{x}" for x in ("MIDNIGHT","GROCERY","ROSE","FESTIVE")}
+          gallery={f"com.grofers.customerapp.lit.PATCH_{x}" for x in ("MIDNIGHT","GROCERY","ROSE","FESTIVE","EMERALD_SPEED","ELECTRIC_BLACK","WINKING_B","WORDMARK_3D","EMERALD_GLOW")}
           assert stock|gallery <= aliases.keys() and all(aliases[x]=="com.blinkit.home.HomeActivity" for x in stock|gallery), aliases
+          gallery_entries=[e for e in root.findall("./application/activity-alias") if e.attrib[ns+"name"] in gallery]
+          assert len(gallery_entries)==9
+          assert all(e.attrib[ns+"enabled"]=="false" and e.attrib[ns+"icon"]==e.attrib[ns+"roundIcon"] for e in gallery_entries)
+          assert len({e.attrib[ns+"icon"] for e in gallery_entries})==9
+          print("Verified nine independent custom launcher aliases")
           assert any("post_delivery_review" in x for x in names if x)
           assert any("cart_value" in x for x in names if x)
           assert any("spending_dashboard" in x for x in names if x)
@@ -272,7 +292,7 @@ jobs:
       - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.0.17-cart-motion-candidate-mpp
+          name: lit-18.45.1-0.0.18-custom-icons-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14
@@ -280,7 +300,7 @@ jobs:
       - name: Upload candidate source metadata
         uses: actions/upload-artifact@v4
         with:
-          name: 0.0.17-amoled-candidate-metadata
+          name: 0.0.18-custom-icons-candidate-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14

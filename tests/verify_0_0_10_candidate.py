@@ -1,7 +1,7 @@
 import json,sys,zipfile
 from pathlib import Path
 m=json.loads(Path("patches-list.json").read_text())
-assert m["version"]=="0.0.14"
+assert m["version"]=="0.0.15"
 expected=set(["Show live cart value","Show spending dashboard","Custom app icon","Fix maps","In-app patch settings","Fixed Order Again tab","Complete themed app icon support","Force highest refresh rate","Default to system appearance","Hide District shortcut","Disable optional update reminders","Hide app-rating dialog","Disable app vibrations","Reduce nonessential analytics","AppsFlyer advertising identifier opt-out"])
 expected.update(("Hide post-delivery review prompt","AMOLED dark mode"))
 assert len(m["patches"])==34

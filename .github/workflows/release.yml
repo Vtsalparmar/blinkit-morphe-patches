@@ -1,4 +1,4 @@
-name: v0.0.14 AMOLED candidate
+name: v0.0.15 AMOLED candidate
 on:
   push:
     branches: [feature/amoled-dark-mode]
@@ -145,7 +145,7 @@ jobs:
           mkdir -p /tmp/amoled-policy
           javac -d /tmp/amoled-policy extensions/extension/src/main/java/dev/vtsal/blinkit/extension/AmoledPalette.java tests/AmoledPaletteTest.java
           java -cp /tmp/amoled-policy dev.vtsal.blinkit.extension.AmoledPaletteTest
-      - name: Build Blinkit 0.0.14 test bundle
+      - name: Build Blinkit 0.0.15 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
@@ -154,16 +154,16 @@ jobs:
       - name: Preserve Android-ready bundle before metadata generation
         run: |
           mkdir -p release-staging
-          cp patches/build/libs/patches-0.0.14.mpp release-staging/patches-0.0.14.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.0.14.mpp 0.0.14 18.45.1 0.0.14
+          cp patches/build/libs/patches-0.0.15.mpp release-staging/patches-0.0.15.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-0.0.15.mpp 0.0.15 18.45.1 0.0.15
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
       - name: Verify exact 34-patch dual-app test metadata
-        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.0.14.mpp
+        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.0.15.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.14.mpp 0.0.14 18.45.1 0.0.14
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.0.15.mpp 0.0.15 18.45.1 0.0.15
       - name: Generate candidate source metadata and documentation
         run: |
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
@@ -171,7 +171,7 @@ jobs:
           cp patches-list.json PATCHES.md README.md release-metadata/
       - name: Generate test bundle checksum
         run: |
-          (cd release-staging && sha256sum patches-0.0.14.mpp) > release-staging/SHA256SUMS
+          (cd release-staging && sha256sum patches-0.0.15.mpp) > release-staging/SHA256SUMS
       - name: Download and verify exact Lit APK and official CLI
         env:
           LIT_FILE: 1XKoOCWcOc37nrqGDx0_ruQ_p8ooq5jgf
@@ -209,7 +209,7 @@ jobs:
           export JAVA_TOOL_OPTIONS="-Xmx5g"
           mapfile -t names < <(jq -r '.patches[]|select(.compatiblePackages[0].packageName=="com.grofers.customerapp.lit")|.name' patches-list.json)
           test "${#names[@]}" = 17
-          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.14.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
+          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.0.15.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
           test -s "$work/patched.apk"
           test -s "$work/result.json"
           python3 - <<'PY'
@@ -272,7 +272,7 @@ jobs:
       - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.0.14-cart-motion-candidate-mpp
+          name: lit-18.45.1-0.0.15-cart-motion-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14
@@ -280,7 +280,7 @@ jobs:
       - name: Upload candidate source metadata
         uses: actions/upload-artifact@v4
         with:
-          name: 0.0.14-amoled-candidate-metadata
+          name: 0.0.15-amoled-candidate-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14

@@ -94,3 +94,25 @@ assert 'finally{if(!painted)drawContent.invoke(draw);}' in glow and 'v.getOverla
 
     
 assert "images.size()<4" in cart and "n==4?2:n" in glow and "ScaleType.FIT_CENTER" in glow
+
+# Execute the production pixel packer for both apps against opaque palette input.
+import re, tempfile, subprocess
+from pathlib import Path
+for package in ("blinkit", "blinkitlit"):
+    code = Path(f"extensions/extension/src/main/java/dev/vtsal/{package}/extension/CartPillGlow.java").read_text()
+    assert "pixels[k]=glowPixel(rgb[i],(int)(power[i]*fall[f]));" in code
+    method = re.search(r"private static int glowPixel\([^}]+}", code).group()
+    with tempfile.TemporaryDirectory() as folder:
+        test = Path(folder)/"GlowPixelTest.java"
+        test.write_text("class GlowPixelTest {"+method+"""
+            public static void main(String[] args){
+                for(int color:new int[]{0xff19ffcf,0xff3eff43,0xffffdd26,0xff00c696,0xff00b531,0xfff0a700})
+                    for(int a=0;a<=255;a++){
+                        int pixel=glowPixel(color,a);
+                        if((pixel>>>24)!=a || ((pixel^color)&0xffffff)!=0)
+                            throw new AssertionError("Wrong alpha or RGB at "+a);
+                    }
+            }
+        }""")
+        subprocess.run(["java",str(test)],check=True)
+print("Both cart renderers preserved all 256 alpha levels across dark and light palettes")

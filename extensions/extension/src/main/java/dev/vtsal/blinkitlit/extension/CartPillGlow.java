@@ -84,6 +84,10 @@ public final class CartPillGlow {
             phase[k]=((int)Math.round(Math.atan2(y,x*1.725/ratio)*N/(2*Math.PI)))&255;
         }
     }
+    // Color.rgb includes opaque alpha. Replace it with the glow's falloff.
+    private static int glowPixel(int color,int alpha){
+        return (alpha<<24)|(color&0x00ffffff);
+    }
     private static int tone(int[] palette,float value){
         float t=Math.max(0,Math.min(2,value*2));
         int i=t<1?0:1;
@@ -213,7 +217,7 @@ public final class CartPillGlow {
             float x=distance[k];
             int i=phase[k]+(x<0?N:0);
             int f=Math.min(1024,(int)(Math.abs(x)*spread[i]));
-            pixels[k]=((int)(power[i]*fall[f])<<24)|rgb[i];
+            pixels[k]=glowPixel(rgb[i],(int)(power[i]*fall[f]));
         }
         texture.setPixels(pixels,0,W,0,0,W,H);
         float pad=.75f*h;

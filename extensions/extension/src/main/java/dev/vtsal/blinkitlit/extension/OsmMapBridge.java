@@ -966,6 +966,7 @@ public final class OsmMapBridge {
                 frame.addView(status, badge);
                 if(kind==2||directPreview||directEditor)status.setElevation(17*frame.getResources().getDisplayMetrics().density);
                 frame.addOnAttachStateChangeListener(this);
+                if(kind<2)TrackingCardLayout.watch(frame);
                 web.loadUrl(ORIGIN + "index.html");
                 frame.post(this);
             } catch (RuntimeException | LinkageError e) {

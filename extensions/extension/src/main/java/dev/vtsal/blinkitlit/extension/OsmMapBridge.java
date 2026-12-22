@@ -119,6 +119,8 @@ public final class OsmMapBridge {
     private static final class LegacyState {
         double lat, lon, zoom, chosenLat, chosenLon, chosenZoom;
         boolean target, chosen, dispatching, pending = true, touching, announced;
+        boolean confirmSearch, pinSent;
+        long pinWaitingSince;
         boolean modernListener, modernEnabled=true, pageReadOnly;
         boolean interactionKnown, reviewSurface, reviewHeadingConfirmed, editSurface, pagePolicyKnown;
         int gestureEpoch;
@@ -149,7 +151,10 @@ public final class OsmMapBridge {
             double z=Float.isFinite(zoom) && zoom >= 3 && zoom <= 24 ? zoom : 18;
             if(s.target && Math.abs(s.lat-lat)<1e-7 && Math.abs(OsmGeometry.wrapLongitude(s.lon-lon))<1e-7 && Math.abs(s.zoom-z)<.01 && s.pending) return;
             if(s.chosen && !s.pending && Math.abs(s.chosenLat-lat)<1e-7 && Math.abs(OsmGeometry.wrapLongitude(s.chosenLon-lon))<1e-7 && Math.abs(s.chosenZoom-z)<.01)return;
-            s.lat=lat;s.lon=lon;s.zoom=z;
+            if(!s.target||Math.abs(s.lat-lat)>1e-7||Math.abs(OsmGeometry.wrapLongitude(s.lon-lon))>1e-7){
+            s.pinSent=false;s.pinWaitingSince=0;
+        }
+        s.lat=lat;s.lon=lon;s.zoom=z;
             s.target = true; s.pending = true; s.announced = false; s.serial++;
             Session active=s.session==null?null:s.session.get();
             if(active==null||active.closed)observeLegacy(owner);
@@ -367,6 +372,7 @@ public final class OsmMapBridge {
             screenHeading(activity.root,0,"Edit delivery pin")||screenHeading(activity.root,0,"Confirm delivery pin")||
             screenHeading(activity.root,0,"Edit address")||screenHeading(activity.root,0,"Choose delivery location"));
         s.editSurface=edit;
+        s.confirmSearch=edit&&screenHeading(activity.root,0,"Confirm location");
         s.reviewHeadingConfirmed=heading;
         boolean pin=false;
         try{
@@ -386,6 +392,7 @@ public final class OsmMapBridge {
         return true;
     }
     private static void resetEditBinding(LegacyState s){
+        s.confirmSearch=false;s.pinSent=false;s.pinWaitingSince=0;
         s.configFragment=null;s.configAction=null;s.installedConfig=null;s.editBindAttempts=0;
         s.interactionKnown=false;s.modernEnabled=true;s.modernListener=false;s.editSurface=false;s.reviewHeadingConfirmed=false;s.selectionGate.cancel();
     }
@@ -399,13 +406,14 @@ public final class OsmMapBridge {
         Object fragment=s.configFragment==null?null:s.configFragment.get();
         Object action=s.configAction==null?null:s.configAction.get();
         if(fragment==null||action==null||s.editBindAttempts>=3)return;
-        if(s.installedConfig!=null&&s.installedConfig.get()==action)return;
+        if(s.installedConfig!=null&&s.installedConfig.get()==action&&s.modernListener&&optionalField(owner,"d")!=null)return;
         try{
             if(field(field(fragment,"K1"),"d")!=owner)return;
             Object model=call(fragment,"J4");
             if(s.pageModel==null||s.pageModel.get()!=model||Boolean.TRUE.equals(field(model,"shouldDisableMapInteraction")))return;
             Object marker=field(action,"draggableMarker");
-            if(OsmMapBridge.marker(marker)==null)return;
+            boolean hasMarker=OsmMapBridge.marker(marker)!=null;
+            if(!hasMarker&&!(s.confirmSearch&&s.target&&actual(s.lat,s.lon)))return;
             Object currentListener=optionalField(owner,"d");
             if(currentListener!=null&&optionalField(currentListener,"a")==fragment&&optionalField(currentListener,"b")==action){
                 s.modernListener=true;s.installedConfig=new WeakReference<>(action);return;
@@ -423,7 +431,7 @@ public final class OsmMapBridge {
             // The original setter stores the listener before its null-safe
             // Google callback registration. The visual overlay is independent.
             bind.invoke(owner,listener);
-            try{pin.invoke(owner,marker);}catch(Exception|LinkageError ignored){}
+            if(hasMarker)try{pin.invoke(owner,marker);}catch(Exception|LinkageError ignored){}
             if(optionalField(owner,"d")==listener){
                 s.modernListener=true;s.installedConfig=new WeakReference<>(action);
                 // A listener replacement is not a camera movement.
@@ -1121,6 +1129,25 @@ public final class OsmMapBridge {
                 Log.w(TAG, "Native address callback unavailable");
             }
         }
+        // A search can arrive without a drag. Let native loading finish first.
+        private void resolvePendingPin(long now){
+            LegacyState s=legacyState;
+            if(!directEditor||!directEditor(s)||!visible||!s.confirmSearch||s.pinSent||
+               lockedLegacy()||!s.target||!s.chosen||s.pending||s.touching||s.dispatching||
+               s.selectionGate.pending()||!actual(s.chosenLat,s.chosenLon)||sentSerial!=s.serial||
+               s.configAction==null||s.configAction.get()==null||s.installedConfig==null||
+               s.installedConfig.get()!=s.configAction.get())return;
+            ActivityContext a=addressActivity(frame);
+            if(a==null||!(screenHeading(a.root,0,"Getting your pin location...")||
+                          screenHeading(a.root,0,"Getting your pin location…"))){
+                s.pinWaitingSince=0;return;
+            }
+            if(s.pinWaitingSince==0){s.pinWaitingSince=now;return;}
+            if(now-s.pinWaitingSince<850)return;
+            s.pinSent=true;
+            legacyCallback(false);
+            if(!s.pending&&!s.touching&&!lockedLegacy())legacyCallback(true);
+        }
         private void announceLegacyMove() {
             if(kind==3&&!legacyState.selectionGate.pending())return;
             if (!legacyState.announced) {
@@ -1308,7 +1335,7 @@ public final class OsmMapBridge {
                             // Consume before the stock callback; server response/rebind
                             // cannot arm another update. Even a drag returning to
                             // its starting point finishes the native loading state.
-                            if(kind!=3||s.selectionGate.consume())legacyCallback(true);
+                            if(kind!=3||s.selectionGate.consume()){s.pinSent=true;legacyCallback(true);}
                         }
                     } catch (Exception ignored) { phase="OSM-03"; sentSerial=-1; }
                 });
@@ -1329,6 +1356,7 @@ public final class OsmMapBridge {
                 try{nativeMap=call(owner,"getGoogleMapForProjection");}catch(Exception ignored){}
                 refreshPreviewMode(owner,nativeMap);
                 prepareModernEdit(owner,nativeMap);
+                resolvePendingPin(nowTick);
                 if(directPreview!=readOnly(legacyState)||directEditor!=directEditor(legacyState)){
                     // Schedule the correct parent/nested surface; do not render
                     // on the obsolete surface while its replacement attaches.

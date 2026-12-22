@@ -127,7 +127,9 @@ public final class OsmMapBridge {
         final OsmGeometry.SelectionGate selectionGate=new OsmGeometry.SelectionGate();
         WeakReference<Object> configFragment, configAction, installedConfig;
         int editBindAttempts;
-        WeakReference<Object> pageModel;
+        WeakReference<Object> pageModel,pageFragment;
+        boolean pinLoading,manualMode;
+        String pinStage="wait";
         double markerLat=Double.NaN,markerLon=Double.NaN,explicitLat=Double.NaN,explicitLon=Double.NaN;
         int serial;
         WeakReference<Session> session;
@@ -181,7 +183,8 @@ public final class OsmMapBridge {
                 if(model==null){return;}
 
                 LegacyState s=legacy(owner);
-                Object old=s.pageModel==null?null:s.pageModel.get();
+                s.pageFragment=new WeakReference<>(fragment);
+            Object old=s.pageModel==null?null:s.pageModel.get();
                 if(old!=model){
                     s.pageModel=new WeakReference<>(model);
                     s.pageReadOnly=Boolean.TRUE.equals(field(model,"shouldDisableMapInteraction"));s.pagePolicyKnown=true;
@@ -230,6 +233,7 @@ public final class OsmMapBridge {
             Object model=call(fragment,"I4");
             if(model==null)return;
             LegacyState s=legacy(owner);
+            s.pageFragment=new WeakReference<>(fragment);
             Object old=s.pageModel==null?null:s.pageModel.get();
             JSONArray incoming=CONFIG_ACTION.equals(type)?marker(optionalField(action,"draggableMarker")):null;
             if(s.pageModel!=null&&old!=model&&incoming!=null&&samePageTarget(s,incoming.optDouble(1),incoming.optDouble(0))){
@@ -309,7 +313,10 @@ public final class OsmMapBridge {
         schedule(owner,null,3,0);
     }
     private static boolean nativeReadOnly(LegacyState s) {
-        return s.pageReadOnly || (s.interactionKnown && !s.modernEnabled);
+        return s.pageReadOnly || (!manualPicker(s)&&s.interactionKnown && !s.modernEnabled);
+    }
+    private static boolean manualPicker(LegacyState s){
+        return s.manualMode&&s.confirmSearch&&s.pagePolicyKnown&&!s.pageReadOnly&&s.target&&s.pageFragment!=null&&s.pageFragment.get()!=null;
     }
     private static boolean reviewCanSelect(LegacyState s){
         // Heading alone does not grant or remove native editing permission.
@@ -373,6 +380,10 @@ public final class OsmMapBridge {
             screenHeading(activity.root,0,"Edit address")||screenHeading(activity.root,0,"Choose delivery location"));
         s.editSurface=edit;
         s.confirmSearch=edit&&screenHeading(activity.root,0,"Confirm location");
+        s.pinLoading=s.confirmSearch&&(screenHeading(activity.root,0,"Getting your pin location...")||
+            screenHeading(activity.root,0,"Getting your pin location…")||screenHeading(activity.root,0,"Getting your pin location"));
+        if(!s.confirmSearch)s.manualMode=false;
+        else if(s.pinLoading)s.manualMode=true;
         s.reviewHeadingConfirmed=heading;
         boolean pin=false;
         try{
@@ -392,7 +403,7 @@ public final class OsmMapBridge {
         return true;
     }
     private static void resetEditBinding(LegacyState s){
-        s.confirmSearch=false;s.pinSent=false;s.pinWaitingSince=0;
+        s.manualMode=false;s.pinLoading=false;s.confirmSearch=false;s.pinSent=false;s.pinWaitingSince=0;
         s.configFragment=null;s.configAction=null;s.installedConfig=null;s.editBindAttempts=0;
         s.interactionKnown=false;s.modernEnabled=true;s.modernListener=false;s.editSurface=false;s.reviewHeadingConfirmed=false;s.selectionGate.cancel();
     }
@@ -1106,12 +1117,14 @@ public final class OsmMapBridge {
         }
 
         boolean lockedLegacy() {
+            if(kind==3&&directEditor&&manualPicker(legacyState))return false;
             if(kind==3)return directPreview||readOnly(legacyState)||(!directEditor&&map==null)||!legacyState.modernListener||!legacyState.modernEnabled;
             return Boolean.TRUE.equals(optionalField(owner,"R1"));
         }
         private void legacyCallback(boolean idle) {
             LegacyState s = legacyState;
             try {
+                if(kind==3&&directEditor&&manualPicker(s)&&idle&&sendSelectedPin(s))return;
                 if(kind==3&&(directPreview||readOnly(s)||(!directEditor&&map==null)||!s.modernListener))return;
                 Class<?> callback = Class.forName(kind==3?"com.blinkit.commons.ui.ui.customviews.e":"com.blinkit.consumerapp.ui.screens.address.map.g", false, owner.getClass().getClassLoader());
                 java.lang.reflect.Constructor<?> constructor=callback.getDeclaredConstructor(owner.getClass());
@@ -1129,24 +1142,55 @@ public final class OsmMapBridge {
                 Log.w(TAG, "Native address callback unavailable");
             }
         }
-        // A search can arrive without a drag. Let native loading finish first.
+        // Mirror the native idle action sequence without waiting for GoogleMap or its drag listener.
+        private boolean sendSelectedPin(LegacyState s){
+            if(s.pending||s.touching||!s.chosen||!actual(s.chosenLat,s.chosenLon))return false;
+            Object fragment=s.pageFragment.get();
+            boolean dispatched=false;
+            try{
+                s.pinStage="page";
+                if(fragment==null||field(field(fragment,"J1"),"d")!=owner)return false;
+                Object model=call(fragment,"I4");
+                if(s.pageModel.get()!=model||Boolean.TRUE.equals(field(model,"shouldDisableMapInteraction"))||call(model,"n")==null)return false;
+                s.pinStage="action";
+                Method make=fragment.getClass().getDeclaredMethod("D4",Double.class,Double.class,Float.class);
+                Method send=fragment.getClass().getDeclaredMethod("F4",java.util.List.class);
+                make.setAccessible(true);send.setAccessible(true);
+                Object change=make.invoke(fragment,s.chosenLat,s.chosenLon,(float)s.chosenZoom);
+                if(change==null)return false;
+                Object config=s.configAction==null?null:s.configAction.get();
+                if(config==null){
+                    Object listener=optionalField(owner,"d");
+                    if(listener!=null&&optionalField(listener,"a")==fragment)config=optionalField(listener,"b");
+                }
+                Object actions=null;
+                if(config!=null){
+                    Object maps=call(config,"b");
+                    Object drag=maps==null?null:call(maps,"a");
+                    if(drag!=null)actions=call(drag,"b");
+                }
+                int serial=s.serial;
+                s.pinStage="uri";
+                send.invoke(fragment,java.util.Collections.singletonList(change));
+                dispatched=true;
+                if(serial!=s.serial||closed||s.touching||s.pageModel.get()!=model)return true;
+                s.pinStage="refresh";
+                if(actions instanceof java.util.List&&!((java.util.List<?>)actions).isEmpty()){
+                    send.invoke(fragment,actions);
+                    s.pinStage="sent";
+                }else s.pinStage="no-actions";
+                return true;
+            }catch(Exception|LinkageError ignored){return dispatched;}
+        }
         private void resolvePendingPin(long now){
             LegacyState s=legacyState;
-            if(!directEditor||!directEditor(s)||!visible||!s.confirmSearch||s.pinSent||
-               lockedLegacy()||!s.target||!s.chosen||s.pending||s.touching||s.dispatching||
-               s.selectionGate.pending()||!actual(s.chosenLat,s.chosenLon)||sentSerial!=s.serial||
-               s.configAction==null||s.configAction.get()==null||s.installedConfig==null||
-               s.installedConfig.get()!=s.configAction.get())return;
-            ActivityContext a=addressActivity(frame);
-            if(a==null||!(screenHeading(a.root,0,"Getting your pin location...")||
-                          screenHeading(a.root,0,"Getting your pin location…"))){
-                s.pinWaitingSince=0;return;
-            }
-            if(s.pinWaitingSince==0){s.pinWaitingSince=now;return;}
-            if(now-s.pinWaitingSince<850)return;
+            if(!s.pinLoading){s.pinWaitingSince=0;return;}
+            if(s.pinWaitingSince==0)s.pinWaitingSince=now;
+            if(now-s.pinWaitingSince<850||!directEditor||!manualPicker(s)||!visible||s.pinSent||
+               !s.chosen||s.pending||s.touching||s.dispatching||s.selectionGate.pending()||
+               sentSerial!=s.serial||!actual(s.chosenLat,s.chosenLon))return;
             s.pinSent=true;
-            legacyCallback(false);
-            if(!s.pending&&!s.touching&&!lockedLegacy())legacyCallback(true);
+            legacyCallback(true);
         }
         private void announceLegacyMove() {
             if(kind==3&&!legacyState.selectionGate.pending())return;
@@ -1469,7 +1513,16 @@ public final class OsmMapBridge {
                 String label=interruptedSelection?"Map unavailable. Tap to retry, then select the pin again.":"Map unavailable. Tap to retry.";
                 if(!label.contentEquals(status.getText()))status.setText(label);
             }
-            status.setVisibility(showFailure ? View.VISIBLE : View.GONE);
+            boolean pinDebug=kind==3&&visible&&nowTick-started>6000&&
+                (legacyState.pinLoading||lockedLegacy());
+            if(pinDebug&&!showFailure){
+                LegacyState s=legacyState;
+                String msg="P2 "+(directEditor?"E":directPreview?"R":"N")+(s.pageReadOnly?"L":"")+
+                    (s.modernListener?"+":"-")+(s.configAction!=null&&s.configAction.get()!=null?"C":"")+
+                    (s.pending?" pending":" "+s.pinStage)+" "+s.gestureEpoch;
+                if(!msg.contentEquals(status.getText()))status.setText(msg);
+            }
+            status.setVisibility(showFailure||pinDebug ? View.VISIBLE : View.GONE);
             boolean active=legacyState!=null&&(legacyState.touching||(!directPreview&&legacyState.pending)||legacyState.selectionGate.pending());
             frame.postDelayed(this,OsmGeometry.pollDelay(legacyState!=null,visible,active,tracking,nowTick-lastChange));
         }

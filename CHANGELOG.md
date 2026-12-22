@@ -1,3 +1,9 @@
+## [0.1.1-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.1.0...v0.1.1-dev.1) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* restore manual map movement and address lookup with GPS off in Blinkit and Blinkit Lit ([f914d93](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/f914d9309a976fe46fd118bc7c0eab25238e6449))
+
 ## [0.1.0](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.0.9...v0.1.0) (2026-12-22)
 
 ### ✨ New Features

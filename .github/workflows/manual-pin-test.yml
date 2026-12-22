@@ -1,0 +1,27 @@
+name: Manual pin test
+on:
+  push:
+    branches: [fix/manual-pin-search]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          python3 -m pip install -q gdown==5.2.0
+          python3 -m gdown --quiet 1XKoOCWcOc37nrqGDx0_ruQ_p8ooq5jgf -O "$RUNNER_TEMP/lit.apk"
+          echo "4e9490e31059856db162da12d9fb345a60f9cdb379219264998735ddc0e30a99  $RUNNER_TEMP/lit.apk" | sha256sum -c -
+          python3 - "$RUNNER_TEMP/lit.apk" <<'PY'
+          import sys
+          sys.path.insert(0,'tests')
+          from verify_amoled_apk_contract import load,insns,ref
+          for _,b,(cl,st,ts,fs,ms) in load(sys.argv[1]):
+              for c,v in cl.items():
+                  if c.endswith(('/AddressMapCwFragment;','/AddressMapView;','/address/map/views/j;','/customviews/e;')) and 'blinkit' in c:
+                      print('CLS',c,v['fields'])
+                      for n,r,args,f,code in v['methods']:
+                          if n in ['J4','K4','I4','setDragListener','d','b','<init>','setupCameraListeners$lambda$1'] or 'AddressMap' in r:
+                              print('METH',c,n,r,args,[x for i,op,w in insns(b,code) if (x:=ref(op,w,st,ts,fs,ms)) and ('address/map/' in str(x) or 'customviews/' in str(x) or 'MarkerData' in str(x))][:30])
+          PY

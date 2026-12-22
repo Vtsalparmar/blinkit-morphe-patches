@@ -4,6 +4,22 @@ package dev.vtsal.blinkit.extension;
 final class AmoledPalette {
     static final int BLACK=0xff000000, SURFACE=0xff101010, ELEVATED=0xff181818, HIGH=0xff202020;
     private AmoledPalette(){}
+    static int navBase(int stock,boolean dark,boolean amoled){
+        if((stock>>>24)!=255)return stock;
+        int r=stock>>16&255,g=stock>>8&255,b=stock&255;
+        int lo=Math.min(r,Math.min(g,b)),hi=Math.max(r,Math.max(g,b));
+        if(hi-lo>18||hi>90&&lo<210)return stock;
+        if(!dark)return hi<=90?0xffffffff:stock;
+        if(amoled)return 0xff080808;
+        return lo>=210||stock==0xff080808?0xff202128:stock;
+    }
+    static int navSelection(int color,boolean dark){
+        int alpha=color>>>24;
+        if(alpha==0||alpha>64)return color;
+        int rgb=color&0xffffff;
+        if(rgb!=0&&rgb!=0xffffff)return color;
+        return (alpha<<24)|(dark?0xffffff:0);
+    }
     static int role(int attr){
         switch(attr){
             case 0x7f040191: case 0x7f040192: case 0x7f040193: case 0x7f040194: case 0x7f040195: return BLACK;

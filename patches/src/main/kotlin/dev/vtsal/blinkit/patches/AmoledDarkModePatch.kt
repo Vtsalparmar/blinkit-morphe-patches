@@ -72,6 +72,9 @@ private object ComposeThemeColor : Fingerprint(
     name = "a", parameters = listOf(SPEC), returnType = COLOR)
 
 private const val DRAWABLE = "Lcom/blinkit/commons/ui/ui/customdrawable/l;"
+private const val NAV_OWNER="Lcom/blinkit/consumerapp/ui/bottomnavbar/BottomNavBar;"
+private object ThemeBarDraw : Fingerprint(definingClass=NAV_OWNER,name="onDraw",
+    parameters=listOf("Landroid/graphics/Canvas;"),returnType="V")
 private object NavBackground : Fingerprint(
     definingClass = "Lcom/blinkit/consumerapp/ui/bottomnavbar/j;",
     name = "y", parameters = emptyList(), returnType = "V")
@@ -93,6 +96,18 @@ private fun refineHeaderAndNav() {
     }
     check(paints.size==1)
     val paint=paints.single()
+    val baseField=(navCode[paint] as ReferenceInstruction).reference as FieldReference
+    val draw=ThemeBarDraw.method
+    check(draw.accessFlags==17 && draw.implementation?.registerCount==13)
+    val fields=checkNotNull(draw.implementation).instructions.mapNotNull {
+        (it as? ReferenceInstruction)?.reference as? FieldReference
+    }.filter { it.definingClass==NAV_OWNER && it.type=="Landroid/graphics/Paint;" }
+    check(fields.any { it.name==baseField.name } && fields.any { it.name=="y" })
+    draw.addInstructions(0,"""
+        iget-object v0, p0, $NAV_OWNER->${baseField.name}:Landroid/graphics/Paint;
+        iget-object v1, p0, $NAV_OWNER->y:Landroid/graphics/Paint;
+        invoke-static {p0, v0, v1}, $HELPER->syncNav(Landroid/view/View;Landroid/graphics/Paint;Landroid/graphics/Paint;)V
+    """.trimIndent())
     val colorIndex=(paint+1..minOf(paint+10,navCode.lastIndex)).first { i ->
         val ref=(navCode[i] as? ReferenceInstruction)?.reference as? MethodReference
         ref?.definingClass=="Landroid/graphics/Paint;"&&ref.name=="setColor"

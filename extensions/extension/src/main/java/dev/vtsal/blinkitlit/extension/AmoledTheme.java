@@ -55,6 +55,15 @@ public final class AmoledTheme {
     }
     public static void panelShape(android.graphics.drawable.GradientDrawable shape,int color){shape.setColor(feed(color));}
     public static void sectionPaint(android.graphics.Paint paint,int color){paint.setColor(feed(color));}
+    public static void syncNav(android.view.View bar,android.graphics.Paint base,android.graphics.Paint selected){
+        if(base==null||selected==null)return;
+        Boolean mode=currentNight();
+        boolean night=mode!=null?mode:(bar.getResources().getConfiguration().uiMode&0x30)==0x20;
+        int background=AmoledPalette.navBase(base.getColor(),night,active);
+        int highlight=AmoledPalette.navSelection(selected.getColor(),night);
+        if(base.getColor()!=background)base.setColor(background);
+        if(selected.getColor()!=highlight)selected.setColor(highlight);
+    }
     public static int navBackground(int stock){
         return darkActive()&&(AmoledPalette.neutral(stock)||stock==AmoledPalette.BLACK) ? 0xff080808 : stock;
     }

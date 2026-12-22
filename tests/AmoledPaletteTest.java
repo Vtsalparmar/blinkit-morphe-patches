@@ -3,6 +3,14 @@ package dev.vtsal.blinkit.extension;
 public final class AmoledPaletteTest {
     static void equal(int wanted,int got){if(wanted!=got)throw new AssertionError(Integer.toHexString(wanted)+" != "+Integer.toHexString(got));}
     public static void main(String[] args){
+        equal(0xffffffff,AmoledPalette.navBase(0xff202128,false,true));
+        equal(0xff080808,AmoledPalette.navBase(0xffffffff,true,true));
+        equal(0xff202128,AmoledPalette.navBase(0xff080808,true,false));
+        equal(0xfffbfcfd,AmoledPalette.navBase(0xfffbfcfd,false,false));
+        equal(0xff008855,AmoledPalette.navBase(0xff008855,false,true));
+        equal(0x1a000000,AmoledPalette.navSelection(0x1affffff,false));
+        equal(0x1affffff,AmoledPalette.navSelection(0x1a000000,true));
+        equal(0,AmoledPalette.navSelection(0,true));
         int stock=0xff17171c, root=0x7f040191;
         equal(stock,AmoledPalette.nativeColor(root,stock,false,true));
         equal(stock,AmoledPalette.nativeColor(root,stock,true,false));

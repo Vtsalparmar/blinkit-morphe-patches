@@ -24,9 +24,9 @@ jobs:
           java-version: '21'
       - name: Set isolated test version
         run: |
-          sed -i 's/^version = .*/version = 0.1.2/' gradle.properties
-          sed -i 's/0\.0\.20/0.1.2/g' tests/verify_0_0_10_candidate.py
-          find extensions -name PatchSettingsActivity.java -exec sed -i 's/0\.1\.0/0.1.2/g;s/0\.0\.20/0.1.2/g' {} +
+          sed -i 's/^version = .*/version = 0.1.3/' gradle.properties
+          sed -i 's/0\.0\.20/0.1.3/g' tests/verify_0_0_10_candidate.py
+          find extensions -name PatchSettingsActivity.java -exec sed -i 's/0\.1\.0/0.1.3/g;s/0\.0\.20/0.1.3/g' {} +
       - name: Test OSM geometry and JavaScript syntax
         run: |
           mkdir -p /tmp/osm-test
@@ -101,7 +101,7 @@ jobs:
           mkdir -p /tmp/amoled-policy
           javac -d /tmp/amoled-policy extensions/extension/src/main/java/dev/vtsal/blinkit/extension/AmoledPalette.java tests/AmoledPaletteTest.java
           java -cp /tmp/amoled-policy dev.vtsal.blinkit.extension.AmoledPaletteTest
-      - name: Build Blinkit 0.1.2 test bundle
+      - name: Build Blinkit 0.1.3 test bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid --no-daemon
@@ -110,16 +110,16 @@ jobs:
       - name: Preserve Android-ready bundle before metadata generation
         run: |
           mkdir -p release-staging
-          cp patches/build/libs/patches-0.1.2.mpp release-staging/patches-0.1.2.mpp
-          python3 tests/verify_android_bundle.py release-staging/patches-0.1.2.mpp 0.1.2 18.45.1 0.1.2
+          cp patches/build/libs/patches-0.1.3.mpp release-staging/patches-0.1.3.mpp
+          python3 tests/verify_android_bundle.py release-staging/patches-0.1.3.mpp 0.1.3 18.45.1 0.1.3
       - name: Generate patch compatibility metadata
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:generatePatchesList --no-daemon
       - name: Verify exact 34-patch dual-app test metadata
-        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.1.2.mpp
+        run: python3 tests/verify_0_0_10_candidate.py release-staging/patches-0.1.3.mpp
       - name: Verify staged Android bundle after metadata generation
-        run: python3 tests/verify_android_bundle.py release-staging/patches-0.1.2.mpp 0.1.2 18.45.1 0.1.2
+        run: python3 tests/verify_android_bundle.py release-staging/patches-0.1.3.mpp 0.1.3 18.45.1 0.1.3
       - name: Generate candidate source metadata and documentation
         run: |
           python3 .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" main patches-list.json README.md
@@ -127,7 +127,7 @@ jobs:
           cp patches-list.json PATCHES.md README.md release-metadata/
       - name: Generate test bundle checksum
         run: |
-          (cd release-staging && sha256sum patches-0.1.2.mpp) > release-staging/SHA256SUMS
+          (cd release-staging && sha256sum patches-0.1.3.mpp) > release-staging/SHA256SUMS
       - name: Download and verify exact Lit APK and official CLI
         env:
           LIT_FILE: 1XKoOCWcOc37nrqGDx0_ruQ_p8ooq5jgf
@@ -165,7 +165,7 @@ jobs:
           export JAVA_TOOL_OPTIONS="-Xmx5g"
           mapfile -t names < <(jq -r '.patches[]|select(.compatiblePackages[0].packageName=="com.grofers.customerapp.lit")|.name' patches-list.json)
           test "${#names[@]}" = 17
-          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.1.2.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
+          java -jar "$work/morphe-desktop-2.7.0-all.jar" patch -p "$PWD/release-staging/patches-0.1.3.mpp" --continue-on-error --unsigned --result-file "$work/result.json" -o "$work/patched.apk" "$work/input.apk" 2>&1 | tee "$work/patch.log"
           test -s "$work/patched.apk"
           test -s "$work/result.json"
           python3 - <<'PY'
@@ -238,7 +238,7 @@ jobs:
       - name: Upload stable-target candidate MPP
         uses: actions/upload-artifact@v4
         with:
-          name: lit-18.45.1-0.1.2-manual-pin-candidate-mpp
+          name: lit-18.45.1-0.1.3-manual-pin-candidate-mpp
           path: release-staging/
           if-no-files-found: error
           retention-days: 14
@@ -246,7 +246,7 @@ jobs:
       - name: Upload candidate source metadata
         uses: actions/upload-artifact@v4
         with:
-          name: 0.1.2-manual-pin-candidate-metadata
+          name: 0.1.3-manual-pin-candidate-metadata
           path: release-metadata/
           if-no-files-found: error
           retention-days: 14

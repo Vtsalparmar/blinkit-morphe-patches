@@ -35,6 +35,7 @@ public final class DeliveryTrackingUi {
     }
     public static void cleanMapSnippet(Object holder,Object model){
         if(!(holder instanceof View)||model==null||!V2.equals(model.getClass().getName()))return;
+        TrackingCardLayout.watch((View)holder);
         if(!trackingScreen((View)holder,true)||get(model,"mapData")==null)return;
         // Let the stock motion layout own initial height, expansion and scrolling.
         // setData handles an absent pager and clears recycled carousel views.

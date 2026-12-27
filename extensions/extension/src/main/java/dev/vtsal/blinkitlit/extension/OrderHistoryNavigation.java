@@ -55,7 +55,7 @@ public final class OrderHistoryNavigation {
             stage="account check";
             // Same existing account-presence predicate used by the login-required
             // model resolver. Never read, store, expose or modify the account value.
-            Object signedIn=Class.forName("com.blinkit.commons.ui.ui.customviews.base.productcardv3.f")
+            Object signedIn=Class.forName("com.blinkit.commons.ui.ui.base.productcardv3.f")
                 .getMethod("h",String.class,String.class).invoke(null,"cell","");
             if(!(signedIn instanceof Integer)||((Integer)signedIn)<=0)return fallback(stock,"native sign-in required");
             stage="native model resolver";

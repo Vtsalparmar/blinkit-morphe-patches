@@ -207,8 +207,8 @@ val inAppIconPicker = patch(
             val app = apps.item(0) as Element
             val aliases = app.getElementsByTagName("activity-alias")
             val originals = (0 until aliases.length).map { aliases.item(it) as Element }
-            val stock = setOf("$PKG.DEFAULT", "$PKG.HFS", "$PKG.CHRISTMAS")
-            check(originals.count { it.getAttributeNS(NS, "name") in stock } == 3)
+            val stock = setOf("com.grofers.customerapp.DEFAULT","com.grofers.customerapp.HFS")
+            check(originals.count { it.getAttributeNS(NS, "name") in stock } == 2)
             val home = "com.blinkit.home.HomeActivity"
             check(originals.filter { it.getAttributeNS(NS, "name") in stock }.all { it.getAttributeNS(NS, "targetActivity") == home })
             val settings = manifest.createElement("activity")
@@ -219,8 +219,7 @@ val inAppIconPicker = patch(
             app.appendChild(settings)
             // New disabled aliases are deliberately distinct from the stock aliases recolored by Custom app icon.
             val gallery = GalleryAssets.names.map { "PATCH_" + it.uppercase(java.util.Locale.ROOT) to "@drawable/community_icon_$it" }
-            val stockOptions = listOf("PATCH_HFS" to "@mipmap/ic_launcher_hfs", "PATCH_CHRISTMAS" to "@mipmap/ic_launcher_christmas")
-            (stockOptions + gallery).forEach { (id, iconResource) ->
+            gallery.forEach { (id, iconResource) ->
                 check(originals.none { it.getAttributeNS(NS, "name") == "$PKG.$id" })
                 val alias = manifest.createElement("activity-alias")
                 alias.setAttributeNS(NS, "android:name", "$PKG.$id")
@@ -229,7 +228,7 @@ val inAppIconPicker = patch(
                 alias.setAttributeNS(NS, "android:exported", "true")
                 // Inherit the original Blinkit application label.
                 alias.setAttributeNS(NS, "android:icon", iconResource)
-                alias.setAttributeNS(NS, "android:roundIcon", if (id in setOf("PATCH_HFS", "PATCH_CHRISTMAS")) "${iconResource}_round" else iconResource)
+                alias.setAttributeNS(NS, "android:roundIcon", iconResource)
                 val filter = manifest.createElement("intent-filter")
                 val action = manifest.createElement("action")
                 action.setAttributeNS(NS, "android:name", "android.intent.action.MAIN")

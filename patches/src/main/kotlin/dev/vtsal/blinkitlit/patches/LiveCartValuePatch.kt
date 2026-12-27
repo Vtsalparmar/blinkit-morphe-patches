@@ -68,7 +68,7 @@ val liveCartValue = patch(
             Triple(ThreeDTitle.method, 12, listOf(6)),
             Triple(ThreeDCount.method, 4, listOf(0)),
             Triple(V3Title.method, 41, listOf(13, 11)),
-            Triple(V3Restore.method, 33, listOf(7)),
+            Triple(V3Restore.method, 33, listOf(5)),
             Triple(V3Count.method, 39, listOf(2)),
             Triple(V3Update.method, 37, listOf(7, 4))
         )

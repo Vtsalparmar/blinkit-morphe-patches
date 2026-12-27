@@ -148,7 +148,7 @@ val spendingDashboard = patch(
         val boundsLoad = floatingCode.single { ins ->
             val bounds = (ins as? ReferenceInstruction)?.reference as? FieldReference
             ins.opcode == Opcode.IGET_OBJECT && bounds?.definingClass == INSIGHTS_BAR &&
-                bounds.name == "U0" && bounds.type == "Landroid/graphics/RectF;"
+                bounds.name == "V0" && bounds.type == "Landroid/graphics/RectF;"
         } as TwoRegisterInstruction
         check(boundsLoad.registerA == 5 && boundsLoad.registerB == 11)
         floating.addInstructions(paintIndex, """

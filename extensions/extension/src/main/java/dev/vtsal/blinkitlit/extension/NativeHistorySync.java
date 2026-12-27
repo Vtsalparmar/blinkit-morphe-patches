@@ -269,7 +269,7 @@ public final class NativeHistorySync{
             Method runner=type("kotlinx.coroutines.b0").getMethod("G",function);
             Object operation=identityProxy(function,(p,m,args)->{
                 run.workerStage="Native coroutine invoked";
-                if(!"F".equals(m.getName())||args==null||args.length!=2||!impl.isInstance(args[1]))throw new IllegalStateException();
+                if(!"I".equals(m.getName())||args==null||args.length!=2||!impl.isInstance(args[1]))throw new IllegalStateException();
                 run.workerStage="Stock repository i";
                 // No cache parameters: perform the ordinary fresh history read.
                 try{return request.invoke(run.repo,nativeParams,null,false,args[1]);}
@@ -383,7 +383,7 @@ public final class NativeHistorySync{
                 stop("History scanned · "+loaded.size()+" delivered orders");return;
             }
             message="Syncing · "+pages+" pages";notifyUI();
-            Object nextParams=call(next,"f");
+            Object nextParams=call(next,"e");
             // Native next-page params only; no generated offsets or parallel flood.
             MAIN.postDelayed(()->{if(valid(run))fetch(run,nextParams);},350);
         }catch(Exception|LinkageError e){recordFailure(e);stop("History parsing stopped · retry sync");}

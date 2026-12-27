@@ -199,7 +199,7 @@ public final class LiveCartValue {
             Class<?> obs=Class.forName("androidx.lifecycle.k0");
             Object callback=Proxy.newProxyInstance(obs.getClassLoader(),new Class<?>[]{obs},(proxy,method,args)->{
                 switch(method.getName()){
-                    case "a": changed();return null;
+                    case "b": changed();return null;
                     case "hashCode": return System.identityHashCode(proxy);
                     case "equals": return args!=null&&args.length==1&&proxy==args[0];
                     case "toString": return "LiveCartValueObserver";

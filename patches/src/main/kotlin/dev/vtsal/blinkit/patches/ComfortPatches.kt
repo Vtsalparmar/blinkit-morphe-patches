@@ -148,11 +148,11 @@ private object AutomaticReviewObserver : Fingerprint(
     name = "invoke", parameters = listOf("Ljava/lang/Object;"), returnType = "Ljava/lang/Object;"
 )
 
-private object OrderRatingStrip : Fingerprint(
-    definingClass = "Lcom/blinkit/commons/ui/ui/snippets/rateOrderSnippet/RateOrderViewHolder;",
-    name = "setData", parameters = listOf("Lcom/blinkit/commons/ui/base/data/OrderRatingData;"),
-    returnType = "V"
-)
+private object ReviewHomeBar : Fingerprint(
+    definingClass = "Lcom/blinkit/consumerapp/ui/bottomnavbar/BottomNavBar;",
+    name = "f", returnType = "V", parameters = listOf("Landroidx/fragment/app/FragmentActivity;",
+        "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigData\$BottomNavBarData;",
+        "Lcom/blinkit/consumerapp/ui/bottomnavbar/j;"))
 private object DelayedAutomaticReview : Fingerprint(
     definingClass = "Lcom/blinkit/consumerapp/ui/screens/support/viewmodel/a;",
     name = "V", parameters = listOf("Ljava/lang/Object;"), returnType = "Ljava/lang/Object;"
@@ -169,12 +169,9 @@ val hidePostDeliveryReview = patch(
     compatibleWith(target)
     extendWith("extensions/extension.mpe")
     execute {
-        val strip = OrderRatingStrip.method
-        val ends = checkNotNull(strip.implementation).instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }
-        check(ends.isNotEmpty())
-        ends.reversed().forEach { (index, _) ->
-            strip.addInstructions(index, "invoke-static/range {p0 .. p0}, Ldev/vtsal/blinkit/extension/RuntimePreferences;->boundRatingStrip(Landroid/view/View;)V")
-        }
+        // Entry only, so the other patches can still verify the native return path.
+        ReviewHomeBar.method.addInstructions(0,
+            "invoke-static {p0, p1}, Ldev/vtsal/blinkit/extension/ReviewBanner;->bind(Landroid/view/View;Landroid/app/Activity;)V")
         val observer = AutomaticReviewObserver.method
         check(observer.implementation?.registerCount == 21)
         val code = checkNotNull(observer.implementation).instructions

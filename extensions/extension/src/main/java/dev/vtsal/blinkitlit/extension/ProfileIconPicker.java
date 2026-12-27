@@ -29,7 +29,7 @@ import java.util.List;
 public final class ProfileIconPicker {
     // Preserve old preference indices for upgrades, but never display the
     // duplicate patch-selected DEFAULT or synthetic seasonal aliases.
-    private static final String[] LEGACY={"DEFAULT","DEFAULT","HFS","DIWALI",
+    private static final String[] LEGACY={"DEFAULT","DEFAULT","HFS","CHRISTMAS",
         "PATCH_MIDNIGHT","PATCH_GROCERY","PATCH_ROSE","PATCH_FESTIVE"};
     private static final String[] COMMUNITY={"PATCH_MIDNIGHT","PATCH_GROCERY","PATCH_ROSE","PATCH_FESTIVE",
         "PATCH_EMERALD_SPEED","PATCH_ELECTRIC_BLACK","PATCH_WINKING_B","PATCH_WORDMARK_3D","PATCH_EMERALD_GLOW"};
@@ -56,14 +56,11 @@ public final class ProfileIconPicker {
         catch(RuntimeException ignored){return false;}
     }
     private static ComponentName component(Context c,String alias){
-        return new ComponentName(c.getPackageName(),(alias.startsWith("PATCH_")?c.getPackageName():"com.grofers.customerapp")+"."+alias);
+        return new ComponentName(c.getPackageName(),c.getPackageName()+"."+alias);
     }
     private static String suffix(Context c,String full){
         String prefix=c.getPackageName()+".";
-        if(full==null)return null;
-        if(full.startsWith(prefix))return full.substring(prefix.length());
-        String stockPrefix="com.grofers.customerapp.";
-        return full.startsWith(stockPrefix)?full.substring(stockPrefix.length()):null;
+        return full!=null&&full.startsWith(prefix)?full.substring(prefix.length()):null;
     }
     private static boolean isHomeAlias(ActivityInfo i){
         return i!=null&&HOME.equals(i.targetActivity);
@@ -82,7 +79,7 @@ public final class ProfileIconPicker {
         // Keep the three verified original aliases and older community choices
         // discoverable even if a device's query omits a disabled alias.
         List<String> known=new ArrayList<>();
-        java.util.Collections.addAll(known,"DEFAULT","HFS","CHRISTMAS");
+        java.util.Collections.addAll(known,"DEFAULT","HFS","CHRISTMAS","PATCH_HFS","PATCH_CHRISTMAS");
         java.util.Collections.addAll(known,COMMUNITY);
         for(String alias:known)if(!result.containsKey(alias))try{
             ActivityInfo info=pm.getActivityInfo(component(c,alias),PackageManager.MATCH_DISABLED_COMPONENTS);
@@ -115,17 +112,10 @@ public final class ProfileIconPicker {
         return result;
     }
     public static String currentLabel(Context c){
-        try{
-            List<Choice> options=choices(c);
-            int index=selectedIndex(c,options);
-            if(index>=0)return options.get(index).label;
-        }catch(RuntimeException ignored){}
+        String chosen=choice(c);
+        try{for(Choice item:choices(c))if(item.alias.equals(chosen))return item.label;}
+        catch(RuntimeException ignored){}
         return "Original Blinkit";
-    }
-    private static int selectedIndex(Context c,List<Choice> options){
-        List<String> aliases=new ArrayList<>();
-        for(Choice option:options)aliases.add(option.alias);
-        return IconChoicePolicy.selectedIndex(choice(c),aliases);
     }
     private static Drawable preview(Activity a,String alias){
         try{
@@ -145,8 +135,8 @@ public final class ProfileIconPicker {
         final List<Choice> options;
         try{options=choices(a);}catch(RuntimeException e){Toast.makeText(a,"Icon gallery unavailable",Toast.LENGTH_SHORT).show();return;}
         if(options.isEmpty()){Toast.makeText(a,"No launcher icons found",Toast.LENGTH_SHORT).show();return;}
-        int initial=selectedIndex(a,options);
-        if(initial<0){Toast.makeText(a,"No launcher icons found",Toast.LENGTH_SHORT).show();return;}
+        int initial=0;
+        for(int i=0;i<options.size();i++)if(options.get(i).alias.equals(choice(a)))initial=i;
         final int[] selected={initial};
         final LinearLayout[] cards=new LinearLayout[options.size()];
         final TextView[] ticks=new TextView[options.size()];

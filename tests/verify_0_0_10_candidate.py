@@ -8,7 +8,7 @@ assert len(m["patches"])==34
 seen={}
 with zipfile.ZipFile(sys.argv[1]) as z:
     manifest=z.read("META-INF/MANIFEST.MF").decode().replace("\r\n","\n").replace("\n ","")
-    assert "Blinkit Lit 18.45.1, compatible with Morphe" in manifest
+    assert "Blinkit Lit 18.49.1, compatible with Morphe" in manifest
     dex=z.read("classes.dex");ext=z.read("extensions/extension.mpe")
     for p in m["patches"]:
         assert p["default"] is True and p.get("category") is None,p
@@ -19,8 +19,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         assert c["apkFileType"]==("APK" if lit else "APKM")
         assert len(c["targets"])==1
         t=c["targets"][0]
-        assert t["version"]==("18.45.1" if lit else "18.49.1")
-        assert t["versionCodes"]=={"ARM64_V8A":(280180451 if lit else 280180491)}
+        assert t["version"]==("18.49.1" if lit else "18.49.1")
+        assert t["versionCodes"]=={"ARM64_V8A":(280180491 if lit else 280180491)}
         assert t["isExperimental"] is False
         name=p["name"]
         assert name.endswith(" (Lit)")==lit,name

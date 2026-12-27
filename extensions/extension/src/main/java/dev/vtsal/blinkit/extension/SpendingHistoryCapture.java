@@ -68,8 +68,8 @@ public final class SpendingHistoryCapture {
             String v=vm.getClass().getName(),p=page.getClass().getName();
             boolean compose=COMPOSE.equals(v);
             if(!(compose&&PAGE_V2.equals(p))&&!(!compose&&LEGACY.equals(v)&&PAGE_V1.equals(p)))return;
-            // Y0/t1 are the VM's base params, unlike e1/w1 pagination overrides.
-            if(!route(field(vm,compose?"Y0":"t1")))return;
+            // Z0/t1 are the VM base params, unlike f1/w1 pagination overrides.
+            if(!route(field(vm,compose?"Z0":"t1")))return;
             if(!accountCurrent())return;
             String mode=((Enum<?>)request).name();
             boolean next="PAGINATED".equals(mode);

@@ -19,8 +19,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         assert c["apkFileType"]==("APK" if lit else "APKM")
         assert len(c["targets"])==1
         t=c["targets"][0]
-        assert t["version"]=="18.45.1"
-        assert t["versionCodes"]=={"ARM64_V8A":280180451}
+        assert t["version"]==("18.45.1" if lit else "18.49.1")
+        assert t["versionCodes"]=={"ARM64_V8A":(280180451 if lit else 280180491)}
         assert t["isExperimental"] is False
         name=p["name"]
         assert name.endswith(" (Lit)")==lit,name

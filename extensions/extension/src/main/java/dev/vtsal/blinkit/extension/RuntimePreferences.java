@@ -36,6 +36,8 @@ public final class RuntimePreferences {
         Bundle applied=installed;
         if(p==null||applied==null||!applied.getBoolean(PREFIX+key,false))return;
         p.edit().putBoolean(key,value).apply();
+        if("post_delivery_review".equals(key)&&!value)
+            for(android.view.View view:new java.util.ArrayList<>(strips.keySet()))boundRatingStrip(view);
         if("cart_value".equals(key))LiveCartValue.changed();
         if("spending_dashboard".equals(key)){
             if(!value)SpendingHistoryCapture.reset();
@@ -43,6 +45,19 @@ public final class RuntimePreferences {
         }
     }
     public static boolean haptics(){return enabled("haptics");}
+    // Only the standalone rate-order CTA binds here. The manual rating
+    // activity and the interactive star widget use separate components.
+    private static final java.util.WeakHashMap<android.view.View,Integer> strips = new java.util.WeakHashMap<>();
+    public static void boundRatingStrip(android.view.View view){
+        if(view==null)return;
+        if(enabled("post_delivery_review")){
+            if(!strips.containsKey(view))strips.put(view,view.getVisibility());
+            view.setVisibility(android.view.View.GONE);
+        }else{
+            Integer old=strips.remove(view);
+            if(old!=null && view.getVisibility()==android.view.View.GONE)view.setVisibility(old);
+        }
+    }
     public static boolean allowPostDeliveryReview(boolean eligible){return eligible&&!enabled("post_delivery_review");}
     public static boolean skipPostDeliveryReview(boolean finishing){return finishing||enabled("post_delivery_review");}
     public static boolean hideDistrict(){return enabled("hide_district")||showDashboard();}

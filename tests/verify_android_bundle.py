@@ -28,7 +28,7 @@ with zipfile.ZipFile(path) as archive:
                 "OptionalUpdatePatchKt", "OrderHistoryPatchKt", "PrivacyPatchesKt",
                 "SystemAppearancePatchKt"):
         assert ("Ldev/vtsal/blinkit/patches/" + cls + ";").encode() in dex, cls
-    for marker in (b"com.grofers.customerapp", b"18.45.1", b"com.grofers.customerapp.lit", lit_target.encode()):
+    for marker in (b"com.grofers.customerapp", b"18.49.1", b"com.grofers.customerapp.lit", lit_target.encode()):
         assert marker in dex, marker
     assert ("morphe blinkit " + main_settings_version).encode() in ext, "Settings version"
     assert ("morphe blinkit lit " + version).encode() in ext, "Lit settings version"

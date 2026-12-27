@@ -24,8 +24,8 @@ private val target = Compatibility(
     packageName = "com.grofers.customerapp",
     apkFileType = ApkFileType.APKM,
     appIconColor = 0xF8CB46,
-    targets = listOf(AppTarget(version = "18.45.1",
-        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180451),
+    targets = listOf(AppTarget(version = "18.49.1",
+        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 280180491),
         isExperimental = false))
 )
 
@@ -86,7 +86,7 @@ private object DialogDispatcher : Fingerprint(
     name = "h",
     parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;",
         "Lcom/blinkit/commons/ui/ui/popup/BlinkitGenericDialogData;",
-        "Landroidx/fragment/app/x0;", "Ljava/lang/Integer;"),
+        "Landroidx/fragment/app/w0;", "Ljava/lang/Integer;"),
     returnType = "V"
 )
 
@@ -129,7 +129,7 @@ val hideRatingDialog = patch(
         check(m.parameterTypes.map { it.toString() } == listOf(
             "Landroid/content/Context;", "Ljava/lang/String;",
             "Lcom/blinkit/commons/ui/ui/popup/BlinkitGenericDialogData;",
-            "Landroidx/fragment/app/x0;", "Ljava/lang/Integer;"))
+            "Landroidx/fragment/app/w0;", "Ljava/lang/Integer;"))
         check(m.accessFlags == 9 && m.implementation?.registerCount == 33)
         val instructions = checkNotNull(m.implementation).instructions
         val matches = instructions.withIndex().filter { (_, ins) ->
@@ -148,9 +148,14 @@ private object AutomaticReviewObserver : Fingerprint(
     name = "invoke", parameters = listOf("Ljava/lang/Object;"), returnType = "Ljava/lang/Object;"
 )
 
+private object OrderRatingStrip : Fingerprint(
+    definingClass = "Lcom/blinkit/commons/ui/ui/snippets/rateOrderSnippet/RateOrderViewHolder;",
+    name = "setData", parameters = listOf("Lcom/blinkit/commons/ui/base/data/OrderRatingData;"),
+    returnType = "V"
+)
 private object DelayedAutomaticReview : Fingerprint(
     definingClass = "Lcom/blinkit/consumerapp/ui/screens/support/viewmodel/a;",
-    name = "U", parameters = listOf("Ljava/lang/Object;"), returnType = "Ljava/lang/Object;"
+    name = "V", parameters = listOf("Ljava/lang/Object;"), returnType = "Ljava/lang/Object;"
 )
 
 private const val REVIEW_RESPONSE_CLASS = "Lcom/blinkit/quickdelivery/ui/screens/trackOrder/models/c;"
@@ -164,6 +169,12 @@ val hidePostDeliveryReview = patch(
     compatibleWith(target)
     extendWith("extensions/extension.mpe")
     execute {
+        val strip = OrderRatingStrip.method
+        val ends = checkNotNull(strip.implementation).instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }
+        check(ends.isNotEmpty())
+        ends.reversed().forEach { (index, _) ->
+            strip.addInstructions(index, "invoke-static/range {p0 .. p0}, Ldev/vtsal/blinkit/extension/RuntimePreferences;->boundRatingStrip(Landroid/view/View;)V")
+        }
         val observer = AutomaticReviewObserver.method
         check(observer.implementation?.registerCount == 21)
         val code = checkNotNull(observer.implementation).instructions
@@ -184,15 +195,15 @@ val hidePostDeliveryReview = patch(
         // The coroutine is shared with unrelated functionality. Target only the
         // verified automatic-review launch branch and preserve its finishing check.
         val delayed = DelayedAutomaticReview.method
-        check(delayed.implementation?.registerCount == 26)
+        check(delayed.implementation?.registerCount == 24)
         val delayedCode = checkNotNull(delayed.implementation).instructions
         val launches = delayedCode.indices.filter { j ->
             if (j < 3) false else {
                 val launch = (delayedCode[j] as? ReferenceInstruction)?.reference as? MethodReference
                 val finishing = (delayedCode[j - 3] as? ReferenceInstruction)?.reference as? MethodReference
                 delayedCode[j].opcode == Opcode.INVOKE_VIRTUAL &&
-                    launch?.definingClass == "Landroidx/work/impl/model/f;" &&
-                    launch.name == "q" &&
+                    launch?.definingClass == "Lcom/google/android/material/shape/f;" &&
+                    launch.name == "m" &&
                     launch.parameterTypes.map { it.toString() } == listOf("Landroid/app/Activity;") &&
                     launch.returnType == "V" &&
                     delayedCode[j - 3].opcode == Opcode.INVOKE_VIRTUAL &&

@@ -525,7 +525,7 @@ public final class OsmMapBridge {
         try {
             Object address = optionalField(owner, "Q1");
             if (address == null) return false;
-            double lat = number(call(address, "U")), lon = number(call(address, "Z"));
+            double lat = number(call(address,"V")), lon = number(call(address,"a0"));
             return actual(lat, lon) &&
                 Math.abs(lat-s.chosenLat) <= .0002 &&
                 Math.abs(OsmGeometry.wrapLongitude(lon-s.chosenLon)) <= .0002;
@@ -1270,7 +1270,7 @@ public final class OsmMapBridge {
             try {
                 Object address = optionalField(owner, "Q1");
                 double lat=Double.NaN,lon=Double.NaN;
-                if(address!=null){lat=number(call(address,"U"));lon=number(call(address,"Z"));}
+                if(address!=null){lat=number(call(address,"V"));lon=number(call(address,"a0"));}
                 if(!actual(lat,lon)){
                     JSONArray p=coordinate(optionalField(owner,"V1"));
                     if(p==null)return;

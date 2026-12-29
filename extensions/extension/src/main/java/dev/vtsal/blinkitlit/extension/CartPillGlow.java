@@ -251,8 +251,7 @@ public final class CartPillGlow {
     private static String previousAmount;
     private static ValueAnimator roll;
     private static Field subtitleText;
-    // Compose owns glyph shaping. Move its subtitle as one layer and leave
-    // the native amount, accessibility semantics and measured bounds intact.
+    private static RollingTotal amountFrame;
     public static Object amountModifier(Object model){
         if(!FluidMotion.active()||!LiveCartValue.glowEnabled()||model==null)return null;
         try{
@@ -261,10 +260,13 @@ public final class CartPillGlow {
             if(!(value instanceof String)||CartValuePolicy.count((String)value)<1)return null;
             String label=(String)value;
             int index=label.lastIndexOf('₹');if(index<0)return null;
-            String amount=label.substring(index);
-            boolean change=previousAmount!=null&&!previousAmount.equals(amount);
-            previousAmount=amount;
-            if(change&&!FluidMotion.busy()&&android.os.Looper.myLooper()==android.os.Looper.getMainLooper()){
+            if(android.os.Looper.myLooper()!=android.os.Looper.getMainLooper())return null;
+            if(label.equals(previousAmount))return amountDraw;
+            RollingTotal next=RollingTotal.create(previousAmount,label);
+            previousAmount=label;
+            if(roll!=null){roll.cancel();roll=null;}
+            amountFrame=null;
+            if(next!=null){
                 prepareCompose();
                 if(amountDraw==null){
                     Class<?> fn=Class.forName("kotlin.jvm.functions.Function1");
@@ -276,26 +278,25 @@ public final class CartPillGlow {
                             case "equals":return args!=null&&args[0]==proxy;
                             case "toString":return "RollingTotal";
                             case "invoke":
-                                Object scope=args[0];Canvas canvas=null;int save=0;
+                                Object scope=args[0];
+                                RollingTotal before=RollingTotal.drawing;
                                 try{
-                                    float p=(Float)stateGet.invoke(amountState);
-                                    if(p<1f){
-                                        float h=Float.intBitsToFloat(((Number)scopeSize.invoke(scope)).intValue());
-                                        canvas=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(scope)));
-                                        save=canvas.save();canvas.translate(0,h*.48f*(1-p));
-                                    }
+                                    stateGet.invoke(amountState); // invalidate this draw layer only
+                                    RollingTotal.drawing=amountFrame;
                                 }catch(ReflectiveOperationException|RuntimeException ignored){}
-                                try{drawContent.invoke(scope);}finally{if(save>0)canvas.restoreToCount(save);}
+                                try{drawContent.invoke(scope);}finally{RollingTotal.drawing=before;}
                                 return unit;
                             default:return null;
                         }
                     });
                     amountDraw=modifierFactory.invoke(null,empty,callback);
                 }
-                if(roll!=null)roll.cancel();
-                roll=ValueAnimator.ofFloat(0f,1f);
-                roll.setDuration(FluidMotion.duration(160));
-                roll.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                amountFrame=next;roll=next.animate();
+                roll.addListener(new android.animation.AnimatorListenerAdapter(){
+                    @Override public void onAnimationEnd(android.animation.Animator a){
+                        if(roll==a){amountFrame=null;roll=null;}
+                    }
+                });
                 roll.addUpdateListener(v->{
                     try{stateSet.invoke(amountState,v.getAnimatedValue());}
                     catch(ReflectiveOperationException|RuntimeException ignored){v.cancel();}
@@ -303,14 +304,16 @@ public final class CartPillGlow {
                 // Do not write Compose snapshot state while composition is in progress.
                 ValueAnimator pending=roll;
                 android.view.Choreographer.getInstance().postFrameCallback(time->{
-                    if(roll==pending&&FluidMotion.active()&&LiveCartValue.glowEnabled())pending.start();
+                    if(roll!=pending)return;
+                    if(FluidMotion.active()&&LiveCartValue.glowEnabled())pending.start();
+                    else clearAmount();
                 });
             }
             return amountDraw;
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
     }
     static void clearAmount(){
-        previousAmount=null;
+        previousAmount=null;amountFrame=null;
         if(roll!=null){roll.end();roll=null;}
     }
     public static Object composeOuterModifier(Object stock){

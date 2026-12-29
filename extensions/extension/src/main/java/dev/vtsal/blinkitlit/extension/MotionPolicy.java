@@ -23,4 +23,18 @@ final class MotionPolicy {
         if(old.length()==next.length())while(k<old.length()&&old.charAt(k)==next.charAt(k))k++;
         return j+1+k;
     }
+    static int direction(String old,String next) {
+        try{
+            java.math.BigDecimal before=new java.math.BigDecimal(old.substring(old.lastIndexOf('₹')+1));
+            return new java.math.BigDecimal(next.substring(next.lastIndexOf('₹')+1)).compareTo(before);
+        }catch(NumberFormatException e){return 0;}
+    }
+    // Match digits by decimal place, even when the number of digits changes.
+    static int oldPlace(String previous,String label,int pos){
+        int a=previous.indexOf('.'),b=label.indexOf('.');
+        if(a<0)a=previous.length();
+        if(b<0)b=label.length();
+        int old=a+pos-b;
+        return old>=0&&old<previous.length()?old:-1;
+    }
 }

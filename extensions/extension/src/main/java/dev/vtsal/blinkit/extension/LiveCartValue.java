@@ -81,10 +81,14 @@ public final class LiveCartValue {
             if(old==null)return;
             String next=CartValuePolicy.label(old,snapshot.forCount(CartValuePolicy.count(old)));
             if(!old.equals(next)){
-                setter.invoke(v,v instanceof android.widget.TextView?RollingTotal.change((android.widget.TextView)v,lastTotal,next):next);
+                setter.invoke(v,RollingTotal.change(v,lastTotal,next));
                 seenCount=CartValuePolicy.count(next);
             }
-            seen=next;lastTotal=next;
+            seen=next;
+            // A count can rebind before the matching amount arrives. Retain
+            // the last price for drawing only, never as a fallback subtotal.
+            if(next.indexOf('₹')>=0)lastTotal=next;
+            else if(!enabled()||CartValuePolicy.count(next)<=0)lastTotal=null;
         }
     }
     private static volatile String diagnostic="Waiting for cart";

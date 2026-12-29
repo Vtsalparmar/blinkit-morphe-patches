@@ -63,31 +63,13 @@ public final class FluidMotion extends ResumeCallback {
         if(!enabled)return;
         Display d=a.getWindowManager().getDefaultDisplay();
         if(d!=null)frame=MotionPolicy.interval(d.getRefreshRate());
-        transitions(a);
     }
-    private static int anim(Activity a,String name){return a.getResources().getIdentifier(name,"anim",a.getPackageName());}
-    private static boolean page(Activity a){
-        String name=a.getClass().getName();
-        return name.startsWith("com.blinkit.")&&!name.contains(".payment")&&!name.contains(".checkout")
-            &&!name.contains(".auth")&&!name.contains(".splash")&&!name.contains(".login");
-    }
-    static void transitions(Activity a){
-        if(!active()||!page(a)||a.isTaskRoot()||Build.VERSION.SDK_INT<34)return;
-        try{
-            int enter=anim(a,"slide_in_right"),behind=anim(a,"slide_out_left"),back=anim(a,"slide_in_left"),leave=anim(a,"slide_out_right");
-            if(enter!=0&&behind!=0&&back!=0&&leave!=0){
-                a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN,enter,behind);
-                a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,back,leave);
-            }
-        }catch(RuntimeException ignored){}
-    }
+    static boolean scrolling(){return !scrolling.isEmpty();}
     @Override public void onActivityCreated(Activity a,Bundle state){
-        if(!active()||state!=null||!page(a)||a.isTaskRoot())return;
-        if(Build.VERSION.SDK_INT>=34)transitions(a);
-        else {
-            int enter=anim(a,"slide_in_right"),behind=anim(a,"slide_out_left");
-            if(enter!=0&&behind!=0)a.overridePendingTransition(enter,behind);
-        }
+        if(!active()||state!=null||a.isTaskRoot()||!a.getClass().getName().startsWith("com.blinkit."))return;
+        // Let Blinkit own its window transitions. Reduce decorative redraws
+        // during the first frames without delaying navigation or changing input.
+        busyUntil=Math.max(busyUntil,SystemClock.uptimeMillis()+160);
         if(PDP.equals(a.getClass().getName())){
             // Run after the app has created its window and installed its own content.
             new Handler(Looper.getMainLooper()).post(()->{

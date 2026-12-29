@@ -15,6 +15,10 @@ import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import org.w3c.dom.Element
 
 private const val APP = "Lcom/blinkit/BlinkitApplication;"
@@ -276,6 +280,8 @@ val inAppIconPicker = patch(
     }
 }
 private const val RV = "Landroidx/recyclerview/widget/RecyclerView;"
+private object MotionParagraph : Fingerprint(definingClass = "Landroidx/compose/ui/text/a;", name = "d",
+    parameters = listOf("Landroidx/compose/ui/graphics/s;"), returnType = "V")
 private object MotionSubtitle : Fingerprint(definingClass = "Landroidx/navigationevent/compose/e;", name = "F",
     parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), returnType = "Ljava/lang/Object;")
 private object MotionPress : Fingerprint(definingClass = RV, name = "onInterceptTouchEvent",
@@ -309,6 +315,27 @@ val fluidMotion = patch(
             val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
             ref?.definingClass == "Landroid/widget/OverScroller;" && ref.name == "fling"
         })
+        // Exact AndroidParagraph draw call. v3 forwards to the real canvas v6.
+        // The helper delegates straight to Layout.draw outside a cart roll.
+        val paragraph = MotionParagraph.method
+        val impl = checkNotNull(paragraph.implementation)
+        check(paragraph.accessFlags == 17 && impl.registerCount == 7)
+        val code = impl.instructions.toList()
+        val index = code.indices.single { i ->
+            val ins = code[i]
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            ins.opcode == Opcode.INVOKE_VIRTUAL && ref?.definingClass == "Landroid/text/Layout;" &&
+                ref.name == "draw" && ref.parameterTypes.map { it.toString() } == listOf("Landroid/graphics/Canvas;")
+        }
+        val draw = code[index] as FiveRegisterInstruction
+        check(draw.registerCount == 2 && draw.registerC == 4 && draw.registerD == 3)
+        val canvasStore = code[index - 3] as TwoRegisterInstruction
+        check(canvasStore.opcode == Opcode.IPUT_OBJECT && canvasStore.registerA == 6 && canvasStore.registerB == 3)
+        impl.replaceInstruction(index, BuilderInstruction35c(
+            Opcode.INVOKE_STATIC, 3, 4, 3, 6, 0, 0,
+            ImmutableMethodReference("${EXT}RollingTotal;", "drawPrice",
+                listOf("Landroid/text/Layout;", "Landroid/graphics/Canvas;", "Landroid/graphics/Canvas;"), "V")
+        ))
         // Only the item-count subtitle in the cart lambda. Leave the title,
         // alternate labels and unrelated branches in this merged lambda alone.
         val text = MotionSubtitle.method

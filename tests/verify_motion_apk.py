@@ -15,7 +15,9 @@ def verify(path, lit):
     assert f'definingClass = "{lambda_type}", name = "{method}"' in source
     assert f'definingClass = "{dialog}"' in source
     obj = "Ljava/lang/Object;"
+    paragraph = "Landroidx/compose/ui/text/a;"
     required = {
+        (paragraph, "d"): ("V", ["Landroidx/compose/ui/graphics/s;"], 17, 7),
         (rv, "onInterceptTouchEvent"): ("Z", ["Landroid/view/MotionEvent;"], 1, 11),
         (rv, "setScrollState"): ("V", ["I"], 1, 4),
         (fling, "a"): ("V", ["I", "I"], 17, 15),
@@ -35,6 +37,13 @@ def verify(path, lit):
             assert struct.unpack_from("<H", data, offset)[0] == regs
             code = [(op, words, ref(op, words, strings, types, fields, methods))
                     for _, op, words in insns(data, offset)]
+            if owner == paragraph:
+                hits = [i for i,(op,w,r) in enumerate(code) if op==0x6e and
+                        r == ("Landroid/text/Layout;", "draw", "V", ["Landroid/graphics/Canvas;"])]
+                assert len(hits)==1
+                i=hits[0]
+                assert code[i][1][0]==0x206e and code[i][1][2]==0x34
+                assert code[i-3][1][0]==0x365b and code[i-3][2][2]=="Landroid/graphics/Canvas;"
             if owner == fling:
                 assert any(r == (fling, "g", rv) for _, _, r in code)
                 assert any(op == 0x74 and r[:2] == ("Landroid/widget/OverScroller;", "fling")

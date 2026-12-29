@@ -13,8 +13,11 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     # Manager's ARSC encoder cannot resolve an undeclared values style.
     for marker in (b"FluidSheetMotion", b"values/fm_sheet", b"fm_sheet_up", b"fm_sheet_down", b"anim/fm_", b"fm_leave"):
         assert marker not in dex and marker not in ext, marker
-    for registered in (b"BottomSheetSlideAnimation", b"slide_in_right", b"slide_out_left", b"slide_in_left", b"slide_out_right"):
-        assert registered in ext, registered
+    assert b"BottomSheetSlideAnimation" in ext
+    assert b"drawPrice" in dex and b"drawPrice" in ext
+    for ns in ("blinkit","blinkitlit"):
+        runtime = Path("extensions/extension/src/main/java/dev/vtsal",ns,"extension/FluidMotion.java").read_text()
+        assert "overrideActivityTransition" not in runtime and "overridePendingTransition" not in runtime
     assert b"OrderHistoryPatchKt" not in dex and b"Fixed Order Again tab" not in dex
     for p in m["patches"]:
         assert p["default"] is True and p.get("category") is None,p

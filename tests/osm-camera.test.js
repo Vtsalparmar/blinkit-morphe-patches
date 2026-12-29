@@ -272,3 +272,32 @@ animated.features({markers:[],lines:[],riders:[]});
 assert.equal(frames.size,0);
 assert.equal(movingMarker.map,null);
 console.log('Rider interpolation, duplicate/cancel handling, manual viewport and tracking recenter passed');
+
+// Delivery chat uses an independent camera even when the native pin is
+// temporarily unavailable. Changing the pin's presentation must not reset
+// the selected coordinate or make the map passive.
+const chatWindow={innerWidth:400,innerHeight:800};
+const chatPin={style:{},hidden:true};
+vm.runInNewContext(fs.readFileSync('patches/src/main/resources/blinkit/osm/map.js','utf8'),{window:chatWindow,document:{getElementById:id=>id==='selection-pin'?chatPin:null},maplibregl:{Map:MockMap}});
+const chat=chatWindow.vtsMap;
+chat.camera({center:[10,20],zoom:17,bearing:0,x:.5,y:.5,interactive:true,fixedSelection:true,serial:11});
+assert.equal(instance.options.interactive,true);
+instance.callbacks.load();
+instance.callbacks.sourcedata({sourceId:'openmaptiles',tile:{state:'loaded'}});
+instance.callbacks.idle();
+assert.equal(chat.selection({x:.5,y:.5,locked:false,fixedSelection:true}).ready,true);
+assert.equal(chatPin.hidden,false);
+instance.center=[10.02,20.03];instance.moving=true;
+assert.equal(chat.selection({x:.5,y:.5,locked:false,fixedSelection:true}).moving,true);
+instance.moving=false;instance.callbacks.moveend();
+const chatSelection=chat.selection({x:.5,y:.5,locked:false,fixedSelection:false});
+assert.equal(chatPin.hidden,true);
+assert.equal(chatSelection.serial,11);
+assert.equal(chatSelection.lat,20.03);
+assert.ok(Math.abs(chatSelection.lon-10.02)<1e-8);
+assert.equal(chat.selection({x:.5,y:.5,locked:false,fixedSelection:true}).lat,20.03);
+assert.equal(chatPin.hidden,false);
+chat.camera({center:[11,21],zoom:17,bearing:0,x:.5,y:.5,interactive:true,fixedSelection:true,serial:12});
+assert.equal(chat.selection({x:.5,y:.5,locked:false,fixedSelection:true}).serial,12);
+assert.equal(chat.selection({x:.5,y:.5,locked:false,fixedSelection:true}).lat,21);
+console.log('Delivery chat gestures, pin ownership, selected coordinate and recenter contracts passed');

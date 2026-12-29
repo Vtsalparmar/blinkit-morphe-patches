@@ -13,6 +13,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction35c
@@ -106,6 +107,23 @@ private object NativeMapData : Fingerprint(definingClass = BMAP, name = "setData
 private object ChatMapReady : Fingerprint(
     definingClass = "Lcom/zomato/chatsdk/location/ui/a;", name = "a",
     parameters = listOf(GOOGLE), returnType = "V")
+private const val CHAT_VIEW = "Lcom/zomato/chatsdk/location/ui/ChatCustomMapView;"
+private const val CHAT_ACTIVITY = "Lcom/zomato/chatsdk/activities/ChatSdkShareLocationActivity;"
+private object ChatMapCreate : Fingerprint(
+    definingClass = "Lcom/zomato/chatsdk/location/ui/ChatCustomMapFragment;", name = "m3",
+    parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
+    returnType = "Landroid/view/View;")
+private object ChatTouch : Fingerprint(definingClass = CHAT_VIEW, name = "dispatchTouchEvent",
+    parameters = listOf("Landroid/view/MotionEvent;"), returnType = "Z")
+private object ChatLocation : Fingerprint(definingClass = CHAT_ACTIVITY, name = "k0",
+    parameters = listOf("Landroid/location/Location;"), returnType = "V")
+private object ChatRecenter : Fingerprint(definingClass = CHAT_ACTIVITY, name = "i0",
+    parameters = listOf("Z"), returnType = "V")
+private object ChatShare : Fingerprint(definingClass = "Lcom/zomato/chatsdk/activities/q;", name = "onClick",
+    parameters = listOf("Landroid/view/View;"), returnType = "V")
+private object TrackingOpenMap : Fingerprint(
+    definingClass = "Lcom/blinkit/quickdelivery/base/action/h;", name = "o",
+    parameters = listOf("Landroid/content/Context;", "Lcom/zomato/ui/atomiclib/data/action/ActionItemData;"), returnType = "V")
 private object NativeMapReady : Fingerprint(definingClass = BMAP, name = "U0",
     parameters = listOf(BMAP, GOOGLE), returnType = "V")
 private object CrystalReady : Fingerprint(definingClass = CRYSTAL, name = "a",
@@ -147,6 +165,68 @@ val openStreetMap = patch(
         }
         val pair = slot.value as TwoRegisterInstruction
         chat.addInstructions(slot.index + 1, "invoke-static {v${pair.registerB}, v${pair.registerA}}, $BRIDGE->attachChat(Ljava/lang/Object;Ljava/lang/Object;)V")
+        // The custom View's own gesture detector consumes multi-touch before
+        // Android dispatches to children. Give the visible OSM picker the whole
+        // gesture stream, leaving the original path untouched otherwise.
+        val chatTouch = ChatTouch.method
+        check(chatTouch.accessFlags == 17 && chatTouch.implementation?.registerCount == 7)
+        chatTouch.addInstructions(0, """
+            invoke-static {p0,p1}, $BRIDGE->dispatchChatTouch(Ljava/lang/Object;Landroid/view/MotionEvent;)Z
+            move-result v0
+            if-eqz v0, :stock_chat_touch
+            return v0
+            :stock_chat_touch
+            nop
+        """.trimIndent())
+        val chatCreate = ChatMapCreate.method
+        check(chatCreate.implementation?.registerCount == 5)
+        val chatStore = checkNotNull(chatCreate.implementation).instructions.withIndex().single { (_, ins) ->
+            val f = (ins as? ReferenceInstruction)?.reference as? FieldReference
+            ins.opcode == Opcode.IPUT_OBJECT && f?.type == CHAT_VIEW
+        }
+        val chatView = chatStore.value as TwoRegisterInstruction
+        chatCreate.addInstructions(chatStore.index+1,
+            "invoke-static {v${chatView.registerA}}, $BRIDGE->observeChat(Ljava/lang/Object;)V")
+        val chatLocation = ChatLocation.method
+        check(chatLocation.implementation?.registerCount == 36)
+        chatLocation.addInstructions(0,
+            "invoke-static/range {p0 .. p1}, $BRIDGE->captureChatLocation(Ljava/lang/Object;Landroid/location/Location;)V")
+        check(ChatRecenter.method.implementation?.registerCount == 5)
+        ChatRecenter.method.addInstructions(0,
+            "invoke-static {p0,p1}, $BRIDGE->requestChatLocation(Ljava/lang/Object;Z)V")
+        // Three native camera reads exist in the shared click listener. Only
+        // the first is used for the actual requested location; later reads are
+        // diagnostics. Keep all original checks and backend messaging.
+        val share = ChatShare.method
+        check(share.implementation?.registerCount == 14)
+        val shareImpl = checkNotNull(share.implementation)
+        val shareCode = shareImpl.instructions.toList()
+        val reads = shareCode.withIndex().filter { (_,ins) ->
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            ins.opcode == Opcode.INVOKE_VIRTUAL && ref?.definingClass == GOOGLE &&
+                ref.name == "h" && ref.parameterTypes.isEmpty() && ref.returnType == CAMERA
+        }
+        check(reads.size == 3)
+        val sendRead = reads.first()
+        val sendInvoke = sendRead.value as FiveRegisterInstruction
+        check(sendInvoke.registerCount == 1 && sendInvoke.registerC == 13)
+        check(shareCode[sendRead.index+1].opcode == Opcode.MOVE_RESULT_OBJECT &&
+            (shareCode[sendRead.index+1] as OneRegisterInstruction).registerA == 13)
+        shareImpl.replaceInstruction(sendRead.index,BuilderInstruction35c(Opcode.INVOKE_STATIC,1,13,0,0,0,0,
+            ImmutableMethodReference(BRIDGE,"chatCameraForMap",listOf("Ljava/lang/Object;"),"Ljava/lang/Object;")))
+        share.addInstructions(sendRead.index+2,"check-cast v13, $CAMERA")
+        // Observe the exact native OpenMapPageAction branch only. Runtime
+        // checks the source activity and correlates the destination API path.
+        val open = TrackingOpenMap.method
+        check(open.implementation?.registerCount == 44)
+        val mapCast = checkNotNull(open.implementation).instructions.withIndex().single { (_,i) ->
+            val ref=(i as? ReferenceInstruction)?.reference as? TypeReference
+            i.opcode == Opcode.CHECK_CAST && ref?.type ==
+                "Lcom/blinkit/commons/ui/base/action/blinkitaction/models/OpenMapPageAction;"
+        }
+        check((mapCast.value as OneRegisterInstruction).registerA==2)
+        open.addInstructions(mapCast.index+1,
+            "invoke-static {v1,v2}, $BRIDGE->trackingMapRequest(Ljava/lang/Object;Ljava/lang/Object;)V")
         val view = NativeMapReady.method
         val fragment = CrystalReady.method
         // Exact classes, method descriptors, flags and registers from build 280180491.

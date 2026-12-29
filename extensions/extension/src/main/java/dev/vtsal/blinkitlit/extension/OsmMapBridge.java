@@ -45,6 +45,9 @@ public final class OsmMapBridge {
     private static final String MAP_VIEW = "com.google.android.gms.maps.MapView";
     private static final String ADDRESS_VIEW = "com.blinkit.commons.ui.ui.customviews.AddressMapView";
     private static final String ADDRESS_ACTIVITY="com.blinkit.quickdelivery.ui.screens.address.map.views.AddressMapCwActivity";
+    private static final String OPEN_MAP_ACTION="com.blinkit.commons.ui.base.action.blinkitaction.models.OpenMapPageAction";
+    private static String trackingMapPath;
+    private static long trackingMapUntil;
     private static final String CONFIG_ACTION="com.blinkit.commons.ui.base.action.blinkitaction.models.SetMapConfigAction";
     private static final String MOVE_ACTION="com.blinkit.quickdelivery.base.action.blinkitaction.MoveToMapCoordinateActionData";
     private static final String BMAP_VIEW = "com.blinkit.commons.ui.base.gms.BMapView";
@@ -81,10 +84,94 @@ public final class OsmMapBridge {
         return null;
     }
     private static final int CHAT = 4;
+    private static final String CHAT_ACTIVITY="com.zomato.chatsdk.activities.ChatSdkShareLocationActivity";
+    private static final String CHAT_VIEW="com.zomato.chatsdk.location.ui.ChatCustomMapView";
+    private static final Map<Object,ChatState> CHAT_STATES=new WeakHashMap<>();
+    private static final Map<Object,WeakReference<Session>> CHAT_NATIVE=new WeakHashMap<>();
+    private static final Map<Object,ChatState> CHAT_NATIVE_STATE=new WeakHashMap<>();
+    // The native send action remains responsible for confirmation, API and permissions.
+    // Only a coordinate from the rendered, settled pin may replace its camera read.
+    private static final class ChatState {
+        double lat,lon,zoom=17;
+        int serial,epoch;
+        boolean target,recenter=true,touching,chosen;
+        long sampled;
+        Object camera;
+        void invalidate(){chosen=false;camera=null;sampled=0;}
+        void target(double a,double b,double z){
+            lat=a;lon=b;zoom=z;target=true;recenter=false;serial++;epoch++;invalidate();
+        }
+    }
+    private static android.app.Activity activityOf(View view){
+        android.content.Context c=view.getContext();
+        for(int i=0;c!=null&&i<20;i++){
+            if(c instanceof android.app.Activity)return (android.app.Activity)c;
+            if(!(c instanceof android.content.ContextWrapper))break;
+            android.content.Context next=((android.content.ContextWrapper)c).getBaseContext();
+            if(next==c)break;c=next;
+        }
+        return null;
+    }
+    private static ChatState chatState(Object activity){
+        if(activity==null||!CHAT_ACTIVITY.equals(activity.getClass().getName()))return null;
+        ChatState state=CHAT_STATES.get(activity);
+        if(state==null){state=new ChatState();CHAT_STATES.put(activity,state);}
+        return state;
+    }
+    private static View findChatView(View v,int depth){
+        if(v==null||depth>40)return null;
+        if(CHAT_VIEW.equals(v.getClass().getName()))return v;
+        if(v instanceof ViewGroup){ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++){View found=findChatView(group.getChildAt(i),depth+1);if(found!=null)return found;}
+        }
+        return null;
+    }
+    public static void observeChat(Object view){
+        if(view instanceof FrameLayout&&CHAT_VIEW.equals(view.getClass().getName())&&chatState(activityOf((View)view))!=null)
+            schedule(view,optionalField(view,"c"),CHAT,0);
+    }
+    public static void requestChatLocation(Object activity,boolean initialOrRecenter){
+        ChatState state=chatState(activity);
+        if(state!=null&&initialOrRecenter){state.recenter=true;state.invalidate();state.epoch++;}
+    }
+    public static void captureChatLocation(Object activity,android.location.Location location){
+        ChatState state=chatState(activity);
+        if(state==null||location==null||!actual(location.getLatitude(),location.getLongitude()))return;
+        if(!state.target||state.recenter){
+            state.target(location.getLatitude(),location.getLongitude(),17);
+            if(activity instanceof android.app.Activity){
+                View v=findChatView(((android.app.Activity)activity).getWindow().getDecorView(),0);
+                if(v!=null)observeChat(v);
+            }
+        }
+    }
+    public static boolean dispatchChatTouch(Object view,MotionEvent event){
+        if(!(view instanceof FrameLayout)||event==null)return false;
+        WeakReference<Session> ref=SESSIONS.get((FrameLayout)view);
+        Session session=ref==null?null:ref.get();
+        if(session==null||session.closed||session.kind!=CHAT||session.chat==null)return false;
+        return session.chatTouch(event);
+    }
+    public static Object chatCameraForMap(Object map){
+        if(map==null)return null;
+        WeakReference<Session> ref=CHAT_NATIVE.get(map);
+        Session session=ref==null?null:ref.get();
+        if(session!=null&&!session.closed&&session.chat!=null){
+            ChatState state=session.chat;
+            if(session.visible&&session.frame.isShown()&&!state.touching&&!state.recenter&&state.chosen&&
+               state.camera!=null&&android.os.SystemClock.uptimeMillis()-state.sampled<=800)return state.camera;
+            android.widget.Toast.makeText(session.frame.getContext(),"Wait for the map pin to settle, then share again.",android.widget.Toast.LENGTH_SHORT).show();
+            return null;
+        }
+        // The old Google camera is not a safe fallback after the user has
+        // interacted with a replaced map and its renderer has been torn down.
+        if(CHAT_NATIVE_STATE.containsKey(map))return null;
+        // No scoped replacement map: preserve the original stock camera path.
+        try{return call(map,"h");}catch(Exception|LinkageError ignored){return null;}
+    }
     public static void attachChat(Object view, Object map) {
-        if(view instanceof FrameLayout && map!=null &&
-                "com.zomato.chatsdk.location.ui.ChatCustomMapView".equals(view.getClass().getName()))
-            schedule(view,map,CHAT,0);
+        if(view instanceof FrameLayout && map!=null && CHAT_VIEW.equals(view.getClass().getName()) &&
+                chatState(activityOf((View)view))!=null)schedule(view,map,CHAT,0);
     }
     public static void observeView(Object owner) {
         if(owner==null)return;
@@ -129,6 +216,7 @@ public final class OsmMapBridge {
         long pinWaitingSince;
         boolean modernListener, modernEnabled=true, pageReadOnly;
         boolean interactionKnown, reviewSurface, reviewHeadingConfirmed, editSurface, pagePolicyKnown;
+        boolean trackingMapOrigin,shareSurface;
         int gestureEpoch;
         final OsmGeometry.SelectionGate selectionGate=new OsmGeometry.SelectionGate();
         WeakReference<Object> configFragment, configAction, installedConfig;
@@ -176,6 +264,73 @@ public final class OsmMapBridge {
         return s.target&&!s.touching&&!s.selectionGate.pending()&&
             OsmGeometry.sameCoordinate(s.lat,s.lon,lat,lon);
     }
+    private static String apiPath(Object api){
+        try{
+            Object url=call(api,"getUrl");
+            if(!(url instanceof String))return null;
+            Uri uri=Uri.parse((String)url);
+            String path=uri.getPath();
+            return path==null||path.isEmpty()||"/".equals(path)?null:path;
+        }catch(Exception|LinkageError ignored){return null;}
+    }
+    // The tracking button is server-driven. Correlate the native OpenMapPage
+    // action with the subsequent map page rather than matching arbitrary URLs
+    // or forcing a successful share. Do not retain order data or coordinates.
+    public static void trackingMapRequest(Object context,Object action){
+        if(action==null||!OPEN_MAP_ACTION.equals(action.getClass().getName())||
+           !(context instanceof android.content.Context)||Looper.myLooper()!=Looper.getMainLooper())return;
+        android.content.Context c=(android.content.Context)context;
+        for(int i=0;c!=null&&i<16;i++){
+            String name=c.getClass().getName();
+            if(name.equals("com.blinkit.quickdelivery.quickDeliveryCrystalPage.view.CrystalActivity")||
+               name.equals("com.blinkit.quickdelivery.quickDeliveryCrystalPage.view.cwtrackorder.CwTrackOrderActivity")){
+                try{
+                    String path=apiPath(call(action,"o"));
+                    if(path!=null){trackingMapPath=path;trackingMapUntil=android.os.SystemClock.uptimeMillis()+20000;}
+                }catch(Exception|LinkageError ignored){}
+                return;
+            }
+            if(!(c instanceof android.content.ContextWrapper))break;
+            android.content.Context next=((android.content.ContextWrapper)c).getBaseContext();
+            if(next==c)break;c=next;
+        }
+    }
+    private static void correlateTrackingMap(LegacyState s,Object model){
+        if(trackingMapPath==null)return;
+        if(android.os.SystemClock.uptimeMillis()>trackingMapUntil){trackingMapPath=null;return;}
+        try{
+            if(trackingMapPath.equals(apiPath(call(model,"o")))){
+                s.trackingMapOrigin=true;trackingMapPath=null;
+            }
+        }catch(Exception|LinkageError ignored){}
+    }
+    private static void seedShareMap(Object owner,LegacyState s){
+        if(!s.shareSurface||s.target||!s.pagePolicyKnown||s.pageModel==null)return;
+        Object model=s.pageModel.get();
+        if(model==null)return;
+        try{
+            double[] explicit=explicitAddress(call(model,"o"));
+            float zoom=(float)number(field(model,"zoomLevel"));
+            if(explicit!=null){s.explicitLat=explicit[0];s.explicitLon=explicit[1];setModernTarget(owner,explicit[0],explicit[1],zoom);return;}
+            if(actual(s.markerLat,s.markerLon)){setModernTarget(owner,s.markerLat,s.markerLon,zoom);return;}
+            // The native address model's own constructor reads this cached
+            // Location. Require a complete, matching pair or a fresh GPS fix
+            // when the model had no coordinate; never mix separate axes.
+            Class<?> provider=Class.forName("com.blinkit.commons.ui.utils.address.a",false,owner.getClass().getClassLoader());
+            Field cached=provider.getDeclaredField("c");cached.setAccessible(true);
+            Object value=cached.get(null);
+            if(!(value instanceof android.location.Location))return;
+            android.location.Location loc=(android.location.Location)value;
+            double lat=loc.getLatitude(),lon=loc.getLongitude();
+            if(!actual(lat,lon))return;
+            double ml=number(field(model,"latitude")),mn=number(field(model,"longitude"));
+            long age=android.os.SystemClock.elapsedRealtimeNanos()-loc.getElapsedRealtimeNanos();
+            if((actual(ml,mn)&&OsmGeometry.sameCoordinate(ml,mn,lat,lon))||
+               (ml==0&&mn==0&&age>=0&&age<=120000000000L)){
+                setModernTarget(owner,lat,lon,zoom);
+            }
+        }catch(Exception|LinkageError ignored){}
+    }
     public static void bindAddressPage(Object fragment) {
         if(fragment==null)return;
 
@@ -188,6 +343,7 @@ public final class OsmMapBridge {
                 if(model==null){return;}
 
                 LegacyState s=legacy(owner);
+                correlateTrackingMap(s,model);
                 s.pageFragment=new WeakReference<>(fragment);
             Object old=s.pageModel==null?null:s.pageModel.get();
                 if(old!=model){
@@ -238,6 +394,7 @@ public final class OsmMapBridge {
             Object model=call(fragment,"X4");
             if(model==null)return;
             LegacyState s=legacy(owner);
+            correlateTrackingMap(s,model);
             s.pageFragment=new WeakReference<>(fragment);
             Object old=s.pageModel==null?null:s.pageModel.get();
             JSONArray incoming=CONFIG_ACTION.equals(type)?marker(optionalField(action,"draggableMarker")):null;
@@ -334,7 +491,7 @@ public final class OsmMapBridge {
         return nativeReadOnly(s)||(s.reviewSurface&&!reviewCanSelect(s));
     }
     private static boolean directEditor(LegacyState s){
-        return s.pagePolicyKnown&&!nativeReadOnly(s)&&(s.editSurface&&!s.reviewSurface||reviewCanSelect(s));
+        return s.pagePolicyKnown&&!nativeReadOnly(s)&&((s.editSurface||s.shareSurface)&&!s.reviewSurface||reviewCanSelect(s));
     }
     private static boolean parentSurface(LegacyState s){return readOnly(s)||directEditor(s);}
     private static ActivityContext addressActivity(View v) {
@@ -360,6 +517,10 @@ public final class OsmMapBridge {
             CharSequence t=((TextView)v).getText();
             if(t!=null&&title.equalsIgnoreCase(t.toString().trim()))return true;
         }
+        if("com.blinkit.blink.elements.ui.atoms.text.BlinkitTextView".equals(v.getClass().getName())){
+            try{Object t=call(v,"getText");if(t instanceof CharSequence&&title.equalsIgnoreCase(t.toString().trim()))return true;}
+            catch(Exception|LinkageError ignored){}
+        }
         CharSequence d=v.getContentDescription();
         if(d!=null&&title.equalsIgnoreCase(d.toString().trim()))return true;
         if(v instanceof ViewGroup){
@@ -383,6 +544,9 @@ public final class OsmMapBridge {
             screenHeading(activity.root,0,"Edit location")||screenHeading(activity.root,0,"Change location")||
             screenHeading(activity.root,0,"Edit delivery pin")||screenHeading(activity.root,0,"Confirm delivery pin")||
             screenHeading(activity.root,0,"Edit address")||screenHeading(activity.root,0,"Choose delivery location"));
+        s.shareSurface=!heading&&(s.trackingMapOrigin||screenHeading(activity.root,0,"Share current location")||
+            screenHeading(activity.root,0,"Share your location")||screenHeading(activity.root,0,"Share location"));
+        seedShareMap(owner,s);
         s.editSurface=edit;
         s.confirmSearch=edit&&screenHeading(activity.root,0,"Confirm location");
         s.pinLoading=s.confirmSearch&&(screenHeading(activity.root,0,"Getting your pin location...")||
@@ -400,7 +564,7 @@ public final class OsmMapBridge {
         }catch(Exception ignored){}
         boolean locked=nativeMap==null||!s.modernListener||!s.modernEnabled;
         boolean marker=actual(s.markerLat,s.markerLon);
-        boolean next=OsmGeometry.previewSurface(heading,edit,marker,locked,pin);
+        boolean next=OsmGeometry.previewSurface(heading,edit||s.shareSurface,marker,locked,pin);
         if(next==s.reviewSurface)return false;
         s.reviewSurface=next;
         s.pending=true;s.chosen=false;s.touching=false;s.announced=false;s.selectionGate.cancel();s.serial++;
@@ -429,7 +593,7 @@ public final class OsmMapBridge {
             if(s.pageModel==null||s.pageModel.get()!=model||Boolean.TRUE.equals(field(model,"shouldDisableMapInteraction")))return;
             Object marker=field(action,"draggableMarker");
             boolean hasMarker=OsmMapBridge.marker(marker)!=null;
-            if(!hasMarker&&!(s.confirmSearch&&s.target&&actual(s.lat,s.lon)))return;
+            if(!hasMarker&&!((s.confirmSearch||s.shareSurface)&&s.target&&actual(s.lat,s.lon)))return;
             Object currentListener=optionalField(owner,"d");
             if(currentListener!=null&&optionalField(currentListener,"a")==fragment&&optionalField(currentListener,"b")==action){
                 s.modernListener=true;s.installedConfig=new WeakReference<>(action);return;
@@ -577,7 +741,7 @@ public final class OsmMapBridge {
                     if(modern!=null){schedule(modern,map,3,0);return;}
                 }
                 Object current = kind == 2 ? optionalField(owner, "U1") :
-                    kind == 0 ? optionalField(owner,"e") : kind==1?optionalField(owner,"b1"):null;
+                    kind == 0 ? optionalField(owner,"e") : kind==1?optionalField(owner,"b1"):kind==CHAT?optionalField(owner,"c"):null;
                 if(kind==3)try{current=call(owner,"getGoogleMapForProjection");}catch(Exception ignored){}
                 if(current==null && kind!=2)current=map;
                 Object container = kind == CHAT ? owner : kind == 1 ? ((Fragment) owner).getView() :
@@ -759,6 +923,7 @@ public final class OsmMapBridge {
         float downX,downY;
         PassiveWebView(FrameLayout frame, Session session) { super(frame.getContext()); this.session = session; }
         @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            if(session.kind==CHAT&&session.visible)return super.dispatchTouchEvent(event);
             if(session.tracking && session.visible){
                 int action=event.getActionMasked();
                 if(action==MotionEvent.ACTION_DOWN&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
@@ -820,6 +985,11 @@ public final class OsmMapBridge {
         String phase = "OSM-01";
         final Method getCamera, getProjection;
         final LegacyState legacyState;
+        final ChatState chat;
+        boolean chatGesture;
+        int chatStillSerial=-1,chatStillEpoch=-1,chatStillRevision=-1;
+        double chatStillLat,chatStillLon,chatStillZoom;
+        long chatStillSince;
         int sentSerial = -1, seenRevision = -1;
         double pinX = Double.NaN, pinY = Double.NaN;
         boolean nativePinVisible;
@@ -866,6 +1036,8 @@ public final class OsmMapBridge {
             getCamera = map==null?null:map.getClass().getMethod("h");
             getProjection = map==null?null:map.getClass().getMethod("i");
             legacyState = (type==2 || type==3) ? legacy(o) : null;
+            chat=type==CHAT?chatState(activityOf(f)):null;
+            if(chat!=null&&map!=null){CHAT_NATIVE.put(map,new WeakReference<>(this));CHAT_NATIVE_STATE.put(map,chat);}
             if (legacyState != null) {legacyState.session = new WeakReference<>(this);legacyState.boundView=new WeakReference<>(type==2?optionalField(o,"c2"):f);}
             web = new PassiveWebView(frame, this);
             status = new TextView(frame.getContext());
@@ -876,7 +1048,7 @@ public final class OsmMapBridge {
             status.setVisibility(View.GONE);
             status.setText("Map unavailable. Tap to retry.");
             status.setOnClickListener(v->{
-                if(closed||!frame.isShown()||(legacyState!=null&&legacyState.touching))return;
+                if(closed||!frame.isShown()||(legacyState!=null&&legacyState.touching)||(chat!=null&&chat.touching))return;
                 // Explicit retry discards an interrupted, uncommitted gesture.
                 // The next genuine selection must be made by the user.
                 if(legacyState!=null&&kind==3&&legacyState.selectionGate.pending()){
@@ -894,9 +1066,9 @@ public final class OsmMapBridge {
             try {
                 web.setBackgroundColor(Color.TRANSPARENT);
                 web.setAlpha(0f);
-                web.setClickable(legacyState!=null);
+                web.setClickable(legacyState!=null||chat!=null);
                 web.setFocusable(false);
-                web.setImportantForAccessibility(legacyState!=null ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                web.setImportantForAccessibility(legacyState!=null||chat!=null ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
                 WebSettings s = web.getSettings();
                 s.setJavaScriptEnabled(true);
                 s.setAllowFileAccess(false);
@@ -992,7 +1164,7 @@ public final class OsmMapBridge {
             long now=android.os.SystemClock.uptimeMillis();
             if(closed||recovering||!frame.isShown()||frame.getWindowVisibility()!=View.VISIBLE)return;
             // Automatic retries do not reset an in-flight selection.
-            if(now<nextReload||(legacyState!=null&&(legacyState.touching||legacyState.selectionGate.pending()))){
+            if(now<nextReload||(chat!=null&&chat.touching)||(legacyState!=null&&(legacyState.touching||legacyState.selectionGate.pending()))){
                 recoveryBlocked=true;return;
             }
             recoveryBlocked=false;
@@ -1003,6 +1175,7 @@ public final class OsmMapBridge {
                 if(legacyState.chosen && !legacyState.pending){legacyState.lat=legacyState.chosenLat;legacyState.lon=legacyState.chosenLon;legacyState.zoom=legacyState.chosenZoom;}
                 legacyState.pending=true;
             }
+            if(chat!=null){chat.invalidate();chatStillSerial=-1;}
             visible=false;web.setAlpha(0f);restoreShimmer();
             lastHealthy=android.os.SystemClock.uptimeMillis();
             try{web.loadUrl(ORIGIN+"index.html");}catch(RuntimeException ignored){restart();}
@@ -1287,6 +1460,7 @@ public final class OsmMapBridge {
             LegacyState s=legacyState;
             double lat=s.markerLat,lon=s.markerLon;
             if(!actual(lat,lon)){lat=s.explicitLat;lon=s.explicitLon;}
+            if(!actual(lat,lon)&&s.shareSurface&&s.target){lat=s.lat;lon=s.lon;}
             if(!actual(lat,lon)){
                 phase="OSM-05";visible=false;web.setAlpha(0f);return;
             }
@@ -1425,6 +1599,104 @@ public final class OsmMapBridge {
                 });
             } catch (Exception | LinkageError ignored) { pending=false; phase="OSM-02"; }
         }
+        boolean chatTouch(MotionEvent event){
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                if(!visible||!frame.isShown()||web.getParent()!=frame)return false;
+                if(status.isShown()&&event.getX()>=status.getLeft()&&event.getX()<=status.getRight()&&
+                        event.getY()>=status.getTop()&&event.getY()<=status.getBottom())return false;
+                chatGesture=true;chat.touching=true;chat.recenter=false;chat.epoch++;chat.invalidate();
+                if(frame.getParent()!=null)frame.getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            if(!chatGesture)return false;
+            MotionEvent copy=MotionEvent.obtain(event);
+            try{
+                copy.offsetLocation(-web.getLeft(),-web.getTop());
+                web.dispatchTouchEvent(copy);
+            }finally{
+                copy.recycle();
+                if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                    chatGesture=false;chat.touching=false;chat.epoch++;chat.invalidate();
+                    if(frame.getParent()!=null)frame.getParent().requestDisallowInterceptTouchEvent(false);
+                }
+            }
+            return true;
+        }
+        private void seedChat(){
+            if(chat.target||map==null)return;
+            try{
+                // Do not seed from the native default camera before the stock
+                // initial-location callback has completed.
+                if(!Boolean.FALSE.equals(optionalField(activityOf(frame),"v1")))return;
+                Object nativeCamera=call(map,"h");
+                JSONArray p=coordinate(field(nativeCamera,"a"));
+                double z=number(field(nativeCamera,"b"));
+                if(p!=null&&actual(p.getDouble(1),p.getDouble(0))&&Double.isFinite(z)&&z>=3&&z<=24){
+                    chat.target(p.getDouble(1),p.getDouble(0),Math.max(2,z-1));
+                }
+            }catch(Exception|LinkageError ignored){}
+        }
+        private void runChat(){
+            if(chat==null)return;
+            seedChat();
+            if(!chat.target){phase="OSM-02";return;}
+            try{
+                android.app.Activity activity=activityOf(frame);
+                Object nativePin=optionalField(activity,"k1");
+                double[] location=nativePin instanceof View&&((View)nativePin).isShown()?anchor((View)nativePin,null,frame):null;
+                double x=location==null?.5:location[0],y=location==null?.5:location[1];
+                boolean ownPin=location==null;
+                int request=chat.serial,epoch=chat.epoch;
+                boolean fresh=sentSerial!=request;
+                String command="(function(){if(!window.vtsMap)return null;";
+                if(fresh){
+                    JSONObject c=new JSONObject().put("center",coordinate(chat.lat,chat.lon)).put("zoom",chat.zoom)
+                        .put("bearing",0).put("x",x).put("y",y).put("serial",request)
+                        .put("interactive",true).put("fixedSelection",ownPin);
+                    command+="window.vtsMap.camera("+c+");window.vtsMap.features({markers:[],lines:[]});";
+                }
+                JSONObject layout=new JSONObject().put("x",x).put("y",y).put("locked",false).put("fixedSelection",ownPin);
+                command+="return window.vtsMap.selection("+layout+");})()";
+                pending=true;pendingSince=android.os.SystemClock.uptimeMillis();
+                int token=++evaluation;
+                web.evaluateJavascript(command,raw->{
+                    if(closed||token!=evaluation)return;
+                    pending=false;
+                    if(request!=chat.serial)return;
+                    try{
+                        if(raw==null||"null".equals(raw)){sentSerial=-1;return;}
+                        JSONObject r=new JSONObject(raw);
+                        if(r.optBoolean("fatal")){reload();return;}
+                        if(r.optInt("serial",-1)!=request){sentSerial=-1;return;}
+                        sentSerial=request;
+                        if(!r.optBoolean("ready")){chat.invalidate();return;}
+                        visible=true;web.setAlpha(1f);phase="OSM-READY";
+                        long now=android.os.SystemClock.uptimeMillis();
+                        lastHealthy=now;
+                        if(epoch!=chat.epoch||chat.touching||chat.recenter||r.optBoolean("moving")){
+                            chat.invalidate();chatStillSerial=-1;return;
+                        }
+                        double lat=r.optDouble("lat",Double.NaN),lon=r.optDouble("lon",Double.NaN),zoom=r.optDouble("zoom",Double.NaN);
+                        int rev=r.optInt("revision",-1);
+                        if(!actual(lat,lon)||!Double.isFinite(zoom)||zoom<0||zoom>24){chat.invalidate();return;}
+                        // A release, recenter or new layout invalidates stale samples.
+                        // Require two stationary samples before the explicit native send.
+                        if(chatStillSerial!=request||chatStillEpoch!=epoch||chatStillRevision!=rev||
+                           Math.abs(chatStillLat-lat)>1e-7||Math.abs(chatStillLon-lon)>1e-7||Math.abs(chatStillZoom-zoom)>.001){
+                            chatStillSerial=request;chatStillEpoch=epoch;chatStillRevision=rev;
+                            chatStillLat=lat;chatStillLon=lon;chatStillZoom=zoom;chatStillSince=now;chat.invalidate();return;
+                        }
+                        if(now-chatStillSince<180)return;
+                        ClassLoader loader=owner.getClass().getClassLoader();
+                        Class<?> ll=Class.forName(LAT_LNG,false,loader);
+                        Class<?> cam=Class.forName("com.google.android.gms.maps.model.CameraPosition",false,loader);
+                        Object point=ll.getConstructor(double.class,double.class).newInstance(lat,lon);
+                        chat.camera=cam.getConstructor(ll,float.class,float.class,float.class).newInstance(point,(float)Math.min(24,zoom+1),0f,0f);
+                        chat.lat=lat;chat.lon=lon;chat.zoom=zoom;chat.chosen=true;chat.sampled=now;
+                    }catch(Exception|LinkageError ignored){chat.invalidate();sentSerial=-1;}
+                });
+            }catch(Exception|LinkageError ignored){pending=false;chat.invalidate();sentSerial=-1;}
+        }
         @Override public void run() {
             if (closed) return;
             if (!frame.isAttachedToWindow()) { close(); return; }
@@ -1458,7 +1730,8 @@ public final class OsmMapBridge {
             }else healthySince=0;
             if (loaded && !pending && frame.isShown() && frame.getWidth() > 0 && frame.getHeight() > 0
                     && frame.getWindowVisibility() == View.VISIBLE) {
-                if(directPreview)runPreview();
+                if(kind==CHAT)runChat();
+                else if(directPreview)runPreview();
                 else if (legacyState!=null) runLegacy();
                 else try {
                     long now=android.os.SystemClock.uptimeMillis();
@@ -1555,13 +1828,19 @@ public final class OsmMapBridge {
             }
             status.setVisibility(showFailure ? View.VISIBLE : View.GONE);
             boolean active=legacyState!=null&&(legacyState.touching||(!directPreview&&legacyState.pending)||legacyState.selectionGate.pending());
-            frame.postDelayed(this,OsmGeometry.pollDelay(legacyState!=null,visible,active,tracking,nowTick-lastChange));
+            frame.postDelayed(this,chat!=null?150:OsmGeometry.pollDelay(legacyState!=null,visible,active,tracking,nowTick-lastChange));
         }
         @Override public void onViewAttachedToWindow(View v) {}
         @Override public void onViewDetachedFromWindow(View v) { close(); }
         void close() {
             if (closed) return;
             closed = true;
+            if(chat!=null){
+                chat.invalidate();chat.touching=false;chat.epoch++;chatGesture=false;
+                if(frame.getParent()!=null)frame.getParent().requestDisallowInterceptTouchEvent(false);
+                WeakReference<Session> chatRef=map==null?null:CHAT_NATIVE.get(map);
+                if(chatRef!=null&&chatRef.get()==this)CHAT_NATIVE.remove(map);
+            }
             restoreShimmer();
             frame.removeCallbacks(this);
             frame.removeOnAttachStateChangeListener(this);

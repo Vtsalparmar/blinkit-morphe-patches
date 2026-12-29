@@ -34,7 +34,7 @@ public final class IconSettings extends ContentProvider implements Application.A
     static void show(Activity a){
         LinearLayout box=new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
-        AlertDialog d=new AlertDialog.Builder(a).setTitle("Patch settings · App icon").setView(scroll).setNegativeButton("Close",null).create();
+        AlertDialog d=new AlertDialog.Builder(a,Night.system()&&a.getSharedPreferences("zepto_features",0).getBoolean("amoled",true)?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setTitle("Patch settings · App icon").setView(scroll).setNegativeButton("Close",null).create();
         for(int i=0;i<names.length;i++){
             final int index=i;
             LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);

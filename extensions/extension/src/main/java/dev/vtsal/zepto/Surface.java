@@ -18,11 +18,24 @@ final class Surface implements Runnable {
  TextView tab,settings;
  boolean running, emptyHistory;
  int w,h;
- static final int purple=0xff6416c7,pink=0xffff0060,ink=0xff221336;
+ final Night night;
+ int purple=0xff6416c7,ink=0xff221336,paper=0xfffaf7ff;
+ boolean selected;
+ void tabStyle(){
+  tab.setElevation(0);tab.setTypeface(Typeface.DEFAULT);
+  tab.setTextColor(selected?0xffff0060:night.enabled?0xfff6f4fb:0xff101317);
+  tab.setBackground(fill(selected?(night.enabled?0xff421126:0xffffebf2):(night.enabled?Color.BLACK:Color.WHITE),40));
+ }
+ void theme(){
+  boolean dark=on("amoled")&&Night.system();
+  if(night.enabled==dark)return;
+  night.mode(dark);purple=dark?0xffc6a0ff:0xff6416c7;ink=dark?0xfff6f4fb:0xff221336;paper=dark?Color.BLACK:0xfffaf7ff;
+  tabStyle();settings.setTextColor(purple);settings.setBackground(fill(dark?0xff271b36:0xfff1e6ff,30));
+ }
  Surface(Activity activity){
   a=activity;root=a.findViewById(android.R.id.content);
   prefs=a.getSharedPreferences("zepto_features",0);
-  glow=new Glow();tab=button("Insights");settings=button("Patch settings");
+  night=new Night(a);glow=new Glow();tab=button("Insights");settings=button("Patch settings");tabStyle();
   tab.setOnLongClickListener(v->{preferences();return true;});
   tab.setOnClickListener(v->dashboard(0));settings.setOnClickListener(v->preferences());
  }
@@ -36,7 +49,7 @@ final class Surface implements Runnable {
   running=true;root.addView(glow,-1,-1);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
  }
  void stop(){
-  running=false;root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);root.removeView(glow);
+  running=false;night.mode(false);root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);root.removeView(glow);
  }
  static class Item{
   String s;Rect r;View v;
@@ -48,6 +61,7 @@ final class Surface implements Runnable {
  int visited;
  void walk(View v,int depth){
   if(v==glow||v==settings||v==tab||depth>65||++visited>3200||v.getVisibility()!=View.VISIBLE||v.getAlpha()<.1f)return;
+  night.apply(v);
   if(v instanceof EditText)return;
   if(v instanceof ViewGroup){
    ViewGroup g=(ViewGroup)v;
@@ -85,7 +99,7 @@ final class Surface implements Runnable {
  }
  void scan(){
   w=root.getWidth();h=root.getHeight();if(w==0||h==0)return;
-  root.getLocationInWindow(origin);visited=0;walk(root,0);
+  theme();root.getLocationInWindow(origin);visited=0;walk(root,0);
   Item home=find("Home",h*3/4,h),cat=find("Categories",h*3/4,h),deal=find("Deal Zone",h*3/4,h);
   Rect slot=null,nav=null,side=null,cart=null,pref=null;
   if(w<h&&w<=dp(520)&&home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
@@ -100,7 +114,7 @@ final class Surface implements Runnable {
     if(tab.getWidth()!=diameter){
      tab.setPadding(0,0,0,0);tab.setIncludeFontPadding(false);
      tab.setContentDescription("Insights. Long press for patch settings.");
-     tab.setTextSize(10);tab.setBackground(fill(0xfff2e5ff,40));
+     tab.setTextSize(10);tabStyle();
     }
     
    }
@@ -131,6 +145,21 @@ final class Surface implements Runnable {
     side=new Rect(bar.right-margin-Math.round(w*.244f),bar.top+margin,bar.right-margin,bar.bottom-margin);
    }
    break;
+  }
+  if(cart==null&&on("glow")){
+   for(Item i:items){
+    if(i.r.centerY()<h*2/3||i.r.centerX()>w*.76||!i.v.isShown())continue;
+    String msg=i.s.toLowerCase(Locale.US);
+    if(!(msg.contains("unlock free delivery")||msg.contains("free delivery unlocked")||msg.startsWith("shop for")||msg.equals("free delivery")))continue;
+    Rect visible=new Rect();if(!i.v.getGlobalVisibleRect(visible)||visible.height()<i.r.height()/2)continue;
+    Rect bar=pill(i,(int)(w*.84),76);
+    if(bar==null&&nav!=null){
+     int cy=i.r.centerY()+Math.round(w*.013f),half=Math.round(w*.062f);
+     if(Math.abs(nav.top-cy)>w*.14||cy>=nav.top)continue;
+     bar=new Rect(w/55,cy-half,w-w/55,cy+half);
+    }
+    if(bar!=null&&bar.height()>=dp(34)){cart=bar;break;}
+   }
   }
   Item title=find("Profile",0,h/6);
   if(title==null)title=find("Account Settings",0,h/6);
@@ -199,7 +228,7 @@ final class Surface implements Runnable {
   }
  }
  LinearLayout panel(){
-  LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(18),dp(18),dp(18),dp(18));l.setBackgroundColor(0xfffaf7ff);return l;
+  LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(18),dp(18),dp(18),dp(18));l.setBackgroundColor(paper);return l;
  }
  TextView label(LinearLayout l,String text,int size,int color){
   TextView t=new TextView(a);t.setText(text);t.setTextColor(color);t.setTextSize(size);t.setPadding(dp(10),dp(9),dp(10),dp(9));
@@ -207,8 +236,8 @@ final class Surface implements Runnable {
  }
  AlertDialog dialog(LinearLayout l){
   ScrollView s=new ScrollView(a);s.addView(l);
-  AlertDialog d=new AlertDialog.Builder(a).setView(s).create();d.show();
-  Window win=d.getWindow();if(win!=null){win.setBackgroundDrawable(fill(0xfffaf7ff,22));win.setLayout(Math.min(w-dp(24),dp(480)),-2);}
+  AlertDialog d=new AlertDialog.Builder(a,night.enabled?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setView(s).create();d.show();
+  Window win=d.getWindow();if(win!=null){win.setBackgroundDrawable(fill(paper,22));win.setLayout(Math.min(w-dp(24),dp(480)),-2);}
   return d;
  }
  TextView link(LinearLayout l,String text){
@@ -221,7 +250,7 @@ final class Surface implements Runnable {
  }
  void preferences(){
   LinearLayout l=panel();label(l,"Patch settings",23,ink);
-  toggle(l,"insights","Spending insights");toggle(l,"glow","Cart & delivery glow");
+  toggle(l,"insights","Spending insights");toggle(l,"glow","Cart & delivery glow");toggle(l,"amoled","AMOLED · follow phone theme");
   link(l,"App icon     ›").setOnClickListener(v->IconSettings.show(a));
   TextView view=link(l,"View insights     ›");
   label(l,"Orders are read from Your Orders while visible. Scans stay in memory and reset when you leave Zepto.",13,ink);
@@ -242,7 +271,7 @@ final class Surface implements Runnable {
     int day=Integer.parseInt(row.day.substring(8));days[day]+=row.cents;times[day]++;count++;monthly+=row.cents;
    }
   }
-  TextView hero=label(l,rs(total),30,Color.WHITE);hero.setBackground(fill(purple,16));
+  TextView hero=label(l,rs(total),30,Color.WHITE);hero.setBackground(fill(0xff6416c7,16));
   label(l,"Scanned spend  ·  "+delivered+" delivered  ·  "+cancelled+" cancelled / failed",14,ink);
   if(emptyHistory&&on("insights"))label(l,"No orders yet. Your first delivered order will appear here after you open Your Orders.",15,purple);
   else if(delivered==0)label(l,on("insights")?"Open Your Orders and scroll through the list slowly. Return here without leaving Zepto. Only recognised orders are counted.":"Enable Spending insights in Patch settings.",15,purple);
@@ -257,7 +286,7 @@ final class Surface implements Runnable {
    for(int j=-7;j<end+pad;j++){
     int day=j-pad+1;TextView t=new TextView(a);t.setGravity(Gravity.CENTER);t.setTextSize(13);
     t.setTextColor(j<0?purple:ink);t.setText(j<0?"MTWTFSS".substring(j+7,j+8):day>0?String.valueOf(day):"");
-    if(day>0&&times[day]>0){t.setBackground(fill(0xffeedcff,12));t.setTextColor(purple);t.setTypeface(Typeface.DEFAULT_BOLD);
+    if(day>0&&times[day]>0){t.setBackground(fill(night.enabled?0xff291837:0xffeedcff,12));t.setTextColor(purple);t.setTypeface(Typeface.DEFAULT_BOLD);
      t.setOnClickListener(v->Toast.makeText(a,day+" · "+times[day]+" orders · "+rs(days[day]),Toast.LENGTH_SHORT).show());}
     GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);params.width=0;params.height=dp(35);grid.addView(t,params);
    }
@@ -267,6 +296,7 @@ final class Surface implements Runnable {
    l.setTag(new TextView[]{prev,next});
   }
   TextView opts=link(l,"Patch settings     ›"),close=link(l,"Close");AlertDialog d=dialog(l);
+  selected=true;tabStyle();d.setOnDismissListener(x->{selected=false;tabStyle();});
   if(l.getTag()!=null)for(TextView t:(TextView[])l.getTag())t.setTag(d);
   opts.setOnClickListener(v->{d.dismiss();preferences();});close.setOnClickListener(v->d.dismiss());
  }

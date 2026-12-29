@@ -10,12 +10,12 @@ plugins {
     alias(libs.plugins.animalsniffer)
 }
 
-group = "dev.vtsal.blinkit"
+group = "dev.vtsal.zepto"
 
 patches {
     about {
-        name = "vts:) patches"
-        description = "Unofficial maps, shopping, appearance and privacy patches for Blinkit 18.49.1 and Blinkit Lit 18.49.1, compatible with Morphe"
+        name = "Zepto Icons Test"
+        description = "Zepto 26.12.5 launcher icon test"
         source = "https://github.com/Vtsalparmar/blinkit-morphe-patches"
         author = "Vtsalparmar"
         contact = "https://t.me/vtspatches"

@@ -1,0 +1,31 @@
+name: Zepto icon test
+on:
+  push:
+    branches: [test/zepto-icons-796]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build isolated icon patch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          test -f patches/src/main/kotlin/zepto/Icons.kt || exit 1
+          rm -rf patches/src/main/kotlin/dev patches/src/main/resources/blinkit extensions/extension/src/main/java/dev/vtsal/blinkit*
+          bash gradlew :patches:buildAndroid --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zepto-icons-796
+          path: patches/build/libs/*.mpp
+          if-no-files-found: error

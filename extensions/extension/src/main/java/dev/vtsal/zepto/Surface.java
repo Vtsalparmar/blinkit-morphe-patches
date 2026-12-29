@@ -16,7 +16,7 @@ final class Surface implements Runnable {
  final int[] origin=new int[2],xy=new int[2];
  final Glow glow;
  TextView tab,settings;
- boolean running;
+ boolean running, emptyHistory;
  int w,h;
  static final int purple=0xff6416c7,pink=0xffff0060,ink=0xff221336;
  Surface(Activity activity){
@@ -56,7 +56,7 @@ final class Surface implements Runnable {
   CharSequence c=v instanceof TextView?((TextView)v).getText():v.getContentDescription();
   if(c==null||c.length()==0||c.length()>450)return;
   Rect r=bounds(v);if(r.centerX()<0||r.centerX()>w||r.centerY()<0||r.centerY()>h||r.isEmpty())return;
-  items.add(new Item(v,c.toString().trim(),r));
+  items.add(new Item(v,c.toString().trim().replace('\n',' '),r));
  }
  Item find(String s,int y1,int y2){
   for(Item i:items)if(i.r.centerY()>=y1&&i.r.centerY()<=y2&&i.s.equalsIgnoreCase(s))return i;
@@ -102,17 +102,39 @@ final class Surface implements Runnable {
      tab.setContentDescription("Insights. Long press for patch settings.");
      tab.setTextSize(10);tab.setBackground(fill(0xfff2e5ff,40));
     }
-    side=new Rect(nav.right+dp(6),nav.top+dp(2),w+dp(12),nav.bottom-dp(2));
+    
    }
   }
-  for(Item i:items)if(i.r.centerY()>h/2&&(i.s.equalsIgnoreCase("View cart")||i.s.toLowerCase(Locale.US).startsWith("double tap to view cart"))){
-   cart=pill(i,dp(88),84);if(cart!=null)break;
+  for(Item i:items){
+   if(i.r.centerY()<h*2/3||i.r.centerX()<w*.62)continue;
+   String name=i.s.toLowerCase(Locale.US);
+   if(!(name.equals("cart")||name.equals("view cart")||name.startsWith("cart ")||name.startsWith("double tap to view cart")))continue;
+   int cy=i.r.centerY();boolean delivery=false;
+   for(Item j:items)if(j.r.centerX()<w*.73&&Math.abs(j.r.centerY()-cy)<dp(23)){
+    String text=j.s.toLowerCase(Locale.US);
+    if(text.contains("free delivery")||text.startsWith("shop for")||text.contains("delivery unlocked"))delivery=true;
+   }
+   Rect bar=pill(i,(int)(w*.84),76);
+   if(bar==null&&!delivery)continue;
+   if(bar==null){
+    int half=Math.round(w*.062f);
+    bar=new Rect(w/55,cy-half,w-w/55,cy+half);
+   }
+   cart=bar;
+   for(View v=i.v;v!=null&&v!=root;v=v.getParent() instanceof View?(View)v.getParent():null){
+    Rect box=bounds(v);
+    if(box.width()>w*.46)break;
+    if(box.width()>w*.18&&box.height()>=dp(28)&&box.height()<=bar.height()&&box.left>w/2&&bar.contains(box.centerX(),box.centerY()))side=box;
+   }
+   if(side==null&&delivery){
+    int margin=Math.max(2,bar.height()/10);
+    side=new Rect(bar.right-margin-Math.round(w*.244f),bar.top+margin,bar.right-margin,bar.bottom-margin);
+   }
+   break;
   }
-  Item title=find("Settings",0,h/3);
-  if(title==null)title=find("Account Settings",0,h/3);
-  if(title==null&&find("Your Orders",0,h)!=null)title=find("Edit Profile",0,h/3);
-  if(title==null&&find("Saved Addresses",0,h)!=null)title=find("Your Orders",0,h/3);
-  if(title==null&&find("Your Orders",0,h)!=null)title=find("Profile",0,h/3);
+  Item title=find("Profile",0,h/6);
+  if(title==null)title=find("Account Settings",0,h/6);
+  if(title==null)title=find("Settings",0,h/6);
   if(title!=null&&title.v instanceof TextView){
    TextView tv=(TextView)title.v;
    android.text.Layout layout=tv.getLayout();
@@ -123,11 +145,10 @@ final class Surface implements Runnable {
    pref=new Rect(w-dp(125),cy-dp(20),w-dp(10),cy+dp(20));
    for(Item i:items)if(i!=title&&Rect.intersects(i.r,pref)&&i.r.width()<w/2){pref=null;break;}
   }
-  boolean history=find("Your Orders",0,h/4)!=null||find("Order History",0,h/4)!=null||find("Orders",0,h/4)!=null;
-  if(history&&on("insights"))capture();
-  if(history&&pref==null&&on("insights")){
-   Item header=find("Your Orders",0,h/4);if(header==null)header=find("Order History",0,h/4);
-   if(header!=null&&header.r.right<w-dp(120))pref=new Rect(w-dp(116),Math.max(0,header.r.centerY()-dp(18)),w-dp(6),Math.max(0,header.r.centerY()-dp(18))+dp(36));
+  boolean history=title==null&&(find("Your Orders",0,h/6)!=null||find("Order History",0,h/6)!=null||find("Orders",0,h/6)!=null);
+  if(history&&on("insights")){
+   emptyHistory=find("No orders yet",0,h)!=null;
+   if(emptyHistory)orders.clear();else capture();
   }
   place(settings,pref);
   if(slot!=null&&!on("insights")){
@@ -138,7 +159,7 @@ final class Surface implements Runnable {
    tab.setOnClickListener(v->dashboard(0));
   }
   place(tab,slot);
-  if(on("glow"))glow.update(nav,side,cart);else glow.update(null,null,null);
+  if(on("glow"))glow.update(null,side,cart);else glow.update(null,null,null);
  }
  void capture(){
   for(Item i:items){
@@ -171,8 +192,8 @@ final class Surface implements Runnable {
    shader.setLocalMatrix(matrix);paint.setShader(shader);
    boolean active=false;
    for(Rect r:boxes)if(r!=null){
-    active=true;path.set(r);float rad=r.height()*.5f;
-    for(int i=6;i>=1;i--){paint.setStrokeWidth(dp(i*3));paint.setAlpha(5+(6-i)*4);canvas.drawRoundRect(path,rad,rad,paint);}
+    active=true;path.set(r);float rad=r.height()*.21f;
+    for(int i=6;i>=1;i--){paint.setStrokeWidth(dp(i*3));paint.setAlpha(5+(6-i)*5);canvas.drawRoundRect(path,rad,rad,paint);}
    }
    if(active&&animate)postInvalidateDelayed(33);
   }
@@ -200,7 +221,7 @@ final class Surface implements Runnable {
  }
  void preferences(){
   LinearLayout l=panel();label(l,"Patch settings",23,ink);
-  toggle(l,"insights","Spending insights");toggle(l,"glow","Cart & navigation glow");
+  toggle(l,"insights","Spending insights");toggle(l,"glow","Cart & delivery glow");
   link(l,"App icon     ›").setOnClickListener(v->IconSettings.show(a));
   TextView view=link(l,"View insights     ›");
   label(l,"Orders are read from Your Orders while visible. Scans stay in memory and reset when you leave Zepto.",13,ink);
@@ -223,7 +244,8 @@ final class Surface implements Runnable {
   }
   TextView hero=label(l,rs(total),30,Color.WHITE);hero.setBackground(fill(purple,16));
   label(l,"Scanned spend  ·  "+delivered+" delivered  ·  "+cancelled+" cancelled / failed",14,ink);
-  if(delivered==0)label(l,on("insights")?"Open Your Orders and scroll through the list slowly. Return here without leaving Zepto. Only recognised orders are counted.":"Enable Spending insights in Patch settings.",15,purple);
+  if(emptyHistory&&on("insights"))label(l,"No orders yet. Your first delivered order will appear here after you open Your Orders.",15,purple);
+  else if(delivered==0)label(l,on("insights")?"Open Your Orders and scroll through the list slowly. Return here without leaving Zepto. Only recognised orders are counted.":"Enable Spending insights in Patch settings.",15,purple);
   else{
    label(l,"Average  "+rs(Math.round((double)total/delivered))+"     Highest  "+rs(high),14,ink);
    LinearLayout arrows=new LinearLayout(a);arrows.setGravity(Gravity.CENTER);l.addView(arrows);

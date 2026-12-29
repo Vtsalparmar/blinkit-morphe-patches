@@ -38,11 +38,50 @@ final class Surface implements Runnable {
   TextView b=new TextView(a);b.setGravity(Gravity.CENTER);b.setTextColor(purple);b.setTypeface(Typeface.DEFAULT_BOLD);
   b.setTextSize(12);b.setText(title);b.setBackground(fill(0xfff1e6ff,30));b.setElevation(dp(5));b.setVisibility(View.GONE);return b;
  }
+ final class Track {
+  View anchor;
+  final Rect offset=new Rect(), live=new Rect(), clip=new Rect();
+  float opacity;
+  void bind(Item item,Rect area){
+   if(item==null||area==null){anchor=null;return;}
+   anchor=item.v;offset.set(area);offset.offset(-item.r.left,-item.r.top);
+  }
+  Rect read(){
+   View v=anchor;
+   if(v==null||!v.isAttachedToWindow()||!v.isShown()||!v.getGlobalVisibleRect(clip))return null;
+   opacity=1;
+   for(View p=v;p!=null&&p!=root;p=p.getParent() instanceof View?(View)p.getParent():null){
+    opacity*=p.getAlpha();if(opacity<.05f)return null;
+   }
+   v.getLocationInWindow(xy);
+   live.set(offset);live.offset(xy[0]-origin[0],xy[1]-origin[1]);
+   return live.bottom<=0||live.top>=h||live.right<=0||live.left>=w?null:live;
+  }
+ }
+ final Track navTrack=new Track(),barTrack=new Track();
+ final Rect currentSide=new Rect();
+ Rect sideDelta;
+ final ViewTreeObserver.OnPreDrawListener follow=()->{
+  if(running&&this.page==null)syncFrame();
+  return true;
+ };
+ void syncFrame(){
+  root.getLocationInWindow(origin);
+  Rect bar=barTrack.read(),slot=navTrack.read(),side=null;
+  if(bar!=null&&sideDelta!=null){
+   currentSide.set(sideDelta);currentSide.offset(bar.left,bar.top);side=currentSide;
+  }
+  if(bar!=null&&slot!=null&&slot.top<bar.bottom)slot=null;
+  if(slot!=null)tab.setAlpha(navTrack.opacity);
+  place(tab,slot);
+  if(bar!=null)glow.setAlpha(barTrack.opacity);
+  glow.update(null,side,bar);
+ }
  void start(){
-  running=true;root.addView(glow,-1,-1);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
+  running=true;root.getViewTreeObserver().addOnPreDrawListener(follow);root.addView(glow,-1,-1);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
  }
  void stop(){
-  running=false;root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);root.removeView(glow);
+  running=false;root.getViewTreeObserver().removeOnPreDrawListener(follow);leave();root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);root.removeView(glow);
  }
  static class Item{
   String s;Rect r;View v;
@@ -69,8 +108,8 @@ final class Surface implements Runnable {
   return null;
  }
  void place(TextView b,Rect r){
-  if(r==null){b.setVisibility(View.GONE);return;}
-  if(b.getWidth()!=r.width()||b.getHeight()!=r.height()){
+  if(r==null){b.setVisibility(View.INVISIBLE);return;}
+  if(b.getLayoutParams().width!=r.width()||b.getLayoutParams().height!=r.height()){
    FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(r.width(),r.height(),Gravity.TOP|Gravity.LEFT);
    b.setLayoutParams(lp);
   }
@@ -79,7 +118,7 @@ final class Surface implements Runnable {
  boolean on(String k){return prefs.getBoolean(k,true);}
  public void run(){
   if(!running)return;
-  try{if(root.hasWindowFocus())scan();}catch(RuntimeException e){place(tab,null);place(settings,null);glow.update(null,null,null);}
+  try{if(page==null&&root.hasWindowFocus())scan();}catch(RuntimeException e){barTrack.anchor=null;navTrack.anchor=null;place(tab,null);place(settings,null);glow.update(null,null,null);}
   finally{items.clear();if(running)root.postDelayed(this,480);}
  }
  Rect pill(Item i,int minWidth,int maxHeight){
@@ -93,7 +132,7 @@ final class Surface implements Runnable {
   w=root.getWidth();h=root.getHeight();if(w==0||h==0)return;
   root.getLocationInWindow(origin);visited=0;walk(root,0);
   Item home=find("Home",h*3/4,h),cat=find("Categories",h*3/4,h),deal=find("Deal Zone",h*3/4,h);
-  Rect slot=null,nav=null,side=null,cart=null,pref=null;
+  Item tracked=null;Rect slot=null,nav=null,side=null,cart=null,pref=null;
   if(w<h&&w<=dp(520)&&home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
    nav=pill(cat,w/2,78);
    if(nav==null||!nav.contains(deal.r.centerX(),deal.r.centerY())||nav.width()>w*.86){
@@ -126,7 +165,7 @@ final class Surface implements Runnable {
     int half=Math.round(w*.062f);
     bar=new Rect(w/55,cy-half,w-w/55,cy+half);
    }
-   cart=bar;
+   cart=bar;tracked=i;
    for(View v=i.v;v!=null&&v!=root;v=v.getParent() instanceof View?(View)v.getParent():null){
     Rect box=bounds(v);
     if(box.width()>w*.46)break;
@@ -145,12 +184,12 @@ final class Surface implements Runnable {
     if(!(msg.contains("unlock free delivery")||msg.contains("free delivery unlocked")||msg.startsWith("shop for")||msg.equals("free delivery")))continue;
     Rect visible=new Rect();if(!i.v.getGlobalVisibleRect(visible)||visible.height()<i.r.height()/2)continue;
     Rect bar=pill(i,(int)(w*.84),76);
-    if(bar==null&&nav!=null){
+    if(bar==null&&(nav!=null||i.r.centerY()>h*.85)){
      int cy=i.r.centerY()+Math.round(w*.013f),half=Math.round(w*.062f);
-     if(Math.abs(nav.top-cy)>w*.14||cy>=nav.top)continue;
+     if(nav!=null&&Math.abs(nav.top-cy)>w*.14&&i.r.centerY()<h*.85)continue;
      bar=new Rect(w/55,cy-half,w-w/55,cy+half);
     }
-    if(bar!=null&&bar.height()>=dp(34)){cart=bar;break;}
+    if(bar!=null&&bar.height()>=dp(34)){cart=bar;tracked=i;break;}
    }
   }
   Item title=find("Profile",0,h/6);
@@ -179,8 +218,11 @@ final class Surface implements Runnable {
    tab.setText("▂▅▇\nInsights");tab.setTextSize(10);tab.setContentDescription("Insights. Long press for patch settings.");
    tab.setOnClickListener(v->dashboard(0));
   }
-  place(tab,slot);
-  if(on("glow"))glow.update(null,side,cart);else glow.update(null,null,null);
+  if(slot!=null||navTrack.anchor==null||!navTrack.anchor.isAttachedToWindow()||navTrack.read()!=null)navTrack.bind(cat,slot);
+  barTrack.bind(tracked,on("glow")?cart:null);
+  sideDelta=side==null?null:new Rect(side);
+  if(sideDelta!=null)sideDelta.offset(-cart.left,-cart.top);
+  syncFrame();
  }
  void capture(){
   for(Item i:items){
@@ -200,7 +242,8 @@ final class Surface implements Runnable {
   Rect[] boxes={null,null,null};LinearGradient shader;
   Glow(){super(a);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);setClickable(false);paint.setStyle(Paint.Style.STROKE);}
   void update(Rect first,Rect second,Rect third){
-   Rect[] next={first,second,third};if(!Arrays.equals(next,boxes)){boxes=next;invalidate();}
+   if(Objects.equals(second,boxes[1])&&Objects.equals(third,boxes[2]))return;
+   boxes[1]=second==null?null:new Rect(second);boxes[2]=third==null?null:new Rect(third);invalidate();
   }
   protected void onSizeChanged(int x,int y,int oldx,int oldy){
    if(x>0)shader=new LinearGradient(0,0,x,0,new int[]{0xff8724ff,0xffff006b,0xffff84bc,0xff6945ff,0xff19cde9,0xff8724ff},null,Shader.TileMode.REPEAT);
@@ -250,8 +293,69 @@ final class Surface implements Runnable {
   TextView close=link(l,"Done");AlertDialog d=dialog(l);view.setOnClickListener(v->{d.dismiss();dashboard(0);});close.setOnClickListener(v->d.dismiss());
  }
  String rs(long n){return "₹"+String.format(Locale.US,"%,.2f",n/100.0).replaceFirst("\\.00$","");}
+ FrameLayout page;
+ Object callback;
+ static final class Back {
+  static Object add(Activity host,Runnable action){
+   android.window.OnBackInvokedCallback cb=action::run;
+   host.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY,cb);return cb;
+  }
+  static void remove(Activity host,Object cb){
+   host.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback)cb);
+  }
+ }
+ void leave(){
+  if(page==null)return;
+  if(callback!=null&&android.os.Build.VERSION.SDK_INT>=33)Back.remove(a,callback);
+  callback=null;root.removeView(page);page=null;selected=false;tabStyle();
+  glow.setVisibility(View.VISIBLE);
+  if(running){syncFrame();root.removeCallbacks(this);root.post(this);}
+ }
+ void showPage(LinearLayout body){
+  if(page!=null){root.removeView(page);page=null;}
+  selected=true;tabStyle();glow.setVisibility(View.GONE);settings.setVisibility(View.GONE);
+  Rect slot=navTrack.read();
+  boolean hasNav=slot!=null&&tab.getVisibility()==View.VISIBLE&&slot.top>h*3/4&&slot.bottom<=h;
+  final int cut=hasNav?slot.top-dp(4):h;
+  final int end=hasNav?slot.bottom:h;
+  final int start=hasNav?slot.left:w;
+  page=new FrameLayout(a){
+   @Override public boolean dispatchTouchEvent(MotionEvent e){
+    if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&e.getY()>=cut&&e.getY()<end){
+     if(e.getX()>=start&&e.getX()<start+tab.getWidth())return true;
+     if(e.getX()<getWidth()*.26f){post(Surface.this::leave);return true;}
+     post(Surface.this::leave);return false;
+    }
+    return super.dispatchTouchEvent(e);
+   }
+   @Override public boolean dispatchKeyEvent(KeyEvent e){
+    if(e.getKeyCode()==KeyEvent.KEYCODE_BACK){if(e.getAction()==KeyEvent.ACTION_UP)leave();return true;}
+    return super.dispatchKeyEvent(e);
+   }
+  };
+  page.setClickable(true);page.setFocusableInTouchMode(true);
+  LinearLayout screen=panel();screen.setPadding(0,0,0,0);
+  WindowInsets in=root.getRootWindowInsets();
+  int top=in==null?dp(30):Math.max(0,in.getSystemWindowInsetTop()-origin[1]);
+  screen.setPadding(0,top,0,hasNav?0:dp(28));
+  LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);
+  header.setPadding(dp(8),dp(4),dp(8),dp(4));screen.addView(header);
+  TextView back=link(header,"‹");back.setTextSize(32);back.setMinWidth(dp(48));back.setContentDescription("Back");back.setOnClickListener(v->leave());
+  TextView title=label(header,"Insights",22,ink);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+  link(header,"Settings").setOnClickListener(v->preferences());
+  ScrollView scroll=new ScrollView(a);scroll.addView(body);
+  screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  page.addView(screen,new FrameLayout.LayoutParams(-1,cut));
+  if(hasNav){
+   TextView home=button("⌂\nHome");home.setVisibility(View.VISIBLE);home.setElevation(0);home.setTextSize(11);home.setTextColor(0xff141518);home.setTypeface(Typeface.DEFAULT);home.setBackground(fill(Color.WHITE,48));
+   FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(Math.round(w*.21f),slot.height()-dp(5));hp.leftMargin=w/55+dp(2);hp.topMargin=slot.top+dp(2);page.addView(home,hp);
+   View bottom=new View(a);bottom.setBackgroundColor(paper);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,Math.max(0,h-end));bp.topMargin=end;page.addView(bottom,bp);
+  }
+  root.addView(page,-1,-1);page.requestFocus();
+  if(callback==null&&android.os.Build.VERSION.SDK_INT>=33)callback=Back.add(a,this::leave);
+ }
  void dashboard(int offset){
-  LinearLayout l=panel();label(l,"Insights",25,ink);
+  LinearLayout l=panel();
   int delivered=0,cancelled=0,count=0;long total=0,high=0,monthly=0;
   Calendar c=Calendar.getInstance();c.set(Calendar.DAY_OF_MONTH,1);c.add(Calendar.MONTH,offset);
   String month=new SimpleDateFormat("yyyy-MM",Locale.US).format(c.getTime());
@@ -283,13 +387,9 @@ final class Surface implements Runnable {
     GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);params.width=0;params.height=dp(35);grid.addView(t,params);
    }
    for(int k=end;k>0;k--)if(times[k]>0)label(l,k+" "+new SimpleDateFormat("MMM",Locale.US).format(c.getTime())+"    ·    "+times[k]+" orders    ·    "+rs(days[k]),14,ink);
-   prev.setOnClickListener(v->{((Dialog)v.getTag()).dismiss();dashboard(offset-1);});
-   next.setOnClickListener(v->{((Dialog)v.getTag()).dismiss();dashboard(offset+1);});
-   l.setTag(new TextView[]{prev,next});
+   prev.setOnClickListener(v->dashboard(offset-1));
+   next.setOnClickListener(v->dashboard(offset+1));
   }
-  TextView opts=link(l,"Patch settings     ›"),close=link(l,"Close");AlertDialog d=dialog(l);
-  selected=true;tabStyle();d.setOnDismissListener(x->{selected=false;tabStyle();});
-  if(l.getTag()!=null)for(TextView t:(TextView[])l.getTag())t.setTag(d);
-  opts.setOnClickListener(v->{d.dismiss();preferences();});close.setOnClickListener(v->d.dismiss());
+  showPage(l);
  }
 }

@@ -55,7 +55,7 @@ final class Surface implements Runnable {
   }
   void attach(ViewGroup group,Rect box){
    if(group==null||box==null){clear();return;}
-   if(host!=group){clear();host=group;host.getOverlay().add(visual);}
+   if(host!=group){clear();host=group;host.getOverlay().add(visual);visual.invalidate();}
    host.getLocationInWindow(location);
    int x=box.left+origin[0]-location[0],y=box.top+origin[1]-location[1];
    int width=box.width(),height=box.height();
@@ -73,7 +73,7 @@ final class Surface implements Runnable {
  ViewGroup owner(View v,Rect area,int margin){
   if(area==null)return null;
   ViewGroup candidate=null;
-  for(ViewParent p=v.getParent();p instanceof ViewGroup&&p!=root;p=p.getParent()){
+  for(ViewParent p=v instanceof ViewGroup?(ViewGroup)v:v.getParent();p instanceof ViewGroup&&p!=root;p=p.getParent()){
    ViewGroup g=(ViewGroup)p;
    if(g.getWidth()<area.width()-dp(2)||g.getHeight()<area.height()-dp(2))continue;
    g.getLocationInWindow(xy);
@@ -169,12 +169,14 @@ final class Surface implements Runnable {
   }
  }
  final Track navTrack=new Track(),barTrack=new Track();
- final Rect currentSide=new Rect();
- Rect sideDelta;
+ final Track buttonTrack=new Track();
  final ViewTreeObserver.OnPreDrawListener follow=this::beforeDraw;
  boolean beforeDraw(){
   if(running)try{
-   if(this.page==null)syncFrame();
+   if(this.page==null){
+    if(root.hasWindowFocus()&&w>0&&h>0)refreshCartIfNeeded();
+    syncFrame();
+   }
    else if(root.hasWindowFocus()&&navTrack.anchor!=null&&navTrack.read()!=null&&covered(navTrack.anchor,navTrack.live))leave();
   }catch(RuntimeException ignored){lightLayer.clear();badgeLayer.clear();tab.setVisibility(View.INVISIBLE);settings.setVisibility(View.INVISIBLE);}
   return true;
@@ -182,18 +184,19 @@ final class Surface implements Runnable {
  void syncFrame(){
   root.getLocationInWindow(origin);
   Rect bar=barTrack.read(),slot=navTrack.read(),side=null;
-  if(bar!=null&&sideDelta!=null){
-   currentSide.set(sideDelta);currentSide.offset(bar.left,bar.top);side=currentSide;
+  if(bar!=null){
+   Rect button=buttonTrack.read();
+   if(button!=null&&bar.contains(button.centerX(),button.centerY()))side=button;
   }
   if(bar!=null&&slot!=null&&slot.top<bar.bottom)slot=null;
   drawLocal(bar,side,slot);
   if(settingsAnchor!=null&&settings.getVisibility()==View.VISIBLE&&covered(settingsAnchor,bounds(settings)))settings.setVisibility(View.INVISIBLE);
  }
  void start(){
-  running=true;root.getViewTreeObserver().addOnPreDrawListener(follow);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
+  running=true;root.getViewTreeObserver().addOnPreDrawListener(follow);root.getViewTreeObserver().addOnGlobalLayoutListener(layoutChanged);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
  }
  void stop(){
-  running=false;root.getViewTreeObserver().removeOnPreDrawListener(follow);leave();root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);lightLayer.clear();badgeLayer.clear();
+  running=false;root.getViewTreeObserver().removeOnPreDrawListener(follow);root.getViewTreeObserver().removeOnGlobalLayoutListener(layoutChanged);leave();root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);lightLayer.clear();badgeLayer.clear();
  }
  static class Item{
   String s;Rect r;View v;
@@ -243,31 +246,52 @@ final class Surface implements Runnable {
    if(r.width()>=minWidth&&r.height()>=dp(32)&&r.height()<=dp(maxHeight)&&r.width()<w-dp(4)&&r.left>=0&&r.right<=w)result=r;
   }return result;
  }
- void scan(){
-  w=root.getWidth();h=root.getHeight();if(w==0||h==0)return;
-  root.getLocationInWindow(origin);visited=0;walk(root,0);
-  Item home=find("Home",h*3/4,h),cat=find("Categories",h*3/4,h),deal=find("Deal Zone",h*3/4,h);
-  detectHeader(home,cat,deal);
-  Item tracked=null;Rect slot=null,nav=null,side=null,cart=null,pref=null;
-  if(w<h&&w<=dp(520)&&home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
-   nav=pill(cat,w/2,78);
-   if(nav==null||!nav.contains(deal.r.centerX(),deal.r.centerY())||nav.width()>w*.86){
-    int cy=cat.r.centerY()-Math.round(w*.027f);int half=Math.max(dp(22),Math.round(w*.061f));
-    nav=new Rect(w/55,cy-half,Math.round(w*.764f),cy+half);
+ boolean cartDirty;
+ final ViewTreeObserver.OnGlobalLayoutListener layoutChanged=()->cartDirty=true;
+ long lastLookup;
+ void refreshCartIfNeeded(){
+  boolean lost=(barTrack.anchor!=null&&!barTrack.anchor.isAttachedToWindow())||
+    (buttonTrack.anchor!=null&&!buttonTrack.anchor.isAttachedToWindow());
+  if(!cartDirty&&!lost)return;
+  long now=android.os.SystemClock.uptimeMillis();
+  if(!lost&&now-lastLookup<64)return;
+  cartDirty=false;lastLookup=now;
+  if(!on("glow"))return;
+  root.getLocationInWindow(origin);
+  items.clear();visited=0;
+  try{walkBottom(root,0);bindCart(navTrack.read());}finally{items.clear();}
+ }
+ void walkBottom(View v,int depth){
+  if(v==glow||v==settings||v==tab||depth>65||visited>=3200||v.getVisibility()!=View.VISIBLE||v.getAlpha()<.1f)return;
+  if(v instanceof ViewGroup){
+   ViewGroup group=(ViewGroup)v;visited++;
+   if(group.getClipChildren()){
+    v.getLocationInWindow(xy);
+    if(xy[1]-origin[1]+v.getHeight()<h*2/3||xy[1]-origin[1]>=h)return;
    }
-   int diameter=Math.min(nav.height(),dp(56));
-   if(diameter>=dp(36)&&nav.right-diameter>=deal.r.right-dp(2)&&nav.right>w*.67&&nav.right<w*.84){
-    slot=new Rect(nav.right-diameter,nav.centerY()-diameter/2,nav.right,nav.centerY()-diameter/2+diameter);
-    if(tab.getWidth()!=diameter){
-     tab.setPadding(0,0,0,0);tab.setIncludeFontPadding(false);
-     tab.setContentDescription("Insights. Long press for patch settings.");
-     tab.setTextSize(10);tabStyle();
-    }
-    
-   }
+   for(int i=group.getChildCount()-1;i>=0;i--)walkBottom(group.getChildAt(i),depth+1);
+   CharSequence desc=v.getContentDescription();
+   if(desc!=null&&desc.length()>0&&desc.length()<450)items.add(new Item(v,desc.toString().trim(),bounds(v)));
+  }else walk(v,depth);
+ }
+ Item stableBar(Item label,Rect area){
+  if(label==null||area==null)return null;
+  Item result=label;
+  for(ViewParent parent=label.v.getParent();parent instanceof ViewGroup&&parent!=root;parent=parent.getParent()){
+   ViewGroup group=(ViewGroup)parent;
+   Rect r=bounds(group);
+   if(r.height()>dp(80))break;
+   if(r.width()>=w*.84f&&r.height()>=dp(32)&&r.contains(area.centerX(),area.centerY())&&group.getAlpha()>.1f)
+    result=new Item(group,"",r);
   }
+  return result;
+ }
+ void bindCart(Rect nav){
+  cartDirty=false;
+  if(!on("glow")){barTrack.anchor=null;buttonTrack.anchor=null;return;}
+  Item tracked=null;Rect side=null,cart=null;
   for(Item i:items){
-   if(i.r.centerY()<h*2/3||i.r.centerX()<w*.62)continue;
+   if(!i.v.isShown()||i.r.centerY()>=h||i.r.centerY()<h*2/3||i.r.centerX()<w*.62)continue;
    String name=i.s.toLowerCase(Locale.US);
    if(!(name.equals("cart")||name.equals("view cart")||name.startsWith("cart ")||name.startsWith("double tap to view cart")))continue;
    int cy=i.r.centerY();boolean delivery=false;
@@ -308,6 +332,38 @@ final class Surface implements Runnable {
     if(bar!=null&&bar.height()>=dp(34)){cart=bar;tracked=i;break;}
    }
   }
+  buttonTrack.bind(tracked,side);
+  if(cart!=null){
+   barTrack.bind(stableBar(tracked,cart),cart);
+  }else if(!(barTrack.anchor instanceof ViewGroup)||!barTrack.anchor.isAttachedToWindow()||
+    !barTrack.anchor.isShown()||barTrack.anchor.getHeight()<dp(32)||((ViewGroup)barTrack.anchor).getChildCount()==0){
+   barTrack.anchor=null;
+  }
+ }
+ void scan(){
+  w=root.getWidth();h=root.getHeight();if(w==0||h==0)return;
+  root.getLocationInWindow(origin);visited=0;walk(root,0);
+  Item home=find("Home",h*3/4,h),cat=find("Categories",h*3/4,h),deal=find("Deal Zone",h*3/4,h);
+  detectHeader(home,cat,deal);
+  Rect slot=null,nav=null,pref=null;
+  if(w<h&&w<=dp(520)&&home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
+   nav=pill(cat,w/2,78);
+   if(nav==null||!nav.contains(deal.r.centerX(),deal.r.centerY())||nav.width()>w*.86){
+    int cy=cat.r.centerY()-Math.round(w*.027f);int half=Math.max(dp(22),Math.round(w*.061f));
+    nav=new Rect(w/55,cy-half,Math.round(w*.764f),cy+half);
+   }
+   int diameter=Math.min(nav.height(),dp(56));
+   if(diameter>=dp(36)&&nav.right-diameter>=deal.r.right-dp(2)&&nav.right>w*.67&&nav.right<w*.84){
+    slot=new Rect(nav.right-diameter,nav.centerY()-diameter/2,nav.right,nav.centerY()-diameter/2+diameter);
+    if(tab.getWidth()!=diameter){
+     tab.setPadding(0,0,0,0);tab.setIncludeFontPadding(false);
+     tab.setContentDescription("Insights. Long press for patch settings.");
+     tab.setTextSize(10);tabStyle();
+    }
+    
+   }
+  }
+  bindCart(nav);
   Item title=find("Profile",0,h/6);
   if(title==null)title=find("Account Settings",0,h/6);
   if(title==null)title=find("Settings",0,h/6);
@@ -336,9 +392,7 @@ final class Surface implements Runnable {
    tab.setOnClickListener(v->dashboard(0));
   }
   if(slot!=null||navTrack.anchor==null||!navTrack.anchor.isAttachedToWindow()||navTrack.read()!=null)navTrack.bind(cat,slot);
-  barTrack.bind(tracked,on("glow")?cart:null);
-  sideDelta=side==null?null:new Rect(side);
-  if(sideDelta!=null)sideDelta.offset(-cart.left,-cart.top);
+
   syncFrame();
  }
  void capture(){
@@ -498,7 +552,21 @@ final class Surface implements Runnable {
   glow.setVisibility(View.VISIBLE);
   if(running){syncFrame();root.removeCallbacks(this);root.post(this);}
  }
+ void enterInsights(View content,View indicator){
+  if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
+  android.view.animation.PathInterpolator ease=new android.view.animation.PathInterpolator(.2f,0f,0f,1f);
+  content.setAlpha(0f);
+  content.setTranslationX(dp(22)*(root.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-1:1));
+  content.animate().alpha(1f).translationX(0f).setDuration(245).setInterpolator(ease).start();
+  if(indicator!=null){
+   indicator.setScaleX(.82f);indicator.setScaleY(.82f);indicator.setAlpha(.55f);
+   indicator.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(230)
+    .setInterpolator(new android.view.animation.OvershootInterpolator(.85f)).start();
+  }
+ }
  void showPage(LinearLayout body){
+  boolean entering=page==null;
+  TextView indicator=null;
   if(page!=null){root.removeView(page);page=null;}else{items.clear();scan();items.clear();}
   selected=true;tabStyle();lightLayer.clear();glow.setVisibility(View.GONE);settings.setVisibility(View.GONE);
   Rect slot=navTrack.read();
@@ -545,12 +613,13 @@ final class Surface implements Runnable {
   if(hasNav){
    badgeLayer.clear();tab.setVisibility(View.INVISIBLE);
    if(!neutralize())fallbackNav(slot);
-   TextView active=new TextView(a);active.setText("▂▅▇\nInsights");active.setGravity(Gravity.CENTER);active.setTextSize(10);active.setSelected(true);
+   TextView active=new TextView(a);indicator=active;active.setText("▂▅▇\nInsights");active.setGravity(Gravity.CENTER);active.setTextSize(10);active.setSelected(true);
    active.setTextColor(0xffff0060);active.setBackground(fill(0xffffebf2,40));
    FrameLayout.LayoutParams ap=new FrameLayout.LayoutParams(slot.width(),slot.height());ap.leftMargin=slot.left;ap.topMargin=slot.top;page.addView(active,ap);
    View bottom=new View(a);bottom.setBackgroundColor(0xfff4f5f7);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,Math.max(0,h-end));bp.topMargin=end;page.addView(bottom,bp);
   }
   root.addView(page,-1,-1);page.requestFocus();
+  if(entering)enterInsights(body,indicator);
   if(callback==null&&android.os.Build.VERSION.SDK_INT>=33)callback=Back.add(a,this::leave);
  }
  void dashboard(int offset){

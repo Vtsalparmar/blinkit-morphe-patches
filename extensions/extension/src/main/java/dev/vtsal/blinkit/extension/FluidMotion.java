@@ -65,7 +65,7 @@ public final class FluidMotion extends ResumeCallback {
         if(d!=null)frame=MotionPolicy.interval(d.getRefreshRate());
         transitions(a);
     }
-    private static int anim(Activity a,String name){return a.getResources().getIdentifier("fm_"+name,"anim",a.getPackageName());}
+    private static int anim(Activity a,String name){return a.getResources().getIdentifier(name,"anim",a.getPackageName());}
     private static boolean page(Activity a){
         String name=a.getClass().getName();
         return name.startsWith("com.blinkit.")&&!name.contains(".payment")&&!name.contains(".checkout")
@@ -74,7 +74,7 @@ public final class FluidMotion extends ResumeCallback {
     static void transitions(Activity a){
         if(!active()||!page(a)||a.isTaskRoot()||Build.VERSION.SDK_INT<34)return;
         try{
-            int enter=anim(a,"enter"),behind=anim(a,"behind"),back=anim(a,"back"),leave=anim(a,"leave");
+            int enter=anim(a,"slide_in_right"),behind=anim(a,"slide_out_left"),back=anim(a,"slide_in_left"),leave=anim(a,"slide_out_right");
             if(enter!=0&&behind!=0&&back!=0&&leave!=0){
                 a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN,enter,behind);
                 a.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE,back,leave);
@@ -85,7 +85,7 @@ public final class FluidMotion extends ResumeCallback {
         if(!active()||state!=null||!page(a)||a.isTaskRoot())return;
         if(Build.VERSION.SDK_INT>=34)transitions(a);
         else {
-            int enter=anim(a,"enter"),behind=anim(a,"behind");
+            int enter=anim(a,"slide_in_right"),behind=anim(a,"slide_out_left");
             if(enter!=0&&behind!=0)a.overridePendingTransition(enter,behind);
         }
         if(PDP.equals(a.getClass().getName())){

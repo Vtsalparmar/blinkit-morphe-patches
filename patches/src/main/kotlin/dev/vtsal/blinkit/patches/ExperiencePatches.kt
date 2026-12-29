@@ -345,21 +345,5 @@ val fluidMotion = patch(
         """.trimIndent())
         document("AndroidManifest.xml").use { markInstalled(it, "fluid_motion") }
         installCallback("FluidMotion")
-        fun asset(path: String, xml: String) {
-            val dest = resourceFile("res/$path.xml", copy = false)
-            dest.parentFile?.mkdirs()
-            dest.writeText(xml.trimIndent(), Charsets.UTF_8)
-        }
-        fun slide(name: String, axis: String, start: Int, end: Int, ms: Int) {
-            asset("anim/fm_$name", """
-                <translate xmlns:android="http://schemas.android.com/apk/res/android"
-                    android:duration="$ms" android:interpolator="@android:anim/decelerate_interpolator"
-                    android:from${axis}Delta="$start%" android:to${axis}Delta="$end%"/>
-            """)
-        }
-        slide("enter", "X", 22, 0, 185)
-        slide("behind", "X", 0, -5, 185)
-        slide("back", "X", -5, 0, 165)
-        slide("leave", "X", 0, 100, 165)
     }
 }

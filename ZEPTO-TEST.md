@@ -1,0 +1,1 @@
+Zepto 26.12.5 (796) arm64 APKM only. Use the isolated CI artifact. Tap Patch settings within 15 seconds of foregrounding the app. Long press to hide. Test all four styles and restore Original. No login or checkout modifications.

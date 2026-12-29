@@ -88,11 +88,11 @@ final class Surface implements Runnable {
   root.getLocationInWindow(origin);visited=0;walk(root,0);
   Item home=find("Home",h*3/4,h),cat=find("Categories",h*3/4,h),deal=find("Deal Zone",h*3/4,h);
   Rect slot=null,nav=null,side=null,cart=null,pref=null;
-  if(home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
+  if(w<h&&w<=dp(520)&&home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
    nav=pill(cat,w/2,78);
    if(nav==null||!nav.contains(deal.r.centerX(),deal.r.centerY())||nav.width()>w*.86){
-    int cy=cat.r.centerY()-dp(10);
-    nav=new Rect(w/55,cy-dp(22),Math.round(w*.764f),cy+dp(22));
+    int cy=cat.r.centerY()-Math.round(w*.027f);int half=Math.max(dp(22),Math.round(w*.061f));
+    nav=new Rect(w/55,cy-half,Math.round(w*.764f),cy+half);
    }
    int diameter=Math.min(nav.height(),dp(56));
    if(diameter>=dp(36)&&nav.right-diameter>=deal.r.right-dp(2)&&nav.right>w*.67&&nav.right<w*.84){

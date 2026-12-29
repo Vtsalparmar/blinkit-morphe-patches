@@ -275,7 +275,7 @@ val inAppIconPicker = patch(
     }
 }
 private const val RV = "Landroidx/recyclerview/widget/RecyclerView;"
-private object MotionSubtitle : Fingerprint(definingClass = "Landroidx/navigationevent/compose/e;", name = "F",
+private object MotionSubtitle : Fingerprint(definingClass = "Landroidx/navigationevent/compose/e;", name = "I",
     parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), returnType = "Ljava/lang/Object;")
 private object MotionPress : Fingerprint(definingClass = RV, name = "onInterceptTouchEvent",
     parameters = listOf("Landroid/view/MotionEvent;"), returnType = "Z")

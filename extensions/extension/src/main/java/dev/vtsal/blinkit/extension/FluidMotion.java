@@ -90,7 +90,7 @@ public final class FluidMotion extends ResumeCallback {
         }
         if(PDP.equals(a.getClass().getName())){
             // Run after the app has created its window and installed its own content.
-            a.getWindow().getDecorView().post(()->{
+            new Handler(Looper.getMainLooper()).post(()->{
                 if(!a.isFinishing()&&!a.isDestroyed()&&active())ProductMotion.open(a);
             });
         }

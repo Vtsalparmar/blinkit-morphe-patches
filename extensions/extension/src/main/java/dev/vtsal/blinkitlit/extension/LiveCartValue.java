@@ -39,6 +39,8 @@ public final class LiveCartValue {
         private ViewTreeObserver tree;
         private String seen;
         private boolean visible;
+        private int seenCount;
+        private String lastTotal;
         LabelWatch(View v) throws ReflectiveOperationException {
             view=new WeakReference<>(v);
             getter=v.getClass().getMethod("getText");
@@ -54,7 +56,7 @@ public final class LiveCartValue {
         }
         void detach(){
             if(tree!=null&&tree.isAlive())tree.removeOnPreDrawListener(this);
-            tree=null;visible=false;seen=null;
+            tree=null;visible=false;seen=null;lastTotal=null;
         }
         @Override public void onViewAttachedToWindow(View v){attach(v);if(enabled())changed();}
         @Override public void onViewDetachedFromWindow(View v){detach();}
@@ -68,7 +70,8 @@ public final class LiveCartValue {
                 String current=text(v);
                 boolean rebound=!visible||!java.util.Objects.equals(current,seen);
                 visible=true;seen=current;
-                int count=CartValuePolicy.count(current);
+                if(rebound)seenCount=CartValuePolicy.count(current);
+                int count=seenCount;
                 if(count>0){if(rebound)changed();else retryMissing(count);}
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             return true;
@@ -77,8 +80,11 @@ public final class LiveCartValue {
             String old=text(v);
             if(old==null)return;
             String next=CartValuePolicy.label(old,snapshot.forCount(CartValuePolicy.count(old)));
-            if(!old.equals(next))setter.invoke(v,next);
-            seen=next;
+            if(!old.equals(next)){
+                setter.invoke(v,v instanceof android.widget.TextView?RollingTotal.change((android.widget.TextView)v,lastTotal,next):next);
+                seenCount=CartValuePolicy.count(next);
+            }
+            seen=next;lastTotal=next;
         }
     }
     private static volatile String diagnostic="Waiting for cart";
@@ -303,7 +309,7 @@ public final class LiveCartValue {
         CartPillGlow.refreshLegacy();
         LocalCartStrip.refresh();
         try{
-            if(composeState!=null)setState.invoke(composeState,snapshot);
+            if(composeState!=null&&(!FluidMotion.active()||!old.equals(snapshot)))setState.invoke(composeState,snapshot);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
         for(View label:new ArrayList<>(LABELS.keySet()))
             if(label!=null&&label.isAttachedToWindow())update(label,snapshot);

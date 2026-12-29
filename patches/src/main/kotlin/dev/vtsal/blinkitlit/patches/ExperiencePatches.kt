@@ -274,3 +274,71 @@ val inAppIconPicker = patch(
         installCallback("ProfileSettingsEntry")
     }
 }
+private const val RV = "Landroidx/recyclerview/widget/RecyclerView;"
+private object MotionPress : Fingerprint(definingClass = RV, name = "onInterceptTouchEvent",
+    parameters = listOf("Landroid/view/MotionEvent;"), returnType = "Z")
+private object MotionScroll : Fingerprint(definingClass = RV, name = "setScrollState",
+    parameters = listOf("I"), returnType = "V")
+private object MotionFling : Fingerprint(definingClass = "Landroidx/recyclerview/widget/t1;", name = "a",
+    parameters = listOf("I", "I"), returnType = "V")
+private object MotionSheet : Fingerprint(definingClass = "Lcom/google/android/material/bottomsheet/e;",
+    name = "onStart", parameters = emptyList(), returnType = "V")
+
+@Suppress("unused")
+val fluidMotion = patch(
+    name = "Fluid Motion (Lit)",
+    description = "Adds quicker touch feedback, smoother transitions and lighter effects while scrolling.",
+    default = true
+) {
+    compatibleWith(target)
+    extendWith("extensions/extension.mpe")
+    execute {
+        val helper = "${EXT}FluidMotion;"
+        val press = MotionPress.method
+        val scroll = MotionScroll.method
+        val fling = MotionFling.method
+        val sheet = MotionSheet.method
+        check(press.accessFlags == 1 && press.implementation?.registerCount == 11)
+        check(scroll.accessFlags == 1 && scroll.implementation?.registerCount == 4)
+        check(sheet.accessFlags == 17 && sheet.implementation?.registerCount == 3)
+        check(fling.accessFlags == 17 && fling.implementation?.registerCount == 15)
+        check(checkNotNull(fling.implementation).instructions.any {
+            val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass == "Landroid/widget/OverScroller;" && ref.name == "fling"
+        })
+        press.addInstructions(0, "invoke-static {p0, p1}, $helper->press(Landroid/view/ViewGroup;Landroid/view/MotionEvent;)V")
+        scroll.addInstructions(0, "invoke-static {p0, p1}, $helper->scroll(Landroid/view/View;I)V")
+        sheet.addInstructions(0, "invoke-static {p0}, $helper->sheet(Landroid/app/Dialog;)V")
+        fling.addInstructions(0, """
+            iget-object v1, p0, Landroidx/recyclerview/widget/t1;->g:Landroidx/recyclerview/widget/RecyclerView;
+            invoke-static {v1, p1, p2}, $helper->velocity(Landroid/view/View;II)I
+            move-result p2
+        """.trimIndent())
+        document("AndroidManifest.xml").use { markInstalled(it, "fluid_motion") }
+        installCallback("FluidMotion")
+        fun asset(path: String, xml: String) {
+            val dest = resourceFile("res/$path.xml", copy = false)
+            dest.parentFile?.mkdirs()
+            dest.writeText(xml.trimIndent(), Charsets.UTF_8)
+        }
+        fun slide(name: String, axis: String, start: Int, end: Int, ms: Int) {
+            asset("anim/fm_$name", """
+                <translate xmlns:android="http://schemas.android.com/apk/res/android"
+                    android:duration="$ms" android:interpolator="@android:anim/decelerate_interpolator"
+                    android:from${axis}Delta="$start%" android:to${axis}Delta="$end%"/>
+            """)
+        }
+        slide("enter", "X", 22, 0, 185)
+        slide("behind", "X", 0, -5, 185)
+        slide("back", "X", -5, 0, 165)
+        slide("leave", "X", 0, 100, 165)
+        slide("sheet_up", "Y", 45, 0, 215)
+        slide("sheet_down", "Y", 0, 100, 175)
+        asset("values/fm_sheet", """
+            <resources><style name="FluidSheetMotion">
+                <item name="android:windowEnterAnimation">@anim/fm_sheet_up</item>
+                <item name="android:windowExitAnimation">@anim/fm_sheet_down</item>
+            </style></resources>
+        """)
+    }
+}

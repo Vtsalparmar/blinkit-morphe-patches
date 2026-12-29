@@ -259,7 +259,7 @@ public final class CartPillGlow {
             long now=SystemClock.uptimeMillis();
             if(now-lastComposeDraw>1000||!flowEnabled())return;
             try{stateSet.invoke(frameState,now);}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-        },FRAME_DELAY_MS);
+        },FluidMotion.glowDelay());
     }
     private static Object field(Object o,String name)throws ReflectiveOperationException{
         Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);
@@ -300,6 +300,7 @@ public final class CartPillGlow {
         final OuterHalo bloom;
         final Rect visibleRect=new Rect();
         final Rect hostVisible=new Rect();
+        final int[] screen=new int[2];
         final int[] pillPos=new int[2],hostPos=new int[2];
         WeakReference<View> haloHost=new WeakReference<>(null);
         Legacy(View v,View l){pill=new WeakReference<>(v);label=new WeakReference<>(l);bloom=new OuterHalo(this);}
@@ -343,7 +344,7 @@ public final class CartPillGlow {
                     if(a.getGlobalVisibleRect(visible)&&x>=pad&&y>=pad&&x+v.getWidth()+pad<=a.getWidth()&&y+v.getHeight()+pad<=a.getHeight()){
                         // Verify available on-screen area too; an ancestor may
                         // have a large measured box but be clipped by its parent.
-                        int[] screen=new int[2];v.getLocationOnScreen(screen);
+                        v.getLocationOnScreen(screen);
                         if(visible.left<=screen[0]-pad&&visible.top<=screen[1]-pad&&visible.right>=screen[0]+v.getWidth()+pad&&visible.bottom>=screen[1]+v.getHeight()+pad)full=a;
                     }
                 }
@@ -412,7 +413,7 @@ public final class CartPillGlow {
             finally{c.restoreToCount(save);}
             legacyReport("Outer halo drawn");
             stopFrames();
-            if(flowEnabled()&&watchVisible())scheduleSelf(tick,now+FRAME_DELAY_MS);
+            if(flowEnabled()&&watchVisible())scheduleSelf(tick,now+FluidMotion.glowDelay());
         }
         @Override public void setAlpha(int a){}
         @Override public void setColorFilter(ColorFilter f){}

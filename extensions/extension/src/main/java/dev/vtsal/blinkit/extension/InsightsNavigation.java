@@ -345,7 +345,7 @@ public final class InsightsNavigation {
             final float start=entering?0f:indicatorProgress,end=entering?1f:0f;
             mount.setAlpha(entering?0f:mount.getAlpha());
             transition=android.animation.ValueAnimator.ofFloat(start,end);
-            transition.setDuration(entering?240:190);
+            transition.setDuration(FluidMotion.active()?FluidMotion.duration(entering?150:135):(entering?240:190));
             transition.setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f));
             transition.addUpdateListener(anim->{
                 indicatorProgress=(Float)anim.getAnimatedValue();
@@ -378,9 +378,38 @@ public final class InsightsNavigation {
         @Override public void onActivityStopped(Activity a){}
         @Override public void onActivitySaveInstanceState(Activity a,Bundle b){}
     }
+    private static final class Back34{
+        static android.window.OnBackInvokedCallback create(Activity activity){
+            return new android.window.OnBackAnimationCallback(){
+                private boolean tracking;
+                public void onBackStarted(android.window.BackEvent e){
+                    Session s=active;
+                    tracking=FluidMotion.active()&&s!=null&&s.activity==activity;
+                    if(!tracking)return;
+                    if(s.transition!=null){s.transition.removeAllListeners();s.transition.cancel();}
+                    s.mount.animate().cancel();
+                }
+                public void onBackProgressed(android.window.BackEvent e){
+                    Session s=active;if(!tracking||s==null||s.activity!=activity)return;
+                    float f=e.getProgress();
+                    s.mount.setTranslationX((e.getSwipeEdge()==0?1:-1)*s.mount.getWidth()*.24f*f);
+                    s.mount.setAlpha(1f-.38f*f);s.indicatorProgress=1f-f;s.invalidateIndicator();
+                }
+                public void onBackCancelled(){
+                    Session s=active;if(!tracking||s==null||s.activity!=activity)return;
+                    tracking=false;s.indicatorProgress=1;s.invalidateIndicator();
+                    s.mount.animate().translationX(0f).alpha(1f).setDuration(135).start();
+                }
+                public void onBackInvoked(){
+                    Session s=active;
+                    if(s!=null&&s.activity==activity){s.mount.animate().cancel();s.indicatorProgress=s.mount.getAlpha();animateClose();}
+                }
+            };
+        }
+    }
     private static final class Back33{
         static Object register(Activity activity){
-            OnBackInvokedCallback callback=InsightsNavigation::animateClose;
+            OnBackInvokedCallback callback=Build.VERSION.SDK_INT>=34&&FluidMotion.active()?Back34.create(activity):InsightsNavigation::animateClose;
             activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY,callback);
             return callback;
         }

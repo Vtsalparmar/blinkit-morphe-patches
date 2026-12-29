@@ -54,7 +54,7 @@ assert "drift(time" in glow and "texture.setPixels" in glow and "rim.setStrokeWi
 assert glow.count("Bitmap.createBitmap")==1 and "if(texture==null)" in glow
 assert "postFrameCallbackDelayed" in glow and "FRAME_DELAY_MS=24L" in glow
 assert "now-lastComposeDraw>1000||!flowEnabled()" in glow
-assert "scheduleSelf(tick,now+FRAME_DELAY_MS)" in glow and "bloom.stopFrames()" in glow
+assert "scheduleSelf(tick,now+FluidMotion.glowDelay())" in glow and "bloom.stopFrames()" in glow
 assert "CartPillGlow.resumed(a)" in cart and "CartPillGlow.paused(a)" in cart
 assert "foreground.get()!=null&&LiveCartValue.glowEnabled()&&ValueAnimator.areAnimatorsEnabled()" in glow
 local=(base/"LocalCartStrip.java").read_text()

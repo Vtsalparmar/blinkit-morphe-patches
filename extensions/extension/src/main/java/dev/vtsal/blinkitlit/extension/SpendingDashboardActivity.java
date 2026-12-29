@@ -81,7 +81,9 @@ final class SpendingDashboardActivity {
     }
     void attach(){dark=SettingsStyle.dark(activity);render();NativeHistorySync.addListener(syncListener);NativeHistorySync.onInsightsOpened();}
     void dispose(){
-        if(disposed)return;disposed=true;NativeHistorySync.removeListener(syncListener);
+        if(disposed)return;
+        if(dashboardScroll!=null)FluidMotion.save(activity,dashboardScroll.getScrollY(),displayedEpoch);
+        disposed=true;NativeHistorySync.removeListener(syncListener);
         if(periodDialog!=null)periodDialog.dismiss();
         if(auxDialog!=null)auxDialog.dismiss();
         if(main!=null)cancelReveals(main);
@@ -106,7 +108,8 @@ final class SpendingDashboardActivity {
         if(disposed||activity.isFinishing()||activity.isDestroyed())return;
         dark=SettingsStyle.dark(activity);
         boolean firstReveal=!hasRendered;
-        int restoreScroll=dashboardScroll==null?0:dashboardScroll.getScrollY();
+        int restoreScroll=dashboardScroll==null?FluidMotion.restore(activity,NativeHistorySync.accountEpoch()):
+            displayedEpoch==NativeHistorySync.accountEpoch()?dashboardScroll.getScrollY():0;
         if(main!=null)cancelReveals(main);
         displayedEpoch=NativeHistorySync.accountEpoch();
         displayedSnapshot=NativeHistorySync.snapshotIdentity();
@@ -198,7 +201,7 @@ final class SpendingDashboardActivity {
     private void reveal(View v,long delay){
         if(!motion())return;
         v.animate().cancel();v.setAlpha(.18f);v.setTranslationY(dp(8));
-        v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(230)
+        v.animate().alpha(1f).translationY(0f).setStartDelay(FluidMotion.active()?delay/4:delay).setDuration(FluidMotion.active()?FluidMotion.duration(155):230)
             .setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();
     }
     private void cancelReveals(android.view.ViewGroup group){
@@ -208,7 +211,14 @@ final class SpendingDashboardActivity {
             if(v instanceof android.view.ViewGroup)cancelReveals((android.view.ViewGroup)v);
         }
     }
+    private float[] priorHeights;
     private void updateFilters(boolean animate){
+        priorHeights=null;
+        if(FluidMotion.active()&&chartBody.getChildAt(0) instanceof Trend){
+            Trend previous=(Trend)chartBody.getChildAt(0);
+            priorHeights=new float[previous.getChildCount()];
+            for(int i=0;i<priorHeights.length;i++)priorHeights[i]=((Bar)previous.getChildAt(i)).heightFraction;
+        }
         String[] opts={"3M","6M","All"};
         for(int i=0;i<filters.length;i++){boolean selected=opts[i].equals(period);filters[i].setBackground(SettingsStyle.rounded(activity,selected?GOLD:surface,18));filters[i].setTextColor(selected?0xff31290e:muted);filters[i].setSelected(selected);}
         chartBody.removeAllViews();
@@ -216,7 +226,7 @@ final class SpendingDashboardActivity {
             chartMessage=txt(NativeHistorySync.status(),12,muted,false);chartMessage.setGravity(Gravity.CENTER);chartMessage.setMinHeight(dp(70));chartBody.addView(chartMessage);return;
         }
         boolean all="All".equals(period);int n="3M".equals(period)?3:6;
-        LocalDate last=today.withDayOfMonth(1);
+        LocalDate last=FluidMotion.active()&&calendarMonth!=null?calendarMonth.atDay(1):today.withDayOfMonth(1);
         List<Bucket> buckets=new ArrayList<>();
         if(all){
             TreeSet<Integer> years=new TreeSet<>();
@@ -301,7 +311,7 @@ final class SpendingDashboardActivity {
         dialog.setContentView(scroll);dialog.setCancelable(true);dialog.setCanceledOnTouchOutside(true);
         Window window=dialog.getWindow();
         if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.62f);}
-        dialog.show();
+        FluidMotion.sheet(dialog);dialog.show();
         if(window!=null)window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.WRAP_CONTENT);
         reveal(hero,0);reveal(stats,40);reveal(habitsCard,80);
     }
@@ -349,9 +359,10 @@ final class SpendingDashboardActivity {
         YearMonth target=calendarMonth.plusMonths(delta);
         if(target.isBefore(calendarModel.firstMonth(YearMonth.from(today)))||target.isAfter(YearMonth.from(today)))return;
         calendarMonth=target;selectedDay=null;renderCalendar();
+        if(FluidMotion.active()&&!"All".equals(period))updateFilters(true);
         if(motion()){
             calendarBody.setAlpha(.45f);calendarBody.setTranslationX(dp(10)*(delta>0?1:-1));
-            calendarBody.animate().alpha(1f).translationX(0f).setStartDelay(0).setDuration(200)
+            calendarBody.animate().alpha(1f).translationX(0f).setStartDelay(0).setDuration(FluidMotion.active()?FluidMotion.duration(165):200)
                 .setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();
         }
     }
@@ -444,6 +455,8 @@ final class SpendingDashboardActivity {
             float max=1;for(Bucket b:buckets)if(b.amount!=null)max=Math.max(max,b.amount.floatValue());
             for(int i=0;i<buckets.size();i++){
                 Bucket b=buckets.get(i);Bar bar=new Bar(b,max,i==buckets.size()-1,animate,Math.min(i,8)*25);
+                int oldIndex=priorHeights==null?-1:priorHeights.length-buckets.size()+i;
+                if(oldIndex>=0)bar.initial=priorHeights[oldIndex];
                 addView(bar,new LinearLayout.LayoutParams(0,-1,1));
                 bar.setContentDescription(b.title+", "+SpendingPresentation.money(b.amount)+", "+SpendingPresentation.count(b.total,b.zero)+" delivered orders. Tap for details.");
                 click(bar,()->bucketDetails(b));
@@ -452,13 +465,13 @@ final class SpendingDashboardActivity {
     }
     private final class Bar extends View{
         final Bucket bucket;final float max;final boolean latest;final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        final boolean animate;final int delay;float progress=1f;
+        final boolean animate;final int delay;float progress=1f,initial,heightFraction;String price;
         android.animation.ValueAnimator growth;
-        Bar(Bucket b,float max,boolean latest,boolean animate,int delay){super(activity);bucket=b;this.max=max;this.latest=latest;this.animate=animate;this.delay=delay;}
+        Bar(Bucket b,float max,boolean latest,boolean animate,int delay){super(activity);bucket=b;this.max=max;this.latest=latest;this.animate=animate;this.delay=delay;price=b.amount==null?"N/A":SpendingPresentation.money(b.amount);}
         @Override protected void onAttachedToWindow(){
             super.onAttachedToWindow();if(!animate||!motion())return;
             progress=0f;growth=android.animation.ValueAnimator.ofFloat(0f,1f);
-            growth.setStartDelay(delay);growth.setDuration(350);
+            growth.setStartDelay(FluidMotion.active()?0:delay);growth.setDuration(FluidMotion.active()?FluidMotion.duration(225):350);
             growth.setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f));
             growth.addUpdateListener(v->{progress=(Float)v.getAnimatedValue();invalidate();});growth.start();
         }
@@ -475,11 +488,13 @@ final class SpendingDashboardActivity {
             BigDecimal v=bucket.amount;
             if(v!=null){
                 float barHeight=v.signum()==0?dp(2):Math.max(dp(3),(base-top)*v.floatValue()/max);
-                float y=base-barHeight*progress;
+                float pixels=barHeight*progress+initial*(base-top)*(1-progress);
+                heightFraction=pixels/Math.max(1,base-top);
+                float y=base-pixels;
                 paint.setColor(latest?GOLD:(dark?0xff9d8950:0xffe1cd81));
-                canvas.drawRoundRect(new RectF(center-w*.31f,y,center+w*.31f,base),dp(5),dp(5),paint);
+                canvas.drawRoundRect(center-w*.31f,y,center+w*.31f,base,dp(5),dp(5),paint);
                 int labelColor=(ink&0x00ffffff)|(Math.round(255*progress)<<24);
-                fitted(canvas,SpendingPresentation.money(v),center,y-dp(5),dp(12),labelColor);
+                fitted(canvas,price,center,y-dp(5),dp(12),labelColor);
             }else fitted(canvas,"N/A",center,base-dp(5),dp(11),muted);
             fitted(canvas,bucket.label,center,h-dp(4),dp(11),muted);
         }

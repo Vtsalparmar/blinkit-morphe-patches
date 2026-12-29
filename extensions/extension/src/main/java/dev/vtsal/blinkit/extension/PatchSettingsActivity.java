@@ -73,6 +73,7 @@ public final class PatchSettingsActivity extends Activity {
         addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render()));
         section("Performance");
         toggle("Force highest refresh rate","refresh");
+        if(installed("fluid_motion"))toggle("Fluid Motion","fluid_motion","Quicker touch feedback and smoother transitions. Reopen the app to reset existing screens.");
         section("Feedback");
         toggle("Disable app vibrations","haptics");
         if(installed("post_delivery_review"))toggle("Hide post-delivery review prompt","post_delivery_review","Hide automatic in-app review prompts after delivery.");

@@ -255,8 +255,12 @@ final class LocalCartStrip {
         }
         int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
         void bind(String label,List<String> urls){
-            if(!label.equals(lastLabel)){lastLabel=label;subtitle.setText(label);pill.setContentDescription("View cart, "+label);invalidate();}
+            if(!label.equals(lastLabel)){subtitle.setText(RollingTotal.change(subtitle,lastLabel,label));lastLabel=label;pill.setContentDescription("View cart, "+label);invalidate();}
             if(shown.equals(urls)&&pictures.getChildCount()>0)return;
+            if(FluidMotion.active()&&!images.isEmpty()&&images.size()==Math.min(3,urls.size())){
+                for(int i=0;i<images.size();i++)if(!urls.get(i).equals(shown.get(i)))load(images.get(i),urls.get(i));
+                shown=new ArrayList<>(urls);return;
+            }
             clearImages();shown=new ArrayList<>(urls);
             int count=Math.min(3,urls.size()),width=36+Math.max(0,count-1)*17;
             ViewGroup.LayoutParams p=pictures.getLayoutParams();if(p.width!=dp(width)){p.width=dp(width);pictures.setLayoutParams(p);}
@@ -270,10 +274,15 @@ final class LocalCartStrip {
                 image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(dp(36),dp(36));ip.leftMargin=dp(k*17);
                 pictures.addView(image,ip);images.add(image);
+                load(image,urls.get(k));
+            }
+        }
+        private void load(ImageView image,String url){
+            {
                 try{
                     // Verified native Glide manager: c.d(Context), q.o(String), m.I(ImageView).
                     Object manager=Class.forName("com.bumptech.glide.c").getMethod("d",Context.class).invoke(null,activity);
-                    Object request=manager.getClass().getMethod("o",String.class).invoke(manager,urls.get(k));
+                    Object request=manager.getClass().getMethod("o",String.class).invoke(manager,url);
                     request.getClass().getMethod("I",ImageView.class).invoke(request,image);
                 }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             }
@@ -291,7 +300,7 @@ final class LocalCartStrip {
             int save=c.save();
             try{c.translate(pill.getLeft(),pill.getTop());CartPillGlow.drawLocal(c,pill);}
             finally{c.restoreToCount(save);}
-            if(CartPillGlow.localMotion(activity))postInvalidateDelayed(24);
+            if(CartPillGlow.localMotion(activity))postInvalidateDelayed(FluidMotion.glowDelay());
         }
     }
 }

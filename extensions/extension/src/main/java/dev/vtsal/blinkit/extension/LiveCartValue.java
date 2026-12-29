@@ -103,14 +103,22 @@ public final class LiveCartValue {
                 CartPillGlow.resumed(a);
                 if(!enabled())return;
                 lastComposeRead=0;
-                changed();
+                if(FluidMotion.active()&&a.getClass().getName().endsWith(".pdp.PdpActivity")){
+                    // Let the product shell get its first frame before cart reconciliation.
+                    a.getWindow().getDecorView().postOnAnimation(()->MAIN.post(LiveCartValue::changed));
+                }else changed();
             }
-            @Override public void onActivityPaused(Activity a){lastComposeRead=0;lastComposeCount=-1;CartPillGlow.paused(a);LocalCartStrip.paused(a);}
+            @Override public void onActivityPaused(Activity a){lastComposeRead=0;lastComposeCount=-1;CartPillGlow.clearAmount();CartPillGlow.paused(a);LocalCartStrip.paused(a);}
         });
     }
     static boolean glowEnabled(){return enabled();}
     static long localQuantity(){return latest.quantity;}
-    static String localLabel(){Snapshot s=latest;return enabled()&&s.amount!=null&&s.quantity>0?CartValuePolicy.label(s.quantity+(s.quantity==1?" item":" items"),s.amount):null;}
+    static String localLabel(){
+        Snapshot s=latest;
+        if(!enabled()||s.amount==null||s.quantity<=0)return null;
+        if(s.cachedLabel==null)s.cachedLabel=CartValuePolicy.label(s.quantity+(s.quantity==1?" item":" items"),s.amount);
+        return s.cachedLabel;
+    }
     static List<String> localImages(){return enabled()?latest.images:java.util.Collections.emptyList();}
     private static boolean enabled(){return RuntimePreferences.enabled("cart_value");}
     private static void report(String next){
@@ -120,6 +128,7 @@ public final class LiveCartValue {
     private static final class Snapshot {
         static final Snapshot EMPTY=new Snapshot(null,0,0);
         final BigDecimal amount;
+        private String cachedLabel;
         final long quantity, distinct;
         final List<String> images;
         Snapshot(BigDecimal amount,long quantity,long distinct){this(amount,quantity,distinct,java.util.Collections.emptyList());}

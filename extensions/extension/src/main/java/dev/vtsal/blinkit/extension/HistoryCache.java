@@ -30,6 +30,8 @@ final class HistoryCache{
         return g.generateKey();
     }
     static final class Saved{
+        volatile NativeHistorySync.Projection projection;
+        boolean queued;
         final List<SpendingLedger.Row> rows;final long timestamp;final int pages,unknown,kind;
         Saved(List<SpendingLedger.Row> r,long t,int p,int u,int sourceKind){
             rows=r;timestamp=t;pages=p;unknown=u;kind=sourceKind;

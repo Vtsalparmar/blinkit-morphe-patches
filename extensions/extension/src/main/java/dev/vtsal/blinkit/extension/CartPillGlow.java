@@ -247,6 +247,72 @@ public final class CartPillGlow {
             }
         });
     }
+    private static Object amountDraw,amountState;
+    private static String previousAmount;
+    private static ValueAnimator roll;
+    private static Field subtitleText;
+    // Compose owns glyph shaping. Move its subtitle as one layer and leave
+    // the native amount, accessibility semantics and measured bounds intact.
+    public static Object amountModifier(Object model){
+        if(!FluidMotion.active()||!LiveCartValue.glowEnabled()||model==null)return null;
+        try{
+            if(subtitleText==null){subtitleText=model.getClass().getDeclaredField("a");subtitleText.setAccessible(true);}
+            Object value=subtitleText.get(model);
+            if(!(value instanceof String)||CartValuePolicy.count((String)value)<1)return null;
+            String label=(String)value;
+            int index=label.lastIndexOf('₹');if(index<0)return null;
+            String amount=label.substring(index);
+            boolean change=previousAmount!=null&&!previousAmount.equals(amount);
+            previousAmount=amount;
+            if(change&&!FluidMotion.busy()&&android.os.Looper.myLooper()==android.os.Looper.getMainLooper()){
+                prepareCompose();
+                if(amountDraw==null){
+                    Class<?> fn=Class.forName("kotlin.jvm.functions.Function1");
+                    Object empty=Class.forName("androidx.compose.ui.k").getField("b").get(null);
+                    amountState=Class.forName("androidx.compose.runtime.g").getMethod("v",Object.class).invoke(null,1f);
+                    Object callback=Proxy.newProxyInstance(fn.getClassLoader(),new Class<?>[]{fn},(proxy,m,args)->{
+                        switch(m.getName()){
+                            case "hashCode":return System.identityHashCode(proxy);
+                            case "equals":return args!=null&&args[0]==proxy;
+                            case "toString":return "RollingTotal";
+                            case "invoke":
+                                Object scope=args[0];Canvas canvas=null;int save=0;
+                                try{
+                                    float p=(Float)stateGet.invoke(amountState);
+                                    if(p<1f){
+                                        float h=Float.intBitsToFloat(((Number)scopeSize.invoke(scope)).intValue());
+                                        canvas=(Canvas)nativeCanvas.invoke(null,canvasGetter.invoke(drawContext.invoke(scope)));
+                                        save=canvas.save();canvas.translate(0,h*.48f*(1-p));
+                                    }
+                                }catch(ReflectiveOperationException|RuntimeException ignored){}
+                                try{drawContent.invoke(scope);}finally{if(save>0)canvas.restoreToCount(save);}
+                                return unit;
+                            default:return null;
+                        }
+                    });
+                    amountDraw=modifierFactory.invoke(null,empty,callback);
+                }
+                if(roll!=null)roll.cancel();
+                roll=ValueAnimator.ofFloat(0f,1f);
+                roll.setDuration(FluidMotion.duration(160));
+                roll.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                roll.addUpdateListener(v->{
+                    try{stateSet.invoke(amountState,v.getAnimatedValue());}
+                    catch(ReflectiveOperationException|RuntimeException ignored){v.cancel();}
+                });
+                // Do not write Compose snapshot state while composition is in progress.
+                ValueAnimator pending=roll;
+                android.view.Choreographer.getInstance().postFrameCallback(time->{
+                    if(roll==pending&&FluidMotion.active()&&LiveCartValue.glowEnabled())pending.start();
+                });
+            }
+            return amountDraw;
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
+    }
+    static void clearAmount(){
+        previousAmount=null;
+        if(roll!=null){roll.end();roll=null;}
+    }
     public static Object composeOuterModifier(Object stock){
         if(stock==null)return stock;
         try{prepareCompose();return modifierFactory.invoke(null,stock,outerCallback);}

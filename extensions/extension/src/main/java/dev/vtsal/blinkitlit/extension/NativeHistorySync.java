@@ -100,7 +100,37 @@ public final class NativeHistorySync{
     }
     static void addListener(Runnable listener){listeners.add(listener);}
     static void removeListener(Runnable listener){listeners.remove(listener);}
-    private static void notifyUI(){for(Runnable r:new ArrayList<>(listeners))try{r.run();}catch(RuntimeException ignored){}}
+    // Prepare the newest immutable snapshot on the existing serial history
+    // worker. Keep derived data on its owner so logout drops it atomically.
+    static final class Projection {
+        final java.time.LocalDate date;
+        final boolean complete;
+        final List<SpendingLedger.Row> dated;
+        final SpendingCalendar calendar;
+        Projection(HistoryCache.Saved data,java.time.LocalDate date,boolean complete){
+            this.date=date;this.complete=complete;
+            dated=SpendingLedger.estimateDates(data.rows,date);
+            calendar=new SpendingCalendar(dated,date,complete);
+        }
+    }
+    private static void warm(){
+        HistoryCache.Saved data=snapshot;
+        if(data==null||data.queued||data.rows.isEmpty()||!FluidMotion.active()||!RuntimePreferences.showDashboard())return;
+        data.queued=true;
+        IO.execute(()->{
+            try{
+                java.time.LocalDate date=data.timestamp>0?java.time.Instant.ofEpochMilli(data.timestamp)
+                    .atZone(SpendingLedger.ZONE).toLocalDate():java.time.LocalDate.now(SpendingLedger.ZONE);
+                data.projection=new Projection(data,date,data.timestamp>0&&data.pages>0&&data.unknown==0);
+            }catch(RuntimeException ignored){/* inline computation remains available */}
+        });
+    }
+    static Projection prepared(java.time.LocalDate date,boolean complete){
+        if(!FluidMotion.active()||snapshot==null||!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return null;
+        Projection p=snapshot.projection;
+        return p!=null&&p.date.equals(date)&&p.complete==complete?p:null;
+    }
+    private static void notifyUI(){warm();for(Runnable r:new ArrayList<>(listeners))try{r.run();}catch(RuntimeException ignored){}}
     private static Class<?> type(String n)throws ClassNotFoundException{return Class.forName(n);}
     private static Object call(Object o,String n)throws ReflectiveOperationException{return o.getClass().getMethod(n).invoke(o);}
     private static Object field(Object o,String n)throws ReflectiveOperationException{

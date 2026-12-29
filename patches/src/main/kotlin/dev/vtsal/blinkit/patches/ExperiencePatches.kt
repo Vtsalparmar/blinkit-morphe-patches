@@ -276,6 +276,8 @@ val inAppIconPicker = patch(
     }
 }
 private const val RV = "Landroidx/recyclerview/widget/RecyclerView;"
+private object MotionSubtitle : Fingerprint(definingClass = "Landroidx/navigationevent/compose/e;", name = "F",
+    parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"), returnType = "Ljava/lang/Object;")
 private object MotionPress : Fingerprint(definingClass = RV, name = "onInterceptTouchEvent",
     parameters = listOf("Landroid/view/MotionEvent;"), returnType = "Z")
 private object MotionScroll : Fingerprint(definingClass = RV, name = "setScrollState",
@@ -307,6 +309,32 @@ val fluidMotion = patch(
             val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
             ref?.definingClass == "Landroid/widget/OverScroller;" && ref.name == "fling"
         })
+        // Only the item-count subtitle in the cart lambda. Leave the title,
+        // alternate labels and unrelated branches in this merged lambda alone.
+        val text = MotionSubtitle.method
+        check(text.accessFlags == 17 && text.implementation?.registerCount == 29)
+        val instructions = checkNotNull(text.implementation).instructions.toList()
+        val sites = instructions.withIndex().filter { (_, ins) ->
+            val call = ins as? RegisterRangeInstruction
+            val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+            ref?.definingClass == "Lcom/blinkit/blink/elements/compose/elements/text/e;" &&
+                ref.name == "a" && call?.startRegister == 13 && call.registerCount == 8
+        }
+        check(sites.size == 3)
+        val subtitle = sites[1].index
+        val copy = instructions[subtitle - 6] as RegisterRangeInstruction
+        check(copy.startRegister == 13 && copy.registerCount == 12)
+        check(instructions[subtitle - 5].opcode == Opcode.MOVE_RESULT_OBJECT)
+        check(instructions[subtitle - 3].opcode == Opcode.CONST_16)
+        text.addInstructions(subtitle, """
+            invoke-static {v13}, ${EXT}CartPillGlow;->amountModifier(Ljava/lang/Object;)Ljava/lang/Object;
+            move-result-object v14
+            check-cast v14, Landroidx/compose/ui/n;
+            if-eqz v14, :useDefault
+            const/16 v20, 60
+            :useDefault
+            nop
+        """.trimIndent())
         press.addInstructions(0, "invoke-static {p0, p1}, $helper->press(Landroid/view/ViewGroup;Landroid/view/MotionEvent;)V")
         scroll.addInstructions(0, "invoke-static {p0, p1}, $helper->scroll(Landroid/view/View;I)V")
         sheet.addInstructions(0, "invoke-static {p0}, $helper->sheet(Landroid/app/Dialog;)V")

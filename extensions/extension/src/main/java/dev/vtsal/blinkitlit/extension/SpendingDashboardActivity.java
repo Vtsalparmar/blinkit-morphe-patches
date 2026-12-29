@@ -118,10 +118,11 @@ final class SpendingDashboardActivity {
         today=LocalDate.now(SpendingLedger.ZONE);
         missingYears=SpendingLedger.missingYears(records);
         asOf=NativeHistorySync.snapshotDate();
-        dated=SpendingLedger.estimateDates(records,asOf);
         scanComplete=NativeHistorySync.scannedWithoutUnparsed();
+        NativeHistorySync.Projection prepared=NativeHistorySync.prepared(asOf,scanComplete);
+        dated=prepared==null?SpendingLedger.estimateDates(records,asOf):prepared.dated;
         allDated=SpendingLedger.missingYears(dated)==0;
-        calendarModel=new SpendingCalendar(dated,asOf,scanComplete);
+        calendarModel=prepared==null?new SpendingCalendar(dated,asOf,scanComplete):prepared.calendar;
         YearMonth current=YearMonth.from(today),earliest=calendarModel.firstMonth(current);
         if(calendarMonth==null||calendarMonth.isAfter(current))calendarMonth=current;
         if(calendarMonth.isBefore(earliest))calendarMonth=earliest;

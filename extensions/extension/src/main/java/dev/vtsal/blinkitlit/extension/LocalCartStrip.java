@@ -120,9 +120,10 @@ final class LocalCartStrip {
             return tab.isSelected()||(selected!=null&&selected.equals(visual));
         }catch(ReflectiveOperationException|RuntimeException|LinkageError e){return false;}
     }
+    private static final android.graphics.Rect visibilityBounds=new android.graphics.Rect();
     private static boolean visible(View v){
         if(v==null||!v.isAttachedToWindow()||!v.isShown()||v.getWindowVisibility()!=View.VISIBLE||v.getWidth()<=0||v.getHeight()<=0)return false;
-        android.graphics.Rect r=new android.graphics.Rect();
+        android.graphics.Rect r=visibilityBounds;
         if(!v.getGlobalVisibleRect(r))return false;
         for(View x=v;x!=null;x=x.getParent() instanceof View?(View)x.getParent():null)if(x.getAlpha()<.03f)return false;
         return true;
@@ -135,6 +136,7 @@ final class LocalCartStrip {
         final boolean history;
         ViewTreeObserver tree;
         GlowFrame frame;
+        final int[] hp=new int[2],bp=new int[2];
         boolean disposed,wasActive;
         Binding(Activity a,View root,FrameLayout content,View bar,BooleanSupplier active,boolean history){
             activity=new WeakReference<>(a);anchor=new WeakReference<>(root);host=new WeakReference<>(content);
@@ -179,7 +181,7 @@ final class LocalCartStrip {
                 if(!wasActive){wasActive=true;LiveCartValue.changed();}
                 String label=LiveCartValue.localLabel();
                 if(label==null){if(history)reportHistory("Waiting for nonempty valid cart");if(frame!=null){hide();wasActive=true;}return;}
-                int[] hp=new int[2],bp=new int[2];content.getLocationInWindow(hp);bar.getLocationInWindow(bp);
+                content.getLocationInWindow(hp);bar.getLocationInWindow(bp);
                 int bottom=content.getHeight()-(bp[1]-hp[1]);
                 if(bottom<0||bottom>=content.getHeight()-SettingsStyle.dp(a,90)){if(history)reportHistory("Bottom bar geometry unavailable");hide();return;}
                 if(frame==null){
@@ -278,14 +280,12 @@ final class LocalCartStrip {
             }
         }
         private void load(ImageView image,String url){
-            {
                 try{
                     // Verified native Glide manager: c.d(Context), q.o(String), m.I(ImageView).
                     Object manager=Class.forName("com.bumptech.glide.c").getMethod("d",Context.class).invoke(null,activity);
                     Object request=manager.getClass().getMethod("o",String.class).invoke(manager,url);
                     request.getClass().getMethod("I",ImageView.class).invoke(request,image);
                 }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-            }
         }
         void clearImages(){
             for(ImageView image:images)try{

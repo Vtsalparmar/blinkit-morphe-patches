@@ -5,6 +5,7 @@ import android.graphics.*;
 import android.graphics.drawable.BitmapDrawable;
 import android.os.SystemClock;
 import android.view.*;
+import android.view.animation.*;
 import android.widget.ImageView;
 import java.lang.ref.WeakReference;
 
@@ -13,6 +14,24 @@ final class ProductMotion {
     private static WeakReference<ImageView> source;
     private static long stamp;
     private static int generation;
+    private static WeakReference<ImageView> outgoing,origin;
+    private static WeakReference<Activity> detail;
+    private static int originalGeneration;
+    static void close(Activity a){
+        if(detail==null||detail.get()!=a)return;
+        ImageView target=outgoing.get(),first=origin.get();
+        detail=null;outgoing=null;origin=null;
+        if(target==null||first==null||!first.isAttachedToWindow()||!target.isShown()||target.getAnimation()!=null)return;
+        Bitmap current=bitmap(target);
+        if(current==null||current.isRecycled()||bitmap(first)!=current||current.getGenerationId()!=originalGeneration)return;
+        Rect card=new Rect(),large=new Rect();
+        if(!first.getGlobalVisibleRect(card)||!target.getGlobalVisibleRect(large)||large.width()<=card.width())return;
+        float scale=Math.max(.4f,(float)card.width()/large.width());
+        AnimationSet set=new AnimationSet(true);
+        set.addAnimation(new ScaleAnimation(1,scale,1,scale,large.width()/2f,large.height()/2f));
+        set.addAnimation(new TranslateAnimation(0,card.centerX()-large.centerX(),0,card.centerY()-large.centerY()));
+        set.setInterpolator(new DecelerateInterpolator());set.setDuration(FluidMotion.duration(145));target.startAnimation(set);
+    }
     private static final Rect from=new Rect();
     static void clear(){source=null;}
     private static Bitmap bitmap(ImageView image){
@@ -45,22 +64,24 @@ final class ProductMotion {
         ImageView image=source==null?null:source.get();clear();
         if(image==null||SystemClock.uptimeMillis()-stamp>650)return;
         Bitmap b=bitmap(image);if(b==null||b.isRecycled()||generation!=b.getGenerationId())return;
-        Rect rect=new Rect(from);
+        Rect rect=new Rect(from);int expected=generation;
         // Two bounded attempts only. Native rendering never waits for the animation.
         Runnable step=new Runnable(){
             int tries;
             public void run(){
                 if(!root.isAttachedToWindow()||a.isFinishing()||!FluidMotion.active()||FluidMotion.busy()
-                        ||b.isRecycled()||bitmap(image)!=b)return;
+                        ||b.isRecycled()||b.getGenerationId()!=expected||bitmap(image)!=b)return;
                 ImageView target=find(root,b,new int[]{100},0);
                 if(target==null){if(tries++==0)root.postDelayed(this,85);return;}
                 Rect to=new Rect();
                 if(!target.getGlobalVisibleRect(to)||to.width()<=rect.width()||target.getAnimation()!=null)return;
-                android.view.animation.AnimationSet set=new android.view.animation.AnimationSet(true);
+                detail=new WeakReference<>(a);origin=new WeakReference<>(image);
+                outgoing=new WeakReference<>(target);originalGeneration=expected;
+                AnimationSet set=new AnimationSet(true);
                 float scale=Math.max(.4f,(float)rect.width()/to.width());
-                set.addAnimation(new android.view.animation.ScaleAnimation(scale,1,scale,1,to.width()/2f,to.height()/2f));
-                set.addAnimation(new android.view.animation.TranslateAnimation(rect.centerX()-to.centerX(),0,rect.centerY()-to.centerY(),0));
-                set.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                set.addAnimation(new ScaleAnimation(scale,1,scale,1,to.width()/2f,to.height()/2f));
+                set.addAnimation(new TranslateAnimation(rect.centerX()-to.centerX(),0,rect.centerY()-to.centerY(),0));
+                set.setInterpolator(new DecelerateInterpolator());
                 set.setDuration(FluidMotion.duration(180));target.startAnimation(set);
             }
         };

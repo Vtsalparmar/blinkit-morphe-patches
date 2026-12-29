@@ -287,25 +287,32 @@ public final class InsightsNavigation {
             if(Build.VERSION.SDK_INT>=33)try{backCallback=Back33.register(activity);}catch(RuntimeException|LinkageError ignored){}
             lastOpen="Dashboard mounted";return true;
         }
+        private final int[] root=new int[2],bottom=new int[2],decor=new int[2],screen=new int[2];
+        private final Rect visible=new Rect();
         FrameLayout.LayoutParams geometry(){
             if(!bar.isAttachedToWindow()||!bar.isShown()||!content.isAttachedToWindow()||!descendant(bar,content))return null;
             if(content.getWidth()<=0||content.getHeight()<=0||bar.getHeight()<=0)return null;
-            int[] root=new int[2],bottom=new int[2];content.getLocationInWindow(root);bar.getLocationInWindow(bottom);
+            content.getLocationInWindow(root);bar.getLocationInWindow(bottom);
             int top=0;
             if(Build.VERSION.SDK_INT>=30&&content.getRootWindowInsets()!=null){
                 int inset=content.getRootWindowInsets().getInsets(android.view.WindowInsets.Type.statusBars()|android.view.WindowInsets.Type.displayCutout()).top;
-                int[] decor=new int[2];activity.getWindow().getDecorView().getLocationInWindow(decor);
+                activity.getWindow().getDecorView().getLocationInWindow(decor);
                 top=Math.max(0,decor[1]+inset-root[1]);
             }else{
-                Rect visible=new Rect();content.getWindowVisibleDisplayFrame(visible);
-                int[] screen=new int[2];content.getLocationOnScreen(screen);top=Math.max(0,visible.top-screen[1]);
+                content.getWindowVisibleDisplayFrame(visible);
+                content.getLocationOnScreen(screen);top=Math.max(0,visible.top-screen[1]);
             }
             int end=bottom[1]-root[1];
             end=Math.min(end,content.getHeight());
             if(end<=top+SettingsStyle.dp(activity,80))return null;
             statusTop=top;
+            int margin=content.getHeight()-end;
+            if(mount.getLayoutParams() instanceof FrameLayout.LayoutParams){
+                FrameLayout.LayoutParams current=(FrameLayout.LayoutParams)mount.getLayoutParams();
+                if(current.topMargin==0&&current.bottomMargin==margin)return current;
+            }
             FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-1,-1);
-            lp.topMargin=0;lp.bottomMargin=content.getHeight()-end;return lp;
+            lp.topMargin=0;lp.bottomMargin=margin;return lp;
         }
         void hideUnderlying(){
             // Hide sibling content from accessibility without hiding the
@@ -388,6 +395,7 @@ public final class InsightsNavigation {
                     if(!tracking)return;
                     if(s.transition!=null){s.transition.removeAllListeners();s.transition.cancel();}
                     s.mount.animate().cancel();
+                    if(s.mount.getChildCount()>0)s.mount.getChildAt(0).setTranslationX(0);
                 }
                 public void onBackProgressed(android.window.BackEvent e){
                     Session s=active;if(!tracking||s==null||s.activity!=activity)return;

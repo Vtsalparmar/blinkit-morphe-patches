@@ -54,7 +54,10 @@ public final class FluidMotion extends ResumeCallback {
         release(true);clearScrolling();gesture=0;busyUntil=rapidUntil=lastTouch=0;
         ProductMotion.clear();
     }
-    @Override public void onActivityPaused(Activity a){release(true);clearScrolling();}
+    @Override public void onActivityPaused(Activity a){
+        release(true);clearScrolling();
+        if(active()&&a.isFinishing()&&PDP.equals(a.getClass().getName()))ProductMotion.close(a);
+    }
     @Override public void onActivityDestroyed(Activity a){positions.remove(a);epochs.remove(a);}
     @Override public void onActivityResumed(Activity a){
         if(!enabled)return;
@@ -85,7 +88,12 @@ public final class FluidMotion extends ResumeCallback {
             int enter=anim(a,"enter"),behind=anim(a,"behind");
             if(enter!=0&&behind!=0)a.overridePendingTransition(enter,behind);
         }
-        if(PDP.equals(a.getClass().getName()))ProductMotion.open(a);
+        if(PDP.equals(a.getClass().getName())){
+            // Run after the app has created its window and installed its own content.
+            a.getWindow().getDecorView().post(()->{
+                if(!a.isFinishing()&&!a.isDestroyed()&&active())ProductMotion.open(a);
+            });
+        }
     }
     public static void sheet(Dialog dialog){
         if(!active())return;
@@ -140,7 +148,7 @@ public final class FluidMotion extends ResumeCallback {
         return v.isClickable()&&!(v instanceof EditText)&&!(v instanceof CompoundButton)?v:null;
     }
     public static void press(ViewGroup list,MotionEvent event){
-        if(!enabled)return;
+        if(!enabled||event==null)return;
         int action=event.getActionMasked();
         if(action==MotionEvent.ACTION_DOWN){
             if(event.getDownTime()==gesture||!active())return;
@@ -153,7 +161,7 @@ public final class FluidMotion extends ResumeCallback {
             downX=event.getRawX();downY=event.getRawY();
             slop=ViewConfiguration.get(list.getContext()).getScaledTouchSlop();
             View v=hit(list,event.getX(),event.getY(),0);
-            if(v==null||v==list||v.getWidth()>=list.getWidth()*.98f&&v.getHeight()>list.getHeight()*.6f
+            if(v==null||v==list||v.getHeight()==0||v.getWidth()>=list.getWidth()*.98f&&v.getHeight()>list.getHeight()*.6f
                     ||v.getScaleX()!=1f||v.getScaleY()!=1f||v.getAnimation()!=null)return;
             pressed=new WeakReference<>(v);scale(v,.982f,70);
             v.postDelayed(timeout,450);

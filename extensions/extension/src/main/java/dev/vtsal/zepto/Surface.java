@@ -171,7 +171,8 @@ final class Surface implements Runnable {
  final Track navTrack=new Track(),barTrack=new Track();
  final Rect currentSide=new Rect();
  Rect sideDelta;
- final ViewTreeObserver.OnPreDrawListener follow=()->{
+ final ViewTreeObserver.OnPreDrawListener follow=this::beforeDraw;
+ boolean beforeDraw(){
   if(running)try{
    if(this.page==null)syncFrame();
    else if(root.hasWindowFocus()&&navTrack.anchor!=null&&navTrack.read()!=null&&covered(navTrack.anchor,navTrack.live))leave();

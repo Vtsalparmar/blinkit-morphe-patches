@@ -33,7 +33,7 @@ private fun writeXml(path:String, xml:String) {
     file.writeText(xml)
 }
 @Suppress("unused")
-val zeptoIcons = patch(name="Custom app icon",description="Open Patch settings on launch to choose an icon or restore the original.",default=true) {
+val zeptoIcons = patch(name="Zepto customizations",description="Insights, animated glow and launcher icons. Manage each in Patch settings.",default=true) {
     compatibleWith(target)
     extendWith("extensions/extension.mpe")
     execute {

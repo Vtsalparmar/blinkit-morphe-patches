@@ -14,8 +14,8 @@ group = "dev.vtsal.zepto"
 
 patches {
     about {
-        name = "Zepto Icons Test"
-        description = "Zepto 26.12.5 launcher icon test"
+        name = "Zepto Test"
+        description = "Zepto 26.12.5 Insights, glow and app icons"
         source = "https://github.com/Vtsalparmar/blinkit-morphe-patches"
         author = "Vtsalparmar"
         contact = "https://t.me/vtspatches"

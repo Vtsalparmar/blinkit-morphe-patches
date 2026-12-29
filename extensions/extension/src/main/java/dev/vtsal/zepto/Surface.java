@@ -1,0 +1,233 @@
+package dev.vtsal.zepto;
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.text.*;
+final class Surface implements Runnable {
+ final Activity a;
+ final FrameLayout root;
+ final SharedPreferences prefs;
+ final Map<String,History.Row> orders=new HashMap<>();
+ final ArrayList<Item> items=new ArrayList<>();
+ final int[] origin=new int[2],xy=new int[2];
+ final Glow glow;
+ TextView tab,settings;
+ boolean running;
+ int w,h;
+ static final int purple=0xff6416c7,pink=0xffff0060,ink=0xff221336;
+ Surface(Activity activity){
+  a=activity;root=a.findViewById(android.R.id.content);
+  prefs=a.getSharedPreferences("zepto_features",0);
+  glow=new Glow();tab=button("Insights");settings=button("Patch settings");
+  tab.setOnLongClickListener(v->{preferences();return true;});
+  tab.setOnClickListener(v->dashboard(0));settings.setOnClickListener(v->preferences());
+ }
+ int dp(int x){return Math.round(x*a.getResources().getDisplayMetrics().density);}
+ GradientDrawable fill(int color,int r){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));return d;}
+ TextView button(String title){
+  TextView b=new TextView(a);b.setGravity(Gravity.CENTER);b.setTextColor(purple);b.setTypeface(Typeface.DEFAULT_BOLD);
+  b.setTextSize(12);b.setText(title);b.setBackground(fill(0xfff1e6ff,30));b.setElevation(dp(5));b.setVisibility(View.GONE);return b;
+ }
+ void start(){
+  running=true;root.addView(glow,-1,-1);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
+ }
+ void stop(){
+  running=false;root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);root.removeView(glow);
+ }
+ static class Item{
+  String s;Rect r;View v;
+  Item(View v,String s,Rect r){this.v=v;this.s=s;this.r=r;}
+ }
+ Rect bounds(View v){
+  v.getLocationInWindow(xy);int x=xy[0]-origin[0],y=xy[1]-origin[1];return new Rect(x,y,x+v.getWidth(),y+v.getHeight());
+ }
+ int visited;
+ void walk(View v,int depth){
+  if(v==glow||v==settings||v==tab||depth>65||++visited>3200||v.getVisibility()!=View.VISIBLE||v.getAlpha()<.1f)return;
+  if(v instanceof EditText)return;
+  if(v instanceof ViewGroup){
+   ViewGroup g=(ViewGroup)v;
+   for(int j=0;j<g.getChildCount()&&visited<3200;j++)walk(g.getChildAt(j),depth+1);
+  }
+  CharSequence c=v instanceof TextView?((TextView)v).getText():v.getContentDescription();
+  if(c==null||c.length()==0||c.length()>450)return;
+  Rect r=bounds(v);if(r.centerX()<0||r.centerX()>w||r.centerY()<0||r.centerY()>h||r.isEmpty())return;
+  items.add(new Item(v,c.toString().trim(),r));
+ }
+ Item find(String s,int y1,int y2){
+  for(Item i:items)if(i.r.centerY()>=y1&&i.r.centerY()<=y2&&i.s.equalsIgnoreCase(s))return i;
+  return null;
+ }
+ void place(TextView b,Rect r){
+  if(r==null){b.setVisibility(View.GONE);return;}
+  if(b.getWidth()!=r.width()||b.getHeight()!=r.height()){
+   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(r.width(),r.height(),Gravity.TOP|Gravity.LEFT);
+   b.setLayoutParams(lp);
+  }
+  b.setTranslationX(r.left);b.setTranslationY(r.top);b.setVisibility(View.VISIBLE);
+ }
+ boolean on(String k){return prefs.getBoolean(k,true);}
+ public void run(){
+  if(!running)return;
+  try{if(root.hasWindowFocus())scan();}catch(RuntimeException e){place(tab,null);place(settings,null);glow.update(null,null,null);}
+  finally{items.clear();if(running)root.postDelayed(this,480);}
+ }
+ Rect pill(Item i,int minWidth,int maxHeight){
+  Rect result=null;
+  for(View v=i.v;v!=null&&v!=root;v=v.getParent() instanceof View?(View)v.getParent():null){
+   Rect r=bounds(v);
+   if(r.width()>=minWidth&&r.height()>=dp(32)&&r.height()<=dp(maxHeight)&&r.width()<w-dp(4)&&r.left>=0&&r.right<=w)result=r;
+  }return result;
+ }
+ void scan(){
+  w=root.getWidth();h=root.getHeight();if(w==0||h==0)return;
+  root.getLocationInWindow(origin);visited=0;walk(root,0);
+  Item home=find("Home",h*3/4,h),cat=find("Categories",h*3/4,h),deal=find("Deal Zone",h*3/4,h);
+  Rect slot=null,nav=null,side=null,cart=null,pref=null;
+  if(home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
+   nav=pill(cat,w/2,78);
+   if(nav==null||!nav.contains(deal.r.centerX(),deal.r.centerY())||nav.width()>w*.86){
+    int cy=cat.r.centerY()-dp(10);
+    nav=new Rect(w/55,cy-dp(22),Math.round(w*.764f),cy+dp(22));
+   }
+   int diameter=Math.min(nav.height(),dp(56));
+   if(diameter>=dp(36)&&nav.right-diameter>=deal.r.right-dp(2)&&nav.right>w*.67&&nav.right<w*.84){
+    slot=new Rect(nav.right-diameter,nav.centerY()-diameter/2,nav.right,nav.centerY()-diameter/2+diameter);
+    if(tab.getWidth()!=diameter){
+     tab.setTextSize(10);tab.setText("▂▅▇\nInsights");tab.setBackground(fill(0xfff2e5ff,40));
+    }
+    side=new Rect(nav.right+dp(6),nav.top+dp(2),w+dp(12),nav.bottom-dp(2));
+   }
+  }
+  for(Item i:items)if(i.r.centerY()>h/2&&(i.s.equalsIgnoreCase("View cart")||i.s.toLowerCase(Locale.US).startsWith("double tap to view cart"))){
+   cart=pill(i,dp(88),84);if(cart!=null)break;
+  }
+  Item title=find("Settings",0,h/3);
+  if(title==null)title=find("Account Settings",0,h/3);
+  if(title==null&&find("Your Orders",0,h)!=null)title=find("Profile",0,h/3);
+  if(title!=null&&title.r.right<w-dp(131)){
+   int cy=Math.max(dp(23),title.r.centerY());
+   pref=new Rect(w-dp(125),cy-dp(20),w-dp(10),cy+dp(20));
+   for(Item i:items)if(i!=title&&Rect.intersects(i.r,pref)&&i.r.width()<w/2){pref=null;break;}
+  }
+  boolean history=find("Your Orders",0,h/4)!=null||find("Order History",0,h/4)!=null||find("Orders",0,h/4)!=null;
+  if(history&&on("insights"))capture();
+  if(history&&pref==null&&on("insights")){
+   Item header=find("Your Orders",0,h/4);if(header==null)header=find("Order History",0,h/4);
+   if(header!=null&&header.r.right<w-dp(120))pref=new Rect(w-dp(116),Math.max(0,header.r.centerY()-dp(18)),w-dp(6),Math.max(0,header.r.centerY()-dp(18))+dp(36));
+  }
+  place(settings,pref);place(tab,on("insights")?slot:null);
+  if(on("glow"))glow.update(nav,side,cart);else glow.update(null,null,null);
+ }
+ void capture(){
+  for(Item i:items){
+   if(!History.done.matcher(i.s).find()&&!History.cancel.matcher(i.s).find())continue;
+   for(View v=i.v;v!=null&&v!=root;v=v.getParent() instanceof View?(View)v.getParent():null){
+    Rect r=bounds(v);if(r.height()>dp(410))break;
+    StringBuilder sb=new StringBuilder();
+    for(Item child:items)if(child.v instanceof TextView&&r.contains(child.r.centerX(),child.r.centerY()))sb.append(child.s).append(' ');
+    History.Row row=History.parse(sb.toString());
+    if(row!=null){orders.put(row.key,row);break;}
+   }
+  }
+ }
+ final class Glow extends View{
+  final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+  final RectF path=new RectF();final Matrix matrix=new Matrix();
+  Rect[] boxes={null,null,null};LinearGradient shader;
+  Glow(){super(a);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);setClickable(false);paint.setStyle(Paint.Style.STROKE);}
+  void update(Rect first,Rect second,Rect third){
+   Rect[] next={first,second,third};if(!Arrays.equals(next,boxes)){boxes=next;invalidate();}
+  }
+  protected void onSizeChanged(int x,int y,int oldx,int oldy){
+   if(x>0)shader=new LinearGradient(0,0,x,0,new int[]{0xff8724ff,0xffff006b,0xffff84bc,0xff6945ff,0xff19cde9,0xff8724ff},null,Shader.TileMode.REPEAT);
+  }
+  protected void onDraw(Canvas canvas){
+   if(shader==null||!running)return;
+   boolean animate=android.animation.ValueAnimator.areAnimatorsEnabled()&&hasWindowFocus();
+   matrix.setTranslate(animate?(android.os.SystemClock.uptimeMillis()%8500)*getWidth()/8500f:0,0);
+   shader.setLocalMatrix(matrix);paint.setShader(shader);
+   boolean active=false;
+   for(Rect r:boxes)if(r!=null){
+    active=true;path.set(r);float rad=r.height()*.5f;
+    for(int i=6;i>=1;i--){paint.setStrokeWidth(dp(i*3));paint.setAlpha(5+(6-i)*4);canvas.drawRoundRect(path,rad,rad,paint);}
+   }
+   if(active&&animate)postInvalidateDelayed(33);
+  }
+ }
+ LinearLayout panel(){
+  LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(18),dp(18),dp(18),dp(18));l.setBackgroundColor(0xfffaf7ff);return l;
+ }
+ TextView label(LinearLayout l,String text,int size,int color){
+  TextView t=new TextView(a);t.setText(text);t.setTextColor(color);t.setTextSize(size);t.setPadding(dp(10),dp(9),dp(10),dp(9));
+  if(size>=17)t.setTypeface(Typeface.DEFAULT_BOLD);l.addView(t);return t;
+ }
+ AlertDialog dialog(LinearLayout l){
+  ScrollView s=new ScrollView(a);s.addView(l);
+  AlertDialog d=new AlertDialog.Builder(a).setView(s).create();d.show();
+  Window win=d.getWindow();if(win!=null){win.setBackgroundDrawable(fill(0xfffaf7ff,22));win.setLayout(Math.min(w-dp(24),dp(480)),-2);}
+  return d;
+ }
+ TextView link(LinearLayout l,String text){
+  TextView t=label(l,text,15,purple);t.setTypeface(Typeface.DEFAULT_BOLD);t.setMinHeight(dp(48));t.setGravity(Gravity.CENTER_VERTICAL);return t;
+ }
+ void toggle(LinearLayout l,String k,String text){
+  Switch s=new Switch(a);s.setText(text);s.setTextSize(16);s.setTextColor(ink);s.setPadding(dp(10),dp(12),dp(10),dp(12));s.setChecked(on(k));
+  s.setOnCheckedChangeListener((v,yes)->{prefs.edit().putBoolean(k,yes).apply();if(!yes&&k.equals("insights"))orders.clear();});
+  l.addView(s);
+ }
+ void preferences(){
+  LinearLayout l=panel();label(l,"Patch settings",23,ink);
+  toggle(l,"insights","Spending insights");toggle(l,"glow","Cart & navigation glow");
+  link(l,"App icon     ›").setOnClickListener(v->IconSettings.show(a));
+  link(l,"View insights     ›").setOnClickListener(v->dashboard(0));
+  label(l,"Orders are read from Your Orders while visible. Scans stay in memory and reset when you leave Zepto.",13,ink);
+  TextView clear=link(l,"Clear scanned orders");clear.setOnClickListener(v->{orders.clear();clear.setText("Scan cleared");});
+  TextView close=link(l,"Done");AlertDialog d=dialog(l);close.setOnClickListener(v->d.dismiss());
+ }
+ String rs(long n){return "₹"+String.format(Locale.US,"%,.2f",n/100.0).replaceFirst("\\.00$","");}
+ void dashboard(int offset){
+  LinearLayout l=panel();label(l,"Insights",25,ink);
+  int delivered=0,cancelled=0,count=0;long total=0,high=0,monthly=0;
+  Calendar c=Calendar.getInstance();c.set(Calendar.DAY_OF_MONTH,1);c.add(Calendar.MONTH,offset);
+  String month=new SimpleDateFormat("yyyy-MM",Locale.US).format(c.getTime());
+  long[] days=new long[32];int[] times=new int[32];
+  for(History.Row row:orders.values()){
+   if(row.cents<0){cancelled++;continue;}
+   delivered++;total+=row.cents;high=Math.max(high,row.cents);
+   if(row.day.startsWith(month)){
+    int day=Integer.parseInt(row.day.substring(8));days[day]+=row.cents;times[day]++;count++;monthly+=row.cents;
+   }
+  }
+  TextView hero=label(l,rs(total),30,Color.WHITE);hero.setBackground(fill(purple,16));
+  label(l,"Scanned spend  ·  "+delivered+" delivered  ·  "+cancelled+" cancelled / failed",14,ink);
+  if(delivered==0)label(l,on("insights")?"Open Your Orders and scroll through the list slowly. Return here without leaving Zepto. Only recognised orders are counted.":"Enable Spending insights in Patch settings.",15,purple);
+  else{
+   label(l,"Average  "+rs(Math.round((double)total/delivered))+"     Highest  "+rs(high),14,ink);
+   LinearLayout arrows=new LinearLayout(a);arrows.setGravity(Gravity.CENTER);l.addView(arrows);
+   TextView prev=link(arrows,"❮  ");label(arrows,new SimpleDateFormat("MMMM yyyy",Locale.US).format(c.getTime()),17,ink);TextView next=link(arrows,"  ❯");
+   if(offset==0)next.setVisibility(View.INVISIBLE);
+   label(l,rs(monthly)+"   ·   "+count+" orders",18,purple);
+   GridLayout grid=new GridLayout(a);grid.setColumnCount(7);l.addView(grid);
+   int pad=(c.get(Calendar.DAY_OF_WEEK)+5)%7,end=c.getActualMaximum(Calendar.DAY_OF_MONTH);
+   for(int j=-7;j<end+pad;j++){
+    int day=j-pad+1;TextView t=new TextView(a);t.setGravity(Gravity.CENTER);t.setTextSize(13);
+    t.setTextColor(j<0?purple:ink);t.setText(j<0?"MTWTFSS".substring(j+7,j+8):day>0?String.valueOf(day):"");
+    if(day>0&&times[day]>0){t.setBackground(fill(0xffeedcff,12));t.setTextColor(purple);t.setTypeface(Typeface.DEFAULT_BOLD);
+     t.setOnClickListener(v->Toast.makeText(a,day+" · "+times[day]+" orders · "+rs(days[day]),Toast.LENGTH_SHORT).show());}
+    GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);params.width=0;params.height=dp(35);grid.addView(t,params);
+   }
+   for(int k=end;k>0;k--)if(times[k]>0)label(l,k+" "+new SimpleDateFormat("MMM",Locale.US).format(c.getTime())+"    ·    "+times[k]+" orders    ·    "+rs(days[k]),14,ink);
+   prev.setOnClickListener(v->{((Dialog)v.getTag()).dismiss();dashboard(offset-1);});
+   next.setOnClickListener(v->{((Dialog)v.getTag()).dismiss();dashboard(offset+1);});
+   l.setTag(new TextView[]{prev,next});
+  }
+  TextView opts=link(l,"Patch settings     ›"),close=link(l,"Close");AlertDialog d=dialog(l);
+  if(l.getTag()!=null)for(TextView t:(TextView[])l.getTag())t.setTag(d);
+  opts.setOnClickListener(v->{d.dismiss();preferences();});close.setOnClickListener(v->d.dismiss());
+ }
+}

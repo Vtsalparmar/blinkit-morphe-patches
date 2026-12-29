@@ -11,7 +11,7 @@ import android.graphics.drawable.GradientDrawable;
 
 public final class IconSettings extends ContentProvider implements Application.ActivityLifecycleCallbacks {
     private static final String[] names={"Original","Midnight Lime","Coral Cube","Violet Rush","Mint Bolt"};
-    private View chip;
+    private Surface surface;
     public boolean onCreate(){
         Context c=getContext().getApplicationContext();
         if(c instanceof Application) ((Application)c).registerActivityLifecycleCallbacks(this);
@@ -21,32 +21,17 @@ public final class IconSettings extends ContentProvider implements Application.A
     public void onActivityResumed(Activity a){
         if(!a.getClass().getName().equals("com.zeptoconsumerapp.MainActivity"))return;
         remove();
-        TextView v=new TextView(a);
-        chip=v;
-        v.setText("Patch settings");
-        v.setTextSize(14);v.setTextColor(0xffffffff);
-        v.setGravity(Gravity.CENTER);
-        v.setPadding(dp(a,16),0,dp(a,16),0);
-        GradientDrawable bg=new GradientDrawable();
-        bg.setColor(0xff5221ae);bg.setCornerRadius(dp(a,24));
-        v.setBackground(bg);v.setElevation(dp(a,8));
-        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,dp(a,48),Gravity.END|Gravity.CENTER_VERTICAL);
-        lp.setMarginEnd(dp(a,10));
-        v.setOnClickListener(x->{remove();show(a);});
-        v.setOnLongClickListener(x->{remove();return true;});
-        a.addContentView(v,lp);
-        v.postDelayed(()->{if(chip==v)remove();},15000);
+        try { surface=new Surface(a); surface.start(); } catch(RuntimeException ignored){remove();}
     }
     private void remove(){
-        if(chip!=null && chip.getParent() instanceof ViewGroup)((ViewGroup)chip.getParent()).removeView(chip);
-        chip=null;
+        if(surface!=null){surface.stop();surface=null;}
     }
     private static ComponentName id(Activity a,int i){return new ComponentName(a,a.getPackageName()+".PatchIcon"+i);}
     private static boolean enabled(Activity a,int i){
         int s=a.getPackageManager().getComponentEnabledSetting(id(a,i));
         return s==1 || (i==0 && s==0);
     }
-    private static void show(Activity a){
+    static void show(Activity a){
         LinearLayout box=new LinearLayout(a); box.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll=new ScrollView(a);scroll.addView(box);
         AlertDialog d=new AlertDialog.Builder(a).setTitle("Patch settings · App icon").setView(scroll).setNegativeButton("Close",null).create();
@@ -77,7 +62,7 @@ public final class IconSettings extends ContentProvider implements Application.A
         }
         d.show();
     }
-    public void onActivityPaused(Activity a){if(chip!=null && chip.getContext()==a)remove();}
+    public void onActivityPaused(Activity a){if(surface!=null && surface.a==a)remove();}
     public void onActivityStarted(Activity a){}
     public void onActivityCreated(Activity a,Bundle b){}
     public void onActivityStopped(Activity a){}

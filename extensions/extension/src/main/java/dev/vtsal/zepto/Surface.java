@@ -23,20 +23,130 @@ final class Surface implements Runnable {
  void tabStyle(){
   tab.setElevation(0);tab.setTypeface(Typeface.DEFAULT);
   tab.setTextColor(selected?0xffff0060:0xff101317);
-  tab.setBackground(fill(selected?0xffffebf2:Color.WHITE,40));
+  tab.setBackground(null);tab.setTextColor(Color.TRANSPARENT);tab.setSelected(selected);
+  if(badge!=null){
+   badge.setTextColor(selected?0xffff0060:0xff101317);
+   badge.setBackground(fill(selected?0xffffebf2:Color.WHITE,40));
+  }
  }
  Surface(Activity activity){
   a=activity;root=a.findViewById(android.R.id.content);
   prefs=a.getSharedPreferences("zepto_features",0);
-  glow=new Glow();tab=button("Insights");settings=button("Patch settings");tabStyle();
+  glow=new Glow();lightLayer=new LocalLayer(glow);
+  badge=new TextView(a);badge.setGravity(Gravity.CENTER);badge.setIncludeFontPadding(false);
+  badgeLayer=new LocalLayer(badge);tab=button("Insights");settings=button("Patch settings");tabStyle();
   tab.setOnLongClickListener(v->{preferences();return true;});
   tab.setOnClickListener(v->dashboard(0));settings.setOnClickListener(v->preferences());
  }
  int dp(int x){return Math.round(x*a.getResources().getDisplayMetrics().density);}
  GradientDrawable fill(int color,int r){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));return d;}
  TextView button(String title){
-  TextView b=new TextView(a);b.setGravity(Gravity.CENTER);b.setTextColor(purple);b.setTypeface(Typeface.DEFAULT_BOLD);
+  TextView b=new HitButton();b.setGravity(Gravity.CENTER);b.setTextColor(purple);b.setTypeface(Typeface.DEFAULT_BOLD);
   b.setTextSize(12);b.setText(title);b.setBackground(fill(0xfff1e6ff,30));b.setElevation(dp(5));b.setVisibility(View.GONE);return b;
+ }
+ // Draw in the owning view group. React Native continues to own its child list.
+ final class LocalLayer {
+  final View visual;
+  ViewGroup host;
+  final int[] location=new int[2];
+  LocalLayer(View v){visual=v;v.setClickable(false);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+  void clear(){
+   if(host!=null){host.getOverlay().remove(visual);host=null;}
+  }
+  void attach(ViewGroup group,Rect box){
+   if(group==null||box==null){clear();return;}
+   if(host!=group){clear();host=group;host.getOverlay().add(visual);}
+   host.getLocationInWindow(location);
+   int x=box.left+origin[0]-location[0],y=box.top+origin[1]-location[1];
+   int width=box.width(),height=box.height();
+   if(visual.getWidth()!=width||visual.getHeight()!=height){
+    visual.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
+   }
+   if(visual.getLeft()!=x||visual.getTop()!=y||visual.getWidth()!=width||visual.getHeight()!=height||visual.isLayoutRequested())visual.layout(x,y,x+width,y+height);
+   visual.setVisibility(View.VISIBLE);
+  }
+ }
+ LocalLayer badgeLayer,lightLayer;
+ TextView badge;
+ View settingsAnchor;
+ final Rect lightBounds=new Rect(),outer=new Rect(),inner=new Rect();
+ ViewGroup owner(View v,Rect area,int margin){
+  if(area==null)return null;
+  ViewGroup candidate=null;
+  for(ViewParent p=v.getParent();p instanceof ViewGroup&&p!=root;p=p.getParent()){
+   ViewGroup g=(ViewGroup)p;
+   if(g.getWidth()<area.width()-dp(2)||g.getHeight()<area.height()-dp(2))continue;
+   g.getLocationInWindow(xy);
+   int x=area.left-xy[0]+origin[0],y=area.top-xy[1]+origin[1];
+   int gap=Math.min(Math.min(x,y),Math.min(g.getWidth()-area.width()-x,g.getHeight()-area.height()-y));
+   if(gap>=margin)return g;
+   if(gap>=-dp(2)&&candidate==null)candidate=g;
+   if(candidate!=null&&g.getHeight()>h/2)break;
+  }
+  return candidate;
+ }
+ // Only an unobstructed control may claim a gesture. Check again on ACTION_DOWN.
+ boolean covered(View anchor,Rect area){
+  if(anchor==null||area==null||!anchor.isShown()||!root.hasWindowFocus())return true;
+  int cx=area.centerX()+origin[0],cy=area.centerY()+origin[1];
+  View child=anchor;
+  while(child!=root){
+   if(!(child.getParent() instanceof ViewGroup))return true;
+   ViewGroup parent=(ViewGroup)child.getParent();
+   int index=parent.indexOfChild(child);
+   for(int n=parent.getChildCount()-1;n>=0;n--){
+    View other=parent.getChildAt(n);
+    if(other==child||other==tab||other==settings||other==page||other.getVisibility()!=View.VISIBLE||other.getAlpha()<.02f)continue;
+    if(other.getZ()<child.getZ()||(other.getZ()==child.getZ()&&n<=index))continue;
+    if(other.getWidth()<w*.6f||other.getHeight()<dp(76))continue;
+    if(obstructs(other,cx,cy,0))return true;
+   }
+   child=parent;
+  }
+  return false;
+ }
+ boolean obstructs(View v,int x,int y,int depth){
+  if(depth>14||v.getVisibility()!=View.VISIBLE||v.getAlpha()<.02f||v.getWidth()<1||v.getHeight()<1)return false;
+  v.getLocationInWindow(xy);
+  if(x<xy[0]||y<xy[1]||x>=xy[0]+v.getWidth()||y>=xy[1]+v.getHeight())return false;
+  if(v.isClickable()||v.isFocusable()||v.getBackground()!=null||v instanceof TextView||v instanceof ImageView)return true;
+  if(v instanceof ViewGroup){
+   ViewGroup group=(ViewGroup)v;
+   for(int i=group.getChildCount()-1;i>=0;i--)if(obstructs(group.getChildAt(i),x,y,depth+1))return true;
+  }
+  return false;
+ }
+ final class HitButton extends TextView{
+  HitButton(){super(a);}
+  public boolean dispatchTouchEvent(MotionEvent e){
+   if(e.getActionMasked()==MotionEvent.ACTION_DOWN){
+    if(page!=null||!running)return false;
+    if(this==tab){
+     Rect slot=navTrack.read();
+     if(slot==null||covered(navTrack.anchor,slot)||badgeLayer.host==null)return false;
+    }else if(covered(settingsAnchor,bounds(this)))return false;
+   }
+   return super.dispatchTouchEvent(e);
+  }
+ }
+ void drawLocal(Rect bar,Rect side,Rect slot){
+  if(slot!=null&&covered(navTrack.anchor,slot))slot=null;
+  ViewGroup host=owner(navTrack.anchor,slot,0);
+  if(host==null)slot=null;
+  if(!android.text.TextUtils.equals(badge.getText(),tab.getText())){
+   badge.setText(tab.getText());badge.setTextSize(on("insights")?10:20);
+  }
+  badgeLayer.attach(host,slot);
+  place(tab,slot);
+  if(bar!=null&&covered(barTrack.anchor,bar))bar=null;
+  int pad=dp(10);
+  ViewGroup cartHost=owner(barTrack.anchor,bar,pad);
+  if(cartHost==null){lightLayer.clear();glow.update(null,null,null);return;}
+  lightBounds.set(bar);lightBounds.inset(-pad,-pad);
+  outer.set(bar);outer.offset(-lightBounds.left,-lightBounds.top);
+  if(side!=null){inner.set(side);inner.offset(-lightBounds.left,-lightBounds.top);}
+  lightLayer.attach(cartHost,lightBounds);
+  glow.update(null,side==null?null:inner,outer);
  }
  final class Track {
   View anchor;
@@ -62,7 +172,10 @@ final class Surface implements Runnable {
  final Rect currentSide=new Rect();
  Rect sideDelta;
  final ViewTreeObserver.OnPreDrawListener follow=()->{
-  if(running&&this.page==null)syncFrame();
+  if(running)try{
+   if(this.page==null)syncFrame();
+   else if(root.hasWindowFocus()&&navTrack.anchor!=null&&navTrack.read()!=null&&covered(navTrack.anchor,navTrack.live))leave();
+  }catch(RuntimeException ignored){lightLayer.clear();badgeLayer.clear();tab.setVisibility(View.INVISIBLE);settings.setVisibility(View.INVISIBLE);}
   return true;
  };
  void syncFrame(){
@@ -72,16 +185,14 @@ final class Surface implements Runnable {
    currentSide.set(sideDelta);currentSide.offset(bar.left,bar.top);side=currentSide;
   }
   if(bar!=null&&slot!=null&&slot.top<bar.bottom)slot=null;
-  if(slot!=null)tab.setAlpha(navTrack.opacity);
-  place(tab,slot);
-  if(bar!=null)glow.setAlpha(barTrack.opacity);
-  glow.update(null,side,bar);
+  drawLocal(bar,side,slot);
+  if(settingsAnchor!=null&&settings.getVisibility()==View.VISIBLE&&covered(settingsAnchor,bounds(settings)))settings.setVisibility(View.INVISIBLE);
  }
  void start(){
-  running=true;root.getViewTreeObserver().addOnPreDrawListener(follow);root.addView(glow,-1,-1);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
+  running=true;root.getViewTreeObserver().addOnPreDrawListener(follow);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
  }
  void stop(){
-  running=false;root.getViewTreeObserver().removeOnPreDrawListener(follow);leave();root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);root.removeView(glow);
+  running=false;root.getViewTreeObserver().removeOnPreDrawListener(follow);leave();root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);lightLayer.clear();badgeLayer.clear();
  }
  static class Item{
   String s;Rect r;View v;
@@ -214,6 +325,7 @@ final class Surface implements Runnable {
    emptyHistory=find("No orders yet",0,h)!=null;
    if(emptyHistory)orders.clear();else capture();
   }
+  settingsAnchor=title==null?null:title.v;
   place(settings,pref);
   if(slot!=null&&!on("insights")){
    tab.setText("⚙");tab.setTextSize(20);tab.setContentDescription("Patch settings");
@@ -314,18 +426,19 @@ final class Surface implements Runnable {
   }
   int status=0;WindowInsets win=root.getRootWindowInsets();
   if(win!=null)status=Math.max(0,win.getSystemWindowInsetTop()-origin[1]);
-  int search=0,eta=0;
+  int search=0;
   for(Item i:items){
    if(i.r.centerY()>h*.205f||!i.v.isShown())continue;
    String t=i.s.toLowerCase(Locale.US);
-   if(t.contains("minute")||t.endsWith(" mins"))eta=Math.max(eta,i.r.bottom);
+
    if(!t.startsWith("search")&&!t.startsWith("double tap to search"))continue;
    if(i.r.left>w*.55f)continue;
    Rect box=pill(i,(int)(w*.72),64);
-   int edge=box!=null?box.bottom:i.r.centerY()+Math.round(.061f*w);
+   if(box==null||box.top<0||box.bottom>h/4)continue;
+   int edge=box.bottom;
    if(edge<h*.25f)search=Math.max(search,edge+dp(6));
   }
-  headerEnd=search>0?search:eta>0?eta+dp(30):status+dp(58);
+  headerEnd=search;
   headerEnd=Math.min(headerEnd,h/4);
  }
  boolean neutralize(){
@@ -385,19 +498,31 @@ final class Surface implements Runnable {
   if(running){syncFrame();root.removeCallbacks(this);root.post(this);}
  }
  void showPage(LinearLayout body){
-  if(page!=null){root.removeView(page);page=null;}
-  selected=true;tabStyle();glow.setVisibility(View.GONE);settings.setVisibility(View.GONE);
+  if(page!=null){root.removeView(page);page=null;}else{items.clear();scan();items.clear();}
+  selected=true;tabStyle();lightLayer.clear();glow.setVisibility(View.GONE);settings.setVisibility(View.GONE);
   Rect slot=navTrack.read();
-  boolean hasNav=slot!=null&&tab.getVisibility()==View.VISIBLE&&slot.top>h*3/4&&slot.bottom<=h;
+  boolean hasNav=slot!=null&&slot.top>h*3/4&&slot.bottom<=h;
   final int top=headerEnd;
-  final int cut=hasNav?slot.top-dp(4):h;
+  final int cut=hasNav?slot.top:h;
   final int end=hasNav?slot.bottom:h;
   final int start=hasNav?slot.left:w;
+  final int right=hasNav?slot.right:0;
+  final int leftEdge=navGroup==null?w/55:bounds(navGroup).left;
+  final int gap=dp(6);
   page=new FrameLayout(a){
+   @Override protected void onDraw(Canvas canvas){
+    if(end<=cut)return;
+    Path strip=new Path();strip.setFillType(Path.FillType.EVEN_ODD);
+    strip.addRect(0,cut,getWidth(),end,Path.Direction.CW);
+    float radius=(end-cut)/2f;
+    strip.addRoundRect(leftEdge,cut,right,end,radius,radius,Path.Direction.CW);
+    strip.addRoundRect(right+gap,cut,getWidth()+radius,end,dp(12),dp(12),Path.Direction.CW);
+    Paint background=new Paint(Paint.ANTI_ALIAS_FLAG);background.setColor(0xfff4f5f7);canvas.drawPath(strip,background);
+   }
    @Override public boolean dispatchTouchEvent(MotionEvent e){
     if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&e.getY()<top){post(Surface.this::leave);return false;}
     if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&e.getY()>=cut&&e.getY()<end){
-     if(e.getX()>=start&&e.getX()<start+tab.getWidth())return true;
+     if(e.getX()<leftEdge||(e.getX()>=start&&e.getX()<right+gap))return true;
      post(Surface.this::leave);return false;
     }
     return super.dispatchTouchEvent(e);
@@ -407,14 +532,21 @@ final class Surface implements Runnable {
     return super.dispatchKeyEvent(e);
    }
   };
-  page.setClickable(true);page.setFocusableInTouchMode(true);
+  page.setWillNotDraw(false);page.setClickable(true);page.setFocusableInTouchMode(true);
   LinearLayout screen=panel();screen.setPadding(0,0,0,0);
   screen.setBackgroundColor(0xfff4f5f7);
+  WindowInsets win=root.getRootWindowInsets();
+  int inset=win==null?0:Math.max(0,win.getSystemWindowInsetTop()-origin[1]);
+  screen.setPadding(0,top==0?inset:0,0,hasNav?0:dp(24));
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   FrameLayout.LayoutParams area=new FrameLayout.LayoutParams(-1,Math.max(1,cut-top));area.topMargin=top;page.addView(screen,area);
   if(hasNav){
+   badgeLayer.clear();tab.setVisibility(View.INVISIBLE);
    if(!neutralize())fallbackNav(slot);
+   TextView active=new TextView(a);active.setText("▂▅▇\nInsights");active.setGravity(Gravity.CENTER);active.setTextSize(10);active.setSelected(true);
+   active.setTextColor(0xffff0060);active.setBackground(fill(0xffffebf2,40));
+   FrameLayout.LayoutParams ap=new FrameLayout.LayoutParams(slot.width(),slot.height());ap.leftMargin=slot.left;ap.topMargin=slot.top;page.addView(active,ap);
    View bottom=new View(a);bottom.setBackgroundColor(0xfff4f5f7);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,Math.max(0,h-end));bp.topMargin=end;page.addView(bottom,bp);
   }
   root.addView(page,-1,-1);page.requestFocus();

@@ -99,7 +99,9 @@ public final class FluidMotion extends ResumeCallback {
         if(!active())return;
         try{
             Context c=dialog.getContext();
-            int style=c.getResources().getIdentifier("FluidSheetMotion","style",c.getPackageName());
+            // Both 18.49.1 APKs already register this style and its enter/exit pair.
+            // Keep the dialog's original animation if the app drops it in a future build.
+            int style=c.getResources().getIdentifier("BottomSheetSlideAnimation","style",c.getPackageName());
             Window w=dialog.getWindow();
             if(w!=null&&style!=0)w.setWindowAnimations(style);
         }catch(RuntimeException ignored){}

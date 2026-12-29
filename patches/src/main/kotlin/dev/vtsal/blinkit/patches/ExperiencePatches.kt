@@ -361,13 +361,5 @@ val fluidMotion = patch(
         slide("behind", "X", 0, -5, 185)
         slide("back", "X", -5, 0, 165)
         slide("leave", "X", 0, 100, 165)
-        slide("sheet_up", "Y", 45, 0, 215)
-        slide("sheet_down", "Y", 0, 100, 175)
-        asset("values/fm_sheet", """
-            <resources><style name="FluidSheetMotion">
-                <item name="android:windowEnterAnimation">@anim/fm_sheet_up</item>
-                <item name="android:windowExitAnimation">@anim/fm_sheet_down</item>
-            </style></resources>
-        """)
     }
 }

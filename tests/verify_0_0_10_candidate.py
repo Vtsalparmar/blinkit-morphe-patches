@@ -10,6 +10,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     manifest=z.read("META-INF/MANIFEST.MF").decode().replace("\r\n","\n").replace("\n ","")
     assert "Blinkit Lit 18.49.1, compatible with Morphe" in manifest
     dex=z.read("classes.dex");ext=z.read("extensions/extension.mpe")
+    # Manager's ARSC encoder cannot resolve an undeclared values style.
+    for marker in (b"FluidSheetMotion", b"values/fm_sheet", b"fm_sheet_up", b"fm_sheet_down"):
+        assert marker not in dex and marker not in ext, marker
+    assert b"BottomSheetSlideAnimation" in ext
     assert b"OrderHistoryPatchKt" not in dex and b"Fixed Order Again tab" not in dex
     for p in m["patches"]:
         assert p["default"] is True and p.get("category") is None,p

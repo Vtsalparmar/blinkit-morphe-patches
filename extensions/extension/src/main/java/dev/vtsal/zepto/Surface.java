@@ -18,24 +18,17 @@ final class Surface implements Runnable {
  TextView tab,settings;
  boolean running, emptyHistory;
  int w,h;
- final Night night;
- int purple=0xff6416c7,ink=0xff221336,paper=0xfffaf7ff;
+ static final int purple=0xff6416c7,ink=0xff221336,paper=0xfffaf7ff;
  boolean selected;
  void tabStyle(){
   tab.setElevation(0);tab.setTypeface(Typeface.DEFAULT);
-  tab.setTextColor(selected?0xffff0060:night.enabled?0xfff6f4fb:0xff101317);
-  tab.setBackground(fill(selected?(night.enabled?0xff421126:0xffffebf2):(night.enabled?Color.BLACK:Color.WHITE),40));
- }
- void theme(){
-  boolean dark=on("amoled")&&Night.system();
-  if(night.enabled==dark)return;
-  night.mode(dark);purple=dark?0xffc6a0ff:0xff6416c7;ink=dark?0xfff6f4fb:0xff221336;paper=dark?Color.BLACK:0xfffaf7ff;
-  tabStyle();settings.setTextColor(purple);settings.setBackground(fill(dark?0xff271b36:0xfff1e6ff,30));
+  tab.setTextColor(selected?0xffff0060:0xff101317);
+  tab.setBackground(fill(selected?0xffffebf2:Color.WHITE,40));
  }
  Surface(Activity activity){
   a=activity;root=a.findViewById(android.R.id.content);
   prefs=a.getSharedPreferences("zepto_features",0);
-  night=new Night(a);glow=new Glow();tab=button("Insights");settings=button("Patch settings");tabStyle();
+  glow=new Glow();tab=button("Insights");settings=button("Patch settings");tabStyle();
   tab.setOnLongClickListener(v->{preferences();return true;});
   tab.setOnClickListener(v->dashboard(0));settings.setOnClickListener(v->preferences());
  }
@@ -49,7 +42,7 @@ final class Surface implements Runnable {
   running=true;root.addView(glow,-1,-1);root.addView(tab,new FrameLayout.LayoutParams(1,1));root.addView(settings,new FrameLayout.LayoutParams(1,1));root.post(this);
  }
  void stop(){
-  running=false;night.mode(false);root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);root.removeView(glow);
+  running=false;root.removeCallbacks(this);root.removeView(tab);root.removeView(settings);root.removeView(glow);
  }
  static class Item{
   String s;Rect r;View v;
@@ -61,7 +54,6 @@ final class Surface implements Runnable {
  int visited;
  void walk(View v,int depth){
   if(v==glow||v==settings||v==tab||depth>65||++visited>3200||v.getVisibility()!=View.VISIBLE||v.getAlpha()<.1f)return;
-  night.apply(v);
   if(v instanceof EditText)return;
   if(v instanceof ViewGroup){
    ViewGroup g=(ViewGroup)v;
@@ -99,7 +91,7 @@ final class Surface implements Runnable {
  }
  void scan(){
   w=root.getWidth();h=root.getHeight();if(w==0||h==0)return;
-  theme();root.getLocationInWindow(origin);visited=0;walk(root,0);
+  root.getLocationInWindow(origin);visited=0;walk(root,0);
   Item home=find("Home",h*3/4,h),cat=find("Categories",h*3/4,h),deal=find("Deal Zone",h*3/4,h);
   Rect slot=null,nav=null,side=null,cart=null,pref=null;
   if(w<h&&w<=dp(520)&&home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
@@ -236,7 +228,7 @@ final class Surface implements Runnable {
  }
  AlertDialog dialog(LinearLayout l){
   ScrollView s=new ScrollView(a);s.addView(l);
-  AlertDialog d=new AlertDialog.Builder(a,night.enabled?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert).setView(s).create();d.show();
+  AlertDialog d=new AlertDialog.Builder(a,android.R.style.Theme_Material_Light_Dialog_Alert).setView(s).create();d.show();
   Window win=d.getWindow();if(win!=null){win.setBackgroundDrawable(fill(paper,22));win.setLayout(Math.min(w-dp(24),dp(480)),-2);}
   return d;
  }
@@ -250,7 +242,7 @@ final class Surface implements Runnable {
  }
  void preferences(){
   LinearLayout l=panel();label(l,"Patch settings",23,ink);
-  toggle(l,"insights","Spending insights");toggle(l,"glow","Cart & delivery glow");toggle(l,"amoled","AMOLED · follow phone theme");
+  toggle(l,"insights","Spending insights");toggle(l,"glow","Cart & delivery glow");
   link(l,"App icon     ›").setOnClickListener(v->IconSettings.show(a));
   TextView view=link(l,"View insights     ›");
   label(l,"Orders are read from Your Orders while visible. Scans stay in memory and reset when you leave Zepto.",13,ink);
@@ -286,7 +278,7 @@ final class Surface implements Runnable {
    for(int j=-7;j<end+pad;j++){
     int day=j-pad+1;TextView t=new TextView(a);t.setGravity(Gravity.CENTER);t.setTextSize(13);
     t.setTextColor(j<0?purple:ink);t.setText(j<0?"MTWTFSS".substring(j+7,j+8):day>0?String.valueOf(day):"");
-    if(day>0&&times[day]>0){t.setBackground(fill(night.enabled?0xff291837:0xffeedcff,12));t.setTextColor(purple);t.setTypeface(Typeface.DEFAULT_BOLD);
+    if(day>0&&times[day]>0){t.setBackground(fill(0xffeedcff,12));t.setTextColor(purple);t.setTypeface(Typeface.DEFAULT_BOLD);
      t.setOnClickListener(v->Toast.makeText(a,day+" · "+times[day]+" orders · "+rs(days[day]),Toast.LENGTH_SHORT).show());}
     GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);params.width=0;params.height=dp(35);grid.addView(t,params);
    }

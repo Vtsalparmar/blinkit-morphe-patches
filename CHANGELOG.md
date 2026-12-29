@@ -1,3 +1,9 @@
+## [0.2.1-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.2.0...v0.2.1-dev.1) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* restore delivery location sharing and remove empty review footer ([00770d0](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/00770d0d61072037facf64fda55fafc4e4681cd6))
+
 ## [0.2.0](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.1.2...v0.2.0) (2026-12-27)
 
 ### ✨ New Features

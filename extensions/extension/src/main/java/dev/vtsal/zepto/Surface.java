@@ -98,7 +98,9 @@ final class Surface implements Runnable {
    if(diameter>=dp(36)&&nav.right-diameter>=deal.r.right-dp(2)&&nav.right>w*.67&&nav.right<w*.84){
     slot=new Rect(nav.right-diameter,nav.centerY()-diameter/2,nav.right,nav.centerY()-diameter/2+diameter);
     if(tab.getWidth()!=diameter){
-     tab.setTextSize(10);tab.setText("▂▅▇\nInsights");tab.setBackground(fill(0xfff2e5ff,40));
+     tab.setPadding(0,0,0,0);tab.setIncludeFontPadding(false);
+     tab.setContentDescription("Insights. Long press for patch settings.");
+     tab.setTextSize(10);tab.setBackground(fill(0xfff2e5ff,40));
     }
     side=new Rect(nav.right+dp(6),nav.top+dp(2),w+dp(12),nav.bottom-dp(2));
    }
@@ -108,7 +110,14 @@ final class Surface implements Runnable {
   }
   Item title=find("Settings",0,h/3);
   if(title==null)title=find("Account Settings",0,h/3);
+  if(title==null&&find("Your Orders",0,h)!=null)title=find("Edit Profile",0,h/3);
+  if(title==null&&find("Saved Addresses",0,h)!=null)title=find("Your Orders",0,h/3);
   if(title==null&&find("Your Orders",0,h)!=null)title=find("Profile",0,h/3);
+  if(title!=null&&title.v instanceof TextView){
+   TextView tv=(TextView)title.v;
+   android.text.Layout layout=tv.getLayout();
+   if(layout!=null&&layout.getLineCount()==1)title.r.right=Math.min(title.r.right,title.r.left+tv.getCompoundPaddingLeft()+(int)Math.ceil(layout.getLineRight(0)));
+  }
   if(title!=null&&title.r.right<w-dp(131)){
    int cy=Math.max(dp(23),title.r.centerY());
    pref=new Rect(w-dp(125),cy-dp(20),w-dp(10),cy+dp(20));
@@ -120,7 +129,15 @@ final class Surface implements Runnable {
    Item header=find("Your Orders",0,h/4);if(header==null)header=find("Order History",0,h/4);
    if(header!=null&&header.r.right<w-dp(120))pref=new Rect(w-dp(116),Math.max(0,header.r.centerY()-dp(18)),w-dp(6),Math.max(0,header.r.centerY()-dp(18))+dp(36));
   }
-  place(settings,pref);place(tab,on("insights")?slot:null);
+  place(settings,pref);
+  if(slot!=null&&!on("insights")){
+   tab.setText("⚙");tab.setTextSize(20);tab.setContentDescription("Patch settings");
+   tab.setOnClickListener(v->preferences());
+  }else if(slot!=null&&!"▂▅▇\nInsights".contentEquals(tab.getText())){
+   tab.setText("▂▅▇\nInsights");tab.setTextSize(10);tab.setContentDescription("Insights. Long press for patch settings.");
+   tab.setOnClickListener(v->dashboard(0));
+  }
+  place(tab,slot);
   if(on("glow"))glow.update(nav,side,cart);else glow.update(null,null,null);
  }
  void capture(){
@@ -146,6 +163,7 @@ final class Surface implements Runnable {
   protected void onSizeChanged(int x,int y,int oldx,int oldy){
    if(x>0)shader=new LinearGradient(0,0,x,0,new int[]{0xff8724ff,0xffff006b,0xffff84bc,0xff6945ff,0xff19cde9,0xff8724ff},null,Shader.TileMode.REPEAT);
   }
+  public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)invalidate();}
   protected void onDraw(Canvas canvas){
    if(shader==null||!running)return;
    boolean animate=android.animation.ValueAnimator.areAnimatorsEnabled()&&hasWindowFocus();
@@ -184,10 +202,10 @@ final class Surface implements Runnable {
   LinearLayout l=panel();label(l,"Patch settings",23,ink);
   toggle(l,"insights","Spending insights");toggle(l,"glow","Cart & navigation glow");
   link(l,"App icon     ›").setOnClickListener(v->IconSettings.show(a));
-  link(l,"View insights     ›").setOnClickListener(v->dashboard(0));
+  TextView view=link(l,"View insights     ›");
   label(l,"Orders are read from Your Orders while visible. Scans stay in memory and reset when you leave Zepto.",13,ink);
   TextView clear=link(l,"Clear scanned orders");clear.setOnClickListener(v->{orders.clear();clear.setText("Scan cleared");});
-  TextView close=link(l,"Done");AlertDialog d=dialog(l);close.setOnClickListener(v->d.dismiss());
+  TextView close=link(l,"Done");AlertDialog d=dialog(l);view.setOnClickListener(v->{d.dismiss();dashboard(0);});close.setOnClickListener(v->d.dismiss());
  }
  String rs(long n){return "₹"+String.format(Locale.US,"%,.2f",n/100.0).replaceFirst("\\.00$","");}
  void dashboard(int offset){

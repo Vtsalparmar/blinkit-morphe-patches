@@ -137,8 +137,10 @@ public final class LiveCartValue {
         double d=((Number)value).doubleValue();
         return !Double.isNaN(d)&&!Double.isInfinite(d)&&d>=0;
     }
+    private static Method copyText;
     private static final class Reader {
         final Class<?> item,db;
+        private Method imageGetter;
         final Method active,items,ui,amount,paid,quantity,unavailable,fullPriceCount,price,mrp,rawQuantity,convert;
         Reader() throws ReflectiveOperationException {
             active=Class.forName(CART).getMethod("p");
@@ -171,7 +173,8 @@ public final class LiveCartValue {
                 count+=n;distinct++;
                 // APK CartItemUiData.v() returns the native imageUrl field.
                 if(images.size()<4)try{
-                    Object image=row.getClass().getMethod("v").invoke(row);
+                    if(imageGetter==null||!imageGetter.getDeclaringClass().isInstance(row))imageGetter=row.getClass().getMethod("v");
+                    Object image=imageGetter.invoke(row);
                     if(image instanceof String&&((String)image).startsWith("https://")&&!images.contains(image))images.add((String)image);
                 }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             }
@@ -371,11 +374,15 @@ public final class LiveCartValue {
             if(enabled()&&snapshot.forCount(count)==null)retryMissing(count);
             String next=CartValuePolicy.label(old,enabled()?snapshot.forCount(count):null);
             if(old.equals(next))return stock;
+            if(copyText!=null&&copyText.getDeclaringClass()==type)
+                return copyText.invoke(null,stock,next,null,null,0,null,null,null,null,null,null,0x3fffe);
             for(Method m:type.getDeclaredMethods()){
                 Class<?>[] p=m.getParameterTypes();
                 if("a".equals(m.getName())&&java.lang.reflect.Modifier.isStatic(m.getModifiers())&&
-                    p.length==12&&p[0]==type&&p[1]==String.class&&p[11]==int.class&&m.getReturnType()==type)
+                    p.length==12&&p[0]==type&&p[1]==String.class&&p[11]==int.class&&m.getReturnType()==type){
+                    copyText=m;
                     return m.invoke(null,stock,next,null,null,0,null,null,null,null,null,null,0x3fffe);
+                }
             }
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
         return stock;

@@ -67,7 +67,7 @@ assert "stockOrderSelected(bar)" in local and "if(visible(stock))allowed=false" 
 assert "LiveCartValue.localLabel()" in local and "LiveCartValue.localImages()" in local
 assert "if(label==null)" in local and "LocalCartStrip.paused(a)" in cart
 assert "grofers://cart" in local and 'getMethod("e",Context.class,action)' in local
-assert 'getMethod("v").invoke(row)' in cart and 'getMethod("I",ImageView.class)' in local
+assert 'imageGetter=row.getClass().getMethod("v")' in cart and 'imageGetter.invoke(row)' in cart and 'getMethod("I",ImageView.class)' in local
 assert "CartPillGlow.drawLocal(c,pill)" in local and "clearImages()" in local
 assert "onViewDetachedFromWindow" in local and "removeView(old)" in local
 print("scoped missing-tab cart rendering and native checkout contracts passed")

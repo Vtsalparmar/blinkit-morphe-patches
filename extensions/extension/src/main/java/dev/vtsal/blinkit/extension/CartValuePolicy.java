@@ -35,9 +35,11 @@ public final class CartValuePolicy {
         return total.add(BigDecimal.valueOf(amount));
     }
     public static String label(String original, BigDecimal amount) {
-        if(count(original)<0) return original;
-        String base=stock(original);
-        if(amount==null || amount.signum()<0 || count(original)==0) return base;
+        int items=count(original);
+        if(items<0) return original;
+        int split=original.indexOf('·');
+        String base=split<0?original:original.substring(0,split).trim();
+        if(amount==null || amount.signum()<0 || items==0) return base;
         return base+" · ₹"+amount.setScale(2,RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 }

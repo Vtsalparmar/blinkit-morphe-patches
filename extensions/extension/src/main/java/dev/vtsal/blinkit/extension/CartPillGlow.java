@@ -166,7 +166,7 @@ public final class CartPillGlow {
             else return;
         }
         long time=flowEnabled()?SystemClock.uptimeMillis():0L;
-        if(textureTime<0||time<textureTime||time-textureTime>=FRAME_DELAY_MS||textureDark!=dark){
+        if(textureTime<0||time<textureTime||time-textureTime>=(FluidMotion.busy()?110L:FRAME_DELAY_MS)||textureDark!=dark){
         textureTime=time;textureDark=dark;
         int[] palette=dark?DARK_HALO:LIGHT_HALO;
         // Each region evolves locally. No common rotation or synchronized reset.

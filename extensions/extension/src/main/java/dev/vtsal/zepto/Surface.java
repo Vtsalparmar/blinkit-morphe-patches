@@ -93,7 +93,10 @@ final class Surface implements Runnable {
  int visited;
  void walk(View v,int depth){
   if(v==glow||v==settings||v==tab||depth>65||++visited>3200||v.getVisibility()!=View.VISIBLE||v.getAlpha()<.1f)return;
-  if(v instanceof EditText)return;
+  if(v instanceof EditText){
+   if(((EditText)v).getHint()!=null&&((EditText)v).getHint().toString().toLowerCase(Locale.US).startsWith("search"))items.add(new Item(v,"search",bounds(v)));
+   return;
+  }
   if(v instanceof ViewGroup){
    ViewGroup g=(ViewGroup)v;
    for(int j=0;j<g.getChildCount()&&visited<3200;j++)walk(g.getChildAt(j),depth+1);
@@ -132,6 +135,7 @@ final class Surface implements Runnable {
   w=root.getWidth();h=root.getHeight();if(w==0||h==0)return;
   root.getLocationInWindow(origin);visited=0;walk(root,0);
   Item home=find("Home",h*3/4,h),cat=find("Categories",h*3/4,h),deal=find("Deal Zone",h*3/4,h);
+  detectHeader(home,cat,deal);
   Item tracked=null;Rect slot=null,nav=null,side=null,cart=null,pref=null;
   if(w<h&&w<=dp(520)&&home!=null&&cat!=null&&deal!=null&&home.r.centerX()<cat.r.centerX()&&cat.r.centerX()<deal.r.centerX()&&Math.abs(deal.r.centerY()-cat.r.centerY())<dp(12)){
    nav=pill(cat,w/2,78);
@@ -293,6 +297,75 @@ final class Surface implements Runnable {
   TextView close=link(l,"Done");AlertDialog d=dialog(l);view.setOnClickListener(v->{d.dismiss();dashboard(0);});close.setOnClickListener(v->d.dismiss());
  }
  String rs(long n){return "₹"+String.format(Locale.US,"%,.2f",n/100.0).replaceFirst("\\.00$","");}
+ View navGroup;
+ View muted;
+ int headerEnd;
+ Typeface nativeFace;
+ void detectHeader(Item home,Item cat,Item deal){
+  navGroup=null;
+  if(home!=null&&cat!=null&&deal!=null){
+   if(home.v instanceof TextView)nativeFace=((TextView)home.v).getTypeface();
+   for(View v=cat.v;v!=null&&v!=root;v=v.getParent() instanceof View?(View)v.getParent():null){
+    Rect b=bounds(v);
+    if(b.width()>=w*.54f&&b.width()<w*.83f&&b.height()<=dp(82)&&b.height()>=dp(35)&&b.contains(home.r.centerX(),home.r.centerY())&&b.contains(deal.r.centerX(),deal.r.centerY())){
+     navGroup=v;break;
+    }
+   }
+  }
+  int status=0;WindowInsets win=root.getRootWindowInsets();
+  if(win!=null)status=Math.max(0,win.getSystemWindowInsetTop()-origin[1]);
+  int search=0,eta=0;
+  for(Item i:items){
+   if(i.r.centerY()>h*.205f||!i.v.isShown())continue;
+   String t=i.s.toLowerCase(Locale.US);
+   if(t.contains("minute")||t.endsWith(" mins"))eta=Math.max(eta,i.r.bottom);
+   if(!t.startsWith("search")&&!t.startsWith("double tap to search"))continue;
+   if(i.r.left>w*.55f)continue;
+   Rect box=pill(i,(int)(w*.72),64);
+   int edge=box!=null?box.bottom:i.r.centerY()+Math.round(.061f*w);
+   if(edge<h*.25f)search=Math.max(search,edge+dp(6));
+  }
+  headerEnd=search>0?search:eta>0?eta+dp(30):status+dp(58);
+  headerEnd=Math.min(headerEnd,h/4);
+ }
+ boolean neutralize(){
+  if(muted!=null)return true;
+  if(navGroup==null||!navGroup.isAttachedToWindow()||navGroup.getLayerType()!=View.LAYER_TYPE_NONE)return false;
+  Paint paint=new Paint();
+  paint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+   0,1.04f,0,0,14, 0,1.03f,0,0,17, 0,1.02f,0,0,20, 0,0,0,1,0}));
+  navGroup.setLayerType(View.LAYER_TYPE_HARDWARE,paint);muted=navGroup;
+  return true;
+ }
+ void resetNav(){
+  if(muted!=null){muted.setLayerType(View.LAYER_TYPE_NONE,null);muted=null;}
+ }
+ void fallbackNav(Rect s){
+  LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
+  row.setBackground(fill(Color.WHITE,48));
+  String[] titles={"Home","Categories","Deal Zone"};
+  for(int i=0;i<3;i++){
+   final int icon=i;
+   TextView v=new TextView(a){
+    final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Path line=new Path();
+    protected void onDraw(Canvas c){
+     super.onDraw(c);float size=getHeight()*.35f;
+     c.save();c.translate(getWidth()/2f-size/2,getHeight()*.12f);c.scale(size/24,size/24);
+     pen.setColor(0xff141518);pen.setStrokeWidth(2);pen.setStrokeJoin(Paint.Join.ROUND);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStyle(Paint.Style.STROKE);
+     if(icon==0){line.reset();line.moveTo(2,9);line.lineTo(12,2);line.lineTo(22,9);line.lineTo(22,22);line.lineTo(15,22);line.lineTo(15,15);line.lineTo(9,15);line.lineTo(9,22);line.lineTo(2,22);line.close();c.drawPath(line,pen);}
+     else if(icon==1){for(int k=0;k<4;k++){int x=2+11*(k%2),y=2+11*(k/2);c.drawRoundRect(x,y,x+8,y+8,2,2,pen);}}
+     else{c.drawCircle(12,12,10,pen);c.drawLine(8,16,16,8,pen);c.drawPoint(8,8,pen);c.drawPoint(16,16,pen);}
+     c.restore();
+    }
+   };
+   v.setGravity(Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);v.setPadding(0,0,0,dp(7));v.setTextSize(11);v.setTextColor(0xff141518);v.setText(titles[i]);if(nativeFace!=null)v.setTypeface(nativeFace);
+   row.addView(v,new LinearLayout.LayoutParams(0,-1,1));
+  }
+  int x=w/55;
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(s.left-x+dp(7),s.height());lp.leftMargin=x;lp.topMargin=s.top;
+  row.setPadding(0,0,dp(7),0);page.addView(row,lp);
+ }
  FrameLayout page;
  Object callback;
  static final class Back {
@@ -307,7 +380,7 @@ final class Surface implements Runnable {
  void leave(){
   if(page==null)return;
   if(callback!=null&&android.os.Build.VERSION.SDK_INT>=33)Back.remove(a,callback);
-  callback=null;root.removeView(page);page=null;selected=false;tabStyle();
+  callback=null;resetNav();root.removeView(page);page=null;selected=false;tabStyle();
   glow.setVisibility(View.VISIBLE);
   if(running){syncFrame();root.removeCallbacks(this);root.post(this);}
  }
@@ -316,14 +389,15 @@ final class Surface implements Runnable {
   selected=true;tabStyle();glow.setVisibility(View.GONE);settings.setVisibility(View.GONE);
   Rect slot=navTrack.read();
   boolean hasNav=slot!=null&&tab.getVisibility()==View.VISIBLE&&slot.top>h*3/4&&slot.bottom<=h;
+  final int top=headerEnd;
   final int cut=hasNav?slot.top-dp(4):h;
   final int end=hasNav?slot.bottom:h;
   final int start=hasNav?slot.left:w;
   page=new FrameLayout(a){
    @Override public boolean dispatchTouchEvent(MotionEvent e){
+    if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&e.getY()<top){post(Surface.this::leave);return false;}
     if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&e.getY()>=cut&&e.getY()<end){
      if(e.getX()>=start&&e.getX()<start+tab.getWidth())return true;
-     if(e.getX()<getWidth()*.26f){post(Surface.this::leave);return true;}
      post(Surface.this::leave);return false;
     }
     return super.dispatchTouchEvent(e);
@@ -335,21 +409,13 @@ final class Surface implements Runnable {
   };
   page.setClickable(true);page.setFocusableInTouchMode(true);
   LinearLayout screen=panel();screen.setPadding(0,0,0,0);
-  WindowInsets in=root.getRootWindowInsets();
-  int top=in==null?dp(30):Math.max(0,in.getSystemWindowInsetTop()-origin[1]);
-  screen.setPadding(0,top,0,hasNav?0:dp(28));
-  LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);
-  header.setPadding(dp(8),dp(4),dp(8),dp(4));screen.addView(header);
-  TextView back=link(header,"‹");back.setTextSize(32);back.setMinWidth(dp(48));back.setContentDescription("Back");back.setOnClickListener(v->leave());
-  TextView title=label(header,"Insights",22,ink);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-  link(header,"Settings").setOnClickListener(v->preferences());
+  screen.setBackgroundColor(0xfff4f5f7);
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  page.addView(screen,new FrameLayout.LayoutParams(-1,cut));
+  FrameLayout.LayoutParams area=new FrameLayout.LayoutParams(-1,Math.max(1,cut-top));area.topMargin=top;page.addView(screen,area);
   if(hasNav){
-   TextView home=button("⌂\nHome");home.setVisibility(View.VISIBLE);home.setElevation(0);home.setTextSize(11);home.setTextColor(0xff141518);home.setTypeface(Typeface.DEFAULT);home.setBackground(fill(Color.WHITE,48));
-   FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(Math.round(w*.21f),slot.height()-dp(5));hp.leftMargin=w/55+dp(2);hp.topMargin=slot.top+dp(2);page.addView(home,hp);
-   View bottom=new View(a);bottom.setBackgroundColor(paper);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,Math.max(0,h-end));bp.topMargin=end;page.addView(bottom,bp);
+   if(!neutralize())fallbackNav(slot);
+   View bottom=new View(a);bottom.setBackgroundColor(0xfff4f5f7);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,Math.max(0,h-end));bp.topMargin=end;page.addView(bottom,bp);
   }
   root.addView(page,-1,-1);page.requestFocus();
   if(callback==null&&android.os.Build.VERSION.SDK_INT>=33)callback=Back.add(a,this::leave);
@@ -367,11 +433,20 @@ final class Surface implements Runnable {
     int day=Integer.parseInt(row.day.substring(8));days[day]+=row.cents;times[day]++;count++;monthly+=row.cents;
    }
   }
-  TextView hero=label(l,rs(total),30,Color.WHITE);hero.setBackground(fill(0xff6416c7,16));
-  label(l,"Scanned spend  ·  "+delivered+" delivered  ·  "+cancelled+" cancelled / failed",14,ink);
-  if(emptyHistory&&on("insights"))label(l,"No orders yet. Your first delivered order will appear here after you open Your Orders.",15,purple);
-  else if(delivered==0)label(l,on("insights")?"Open Your Orders and scroll through the list slowly. Return here without leaving Zepto. Only recognised orders are counted.":"Enable Spending insights in Patch settings.",15,purple);
-  else{
+  l.setBackgroundColor(0xfff4f5f7);l.setPadding(dp(14),dp(8),dp(14),dp(32));
+  TextView section=label(l,"Spending insights",19,0xff11151a);
+  if(nativeFace!=null)section.setTypeface(nativeFace,Typeface.BOLD);
+  LinearLayout summary=panel();summary.setBackground(fill(Color.WHITE,14));summary.setPadding(dp(6),dp(8),dp(6),dp(12));l.addView(summary);
+  if(delivered==0&&cancelled==0){
+   TextView mark=label(summary,"▂ ▅ ▇",28,purple);mark.setGravity(Gravity.CENTER);mark.setPadding(0,dp(26),0,dp(12));
+   TextView headline=label(summary,emptyHistory?"No orders yet":"Your spending at a glance",17,0xff161519);headline.setGravity(Gravity.CENTER);
+   TextView hint=label(summary,on("insights")?"Visit Your Orders in Profile to see your spending here.":"Enable spending insights in Patch settings.",14,0xff616470);hint.setGravity(Gravity.CENTER);hint.setPadding(dp(20),0,dp(20),dp(24));
+  }else{
+   label(summary,"Total from scanned orders",13,0xff62656c);
+   TextView amount=label(summary,rs(total),29,0xff17141c);amount.setPadding(dp(10),0,dp(10),0);
+   label(summary,delivered+" delivered  ·  "+cancelled+" cancelled or failed",14,ink);
+  }
+  if(delivered>0){
    label(l,"Average  "+rs(Math.round((double)total/delivered))+"     Highest  "+rs(high),14,ink);
    LinearLayout arrows=new LinearLayout(a);arrows.setGravity(Gravity.CENTER);l.addView(arrows);
    TextView prev=link(arrows,"❮  ");label(arrows,new SimpleDateFormat("MMMM yyyy",Locale.US).format(c.getTime()),17,ink);TextView next=link(arrows,"  ❯");

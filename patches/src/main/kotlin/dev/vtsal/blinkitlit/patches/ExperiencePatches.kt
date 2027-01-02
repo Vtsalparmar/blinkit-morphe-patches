@@ -118,11 +118,16 @@ private object SwitchIcons : Fingerprint(definingClass = ICON, name = "e", param
 internal fun installCallback(className: String) {
     val m = ApplicationCreate.method
     check(m.accessFlags == 17 && m.implementation?.registerCount == 1)
-    val first = checkNotNull(m.implementation).instructions.first()
-    val call = (first as? ReferenceInstruction)?.reference as? MethodReference
-    check(first.opcode == Opcode.INVOKE_VIRTUAL && call?.definingClass == APP && call.name == "f" && call.parameterTypes.isEmpty() && call.returnType == "V")
-    // Application initialization remains first, independent callbacks may share this insertion point.
-    m.addInstructions(1, "invoke-static {p0}, $EXT$className;->install(Landroid/app/Application;)V")
+    val code = checkNotNull(m.implementation).instructions.toList()
+    val calls = code.map { (it as? ReferenceInstruction)?.reference as? MethodReference }
+    val type = "$EXT$className;"
+    val settings = "${EXT}RuntimePreferences;"
+    if (calls.any { it?.definingClass == type }) return
+    val start = calls.indexOfFirst { it?.definingClass == APP && it.name == "f" && it.parameterTypes.isEmpty() && it.returnType == "V" }
+    check(start >= 0 && code[start].opcode == Opcode.INVOKE_VIRTUAL && calls.take(start).all { it?.definingClass == settings })
+    // Saved settings are read first because analytics and monitoring start inside the stock
+    // initialization. Every other independent callback still waits until that is complete.
+    m.addInstructions(if (type == settings) 0 else start + 1, "invoke-static {p0}, $type->install(Landroid/app/Application;)V")
 }
 
 @Suppress("unused")

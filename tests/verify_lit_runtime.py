@@ -7,7 +7,8 @@ import tempfile
 source=Path("extensions/extension/src/main/java/dev/vtsal/blinkitlit/extension")
 classes=("OsmGeometry","HistoryHintPolicy","CartValuePolicy","SpendingLedger",
          "HistorySyncPolicy","HistoryFailure","OrderCardPolicy","OrderCardReader",
-         "SpendingPresentation","SpendingCalendar","ShoppingHabits","IconChoicePolicy","DeliveryPromotionPolicy","AmoledPalette","MemberCache","StartupPolicy","HomePromotionPolicy")
+         "SpendingPresentation","SpendingCalendar","ShoppingHabits","IconChoicePolicy","DeliveryPromotionPolicy","AmoledPalette","MemberCache","StartupPolicy","HomePromotionPolicy",
+         "SmoothPolicy")
 with tempfile.TemporaryDirectory(prefix="lit-runtime-") as directory:
     temp=Path(directory)
     tests=[]
@@ -17,11 +18,11 @@ with tempfile.TemporaryDirectory(prefix="lit-runtime-") as directory:
         path.write_text(text)
         package=re.search(r"^package ([\w.]+);",text,re.M)
         tests.append((path,(package.group(1)+"." if package else "")+path.stem))
-    assert len(tests)==18, "Unexpected policy test inventory"
+    assert len(tests)==19, "Unexpected policy test inventory"
     fixtures=list(Path("tests/order-card-fixtures").rglob("*.java"))+list(Path("tests/retrofit2").rglob("*.java"))
     subprocess.run(["javac","-d",str(temp),*[str(source/(name+".java")) for name in classes],
                     *map(str,fixtures),*[str(path) for path,_ in tests]],check=True)
     for _,name in tests:
         print("Lit policy:",name,flush=True)
         subprocess.run(["java","-cp",str(temp),name],check=True)
-print("All 18 Lit runtime policy tests passed")
+print("All 19 Lit runtime policy tests passed")

@@ -8,8 +8,8 @@ import android.os.Bundle;
 public final class RuntimePreferences {
     private static volatile SharedPreferences prefs;
     private static volatile Bundle installed;
-    // Read for every frame, so it is kept ready.
-    private static volatile boolean cartValue;
+    // Read on every event, list bind or frame, so they are kept ready.
+    private static volatile boolean smooth,cartValue;
     private static final String PREFIX="dev.vtsal.blinkitlit.patch.";
     private RuntimePreferences() {}
     public static synchronized void install(Application a) {
@@ -21,7 +21,7 @@ public final class RuntimePreferences {
         prefs=a.getSharedPreferences("blinkit_community_runtime", Context.MODE_PRIVATE);
         refresh();
     }
-    private static void refresh(){cartValue=enabled("cart_value");}
+    private static void refresh(){smooth=enabled("smooth");cartValue=enabled("cart_value");}
     public static boolean enabled(String key) {
         SharedPreferences p=prefs;
         Bundle applied=installed;
@@ -63,6 +63,12 @@ public final class RuntimePreferences {
         // Any failure leaves the stock page as it was.
         try{HomePromotionPolicy.filterPage(vm,page);}catch(RuntimeException|LinkageError ignored){}
     }
+    /** Less background work and Blinkit's own faster drawing. What the screens show stays the same. */
+    public static boolean smooth(){return smooth;}
+    /** Null keeps the answer from Blinkit's server. */
+    public static Boolean smoothFlag(String key){return smooth?SmoothPolicy.flag(key):null;}
+    /** Blinkit waits for the disk after every change. Apply shows the new value at once and writes it in the same order. */
+    public static void save(SharedPreferences.Editor change){if(smooth)change.apply();else change.commit();}
     static boolean cartValue(){return cartValue;}
     public static boolean haptics(){return enabled("haptics");}
     public static boolean allowPostDeliveryReview(boolean eligible){return eligible&&!enabled("post_delivery_review");}

@@ -74,6 +74,7 @@ public final class PatchSettingsActivity extends Activity {
         if(installed("amoled"))toggle("AMOLED dark mode","amoled","Pure black backgrounds in Dark mode. Fully close and reopen Blinkit to apply.");
         addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render()));
         section("Performance");
+        if(installed("smooth"))toggle("Smoother app","smooth","Less background work and faster drawing while you scroll. Reopen Blinkit to apply.");
         toggle("Force highest refresh rate","refresh");
         section("Feedback");
         toggle("Disable app vibrations","haptics");
@@ -162,7 +163,7 @@ public final class PatchSettingsActivity extends Activity {
             if(!applied)return;
             if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);
             else RuntimePreferences.set(this,key,checked);
-            if("amoled".equals(key)||"hide_district".equals(key)||"spending_dashboard".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
+            if("amoled".equals(key)||"hide_district".equals(key)||"spending_dashboard".equals(key)||"smooth".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
         });
         r.addView(s);if(applied)r.setOnClickListener(v->s.setChecked(!s.isChecked()));card.addView(r);
     }

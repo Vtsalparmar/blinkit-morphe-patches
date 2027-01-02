@@ -23,6 +23,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodRefere
 private fun panelTarget(ins: com.android.tools.smali.dexlib2.iface.instruction.Instruction, decoration:Boolean): String? {
     if(ins.opcode!=Opcode.INVOKE_VIRTUAL && ins.opcode!=Opcode.INVOKE_VIRTUAL_RANGE)return null
     val ref=(ins as? ReferenceInstruction)?.reference as? MethodReference ?: return null
+    if(ref.name!="setBackgroundColor" && ref.name!="setColor")return null
     if(ref.returnType!="V" || ref.parameterTypes.map{it.toString()}!=listOf("I"))return null
     return when {
         ref.definingClass=="Landroid/view/View;"&&ref.name=="setBackgroundColor"->"panel"
@@ -161,7 +162,7 @@ private fun refineHeaderAndNav() {
 @Suppress("unused")
 val amoledDarkMode = patch(
     name = "AMOLED dark mode (Lit)",
-    description = "Adds optional pure-black backgrounds when Dark mode is active. Enable in Patches Settings and reopen the app.",
+    description = "Uses pure-black backgrounds when Dark mode is active. On by default; turn off in Patches Settings and reopen the app.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit Lit", packageName = "com.grofers.customerapp.lit",

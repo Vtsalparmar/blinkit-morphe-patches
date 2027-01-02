@@ -5,9 +5,9 @@ Scope: regular Blinkit (APKM) and Blinkit Lit (APK), version 18.45.1, ARM64 buil
 release; it does not change tracking, cart arithmetic, analytics or order history functionality.
 
 ## Appearance
-Enable the separately selectable patch (selected by default), then turn on
+Apply the separately selectable patch (selected by default). Control it with
 **Profile → Patches Settings → Appearance → AMOLED dark mode**. The runtime switch
-defaults off and is latched for the process at startup. Fully close/force-stop and
+defaults on and is latched for the process at startup. Fully close/force-stop and
 reopen the app after changing it. The app's existing Dark or System Default theme
 still decides the effective appearance. Light mode must remain unmodified.
 Turning off AMOLED and reopening restores the normal stock dark appearance.
@@ -49,7 +49,7 @@ all screens have been visually tested.
   application and visual verification are separate tests.
 
 ### Device matrix (both apps)
-1. Default switch OFF; compare stock Dark, Light and System Default.
+1. Turn the switch OFF and reopen; compare stock Dark, Light and System Default.
 2. Enable AMOLED and force-stop/reopen. Dark home, categories, search results,
    product details, cart, checkout, order history, profile, settings, Insights,
    bottom sheets and dialogs. Confirm black page backgrounds, dark cards, legible

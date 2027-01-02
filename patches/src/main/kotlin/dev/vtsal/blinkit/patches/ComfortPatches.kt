@@ -38,6 +38,8 @@ private const val VIBRATION_GATE = "Ldev/vtsal/blinkit/extension/VibrationGate;"
 private fun vibrationTarget(ins: com.android.tools.smali.dexlib2.iface.instruction.Instruction): MethodReference? {
     if (ins.opcode != Opcode.INVOKE_VIRTUAL && ins.opcode != Opcode.INVOKE_VIRTUAL_RANGE && ins.opcode != Opcode.INVOKE_INTERFACE && ins.opcode != Opcode.INVOKE_INTERFACE_RANGE) return null
     val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference ?: return null
+    if (ref.definingClass != "Landroid/view/View;" && ref.definingClass != "Landroid/os/Vibrator;" &&
+        ref.definingClass != "Landroid/view/ScrollFeedbackProvider;") return null
     val args = ref.parameterTypes.map { it.toString() }
     return ref.takeIf {
         (ref.definingClass == "Landroid/view/ScrollFeedbackProvider;" && ref.returnType == "V" &&
@@ -153,6 +155,13 @@ private object ReviewHomeBar : Fingerprint(
     name = "f", returnType = "V", parameters = listOf("Landroidx/fragment/app/FragmentActivity;",
         "Lcom/blinkit/quickdelivery/config/models/PrimaryConfigData\$BottomNavBarData;",
         "Lcom/blinkit/consumerapp/ui/bottomnavbar/j;"))
+private const val STICKY_BASE = "Lcom/blinkit/commons/ui/ui/customviews/stickyoverlay/suboverlays/base/BaseStickyContainer;"
+private object ReviewStickyMerge : Fingerprint(definingClass = STICKY_BASE, name = "T0",
+    parameters = listOf("Ljava/util/List;", "Ljava/util/List;"), returnType = "V")
+private object ReviewStickySetup : Fingerprint(definingClass = STICKY_BASE, name = "a",
+    parameters = listOf("Ljava/util/List;", "Landroid/view/View;", "Lcom/blinkit/commons/core/stickyoverlay/interfaces/d;"), returnType = "V")
+private object ReviewStickyUpdate : Fingerprint(definingClass = STICKY_BASE, name = "b1",
+    parameters = listOf("Lcom/blinkit/commonwidgetized/ui/ui/view/adapterupdater/itemupdater/a;", "Ljava/lang/Integer;"), returnType = "V")
 private object DelayedAutomaticReview : Fingerprint(
     definingClass = "Lcom/blinkit/consumerapp/ui/screens/support/viewmodel/a;",
     name = "V", parameters = listOf("Ljava/lang/Object;"), returnType = "Ljava/lang/Object;"
@@ -172,6 +181,19 @@ val hidePostDeliveryReview = patch(
         // Entry only, so the other patches can still verify the native return path.
         ReviewHomeBar.method.addInstructions(0,
             "invoke-static {p0, p1}, Ldev/vtsal/blinkit/extension/ReviewBanner;->bind(Landroid/view/View;Landroid/app/Activity;)V")
+        val restoreBanner = "invoke-static {p0}, Ldev/vtsal/blinkit/extension/ReviewBanner;->beforeStickyBind(Landroid/view/View;)V"
+        val merge = ReviewStickyMerge.method
+        check(merge.implementation?.registerCount == 4)
+        val mergeCode = checkNotNull(merge.implementation).instructions
+        // Restore only when the native merged models are changing, before
+        // c1 recomputes the adapter, not on identical response heartbeats.
+        val stores = mergeCode.indices.filter { j -> mergeCode[j].opcode == Opcode.IPUT_OBJECT }
+        check(stores.size == 2)
+        merge.addInstructions(stores.last()+1, restoreBanner)
+        check(ReviewStickySetup.method.implementation?.registerCount == 7)
+        check(ReviewStickyUpdate.method.implementation?.registerCount == 3)
+        ReviewStickySetup.method.addInstructions(0,restoreBanner)
+        ReviewStickyUpdate.method.addInstructions(0,restoreBanner)
         val observer = AutomaticReviewObserver.method
         check(observer.implementation?.registerCount == 21)
         val code = checkNotNull(observer.implementation).instructions

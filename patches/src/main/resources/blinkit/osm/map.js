@@ -291,6 +291,7 @@
     function selection(c) {
         if(fatal) return {fatal:true};
         if (!independent || !map) return null;
+        if(typeof c.fixedSelection==='boolean'&&!preview)fixedSelection=c.fixedSelection;
         placeSelectionPin(c);
         const key=[c.x,c.y,window.innerWidth,window.innerHeight,c.locked].join('/');
         if(key!==lastLayout) {

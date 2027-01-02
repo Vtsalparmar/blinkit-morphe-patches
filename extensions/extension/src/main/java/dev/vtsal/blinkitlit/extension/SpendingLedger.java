@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.*;
 import java.time.format.*;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /** Pure aggregation of explicitly identified, dated, INR-denominated orders.
  * The server's displayed order amount is not a verified net payment or refund. */
@@ -12,6 +13,27 @@ public final class SpendingLedger {
     public static final ZoneId ZONE=ZoneId.of("Asia/Kolkata");
     private static final Locale EN=Locale.ENGLISH;
     private static final Locale IN=new Locale("en","IN");
+    private static final Pattern IDENTITY=Pattern.compile("[A-Za-z0-9_-]{1,128}"),EMPTY_IDENTITY=Pattern.compile("0+|(?i)null");
+    private static final Pattern AMOUNT=Pattern.compile("(?i)(?:₹|INR|Rs\\.?)[ ]*(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{2})*,[0-9]{3}|[0-9]{1,3}(?:,[0-9]{3})+)(?:\\.[0-9]{1,2})?");
+    private static final Pattern CURRENCY=Pattern.compile("(?i)^(?:₹|INR|Rs\\.?)[ ]*"),SPACES=Pattern.compile("\\s+"),YEAR=Pattern.compile("[0-9]{4}");
+    private static final BigDecimal MAX_AMOUNT=new BigDecimal("10000000");
+    // Building a formatter costs far more than parsing. Order is significant.
+    private static final DateTimeFormatter[] DATE_FORMATS=formats(
+        "uuuu-MM-dd","d MMM uuuu","d MMMM uuuu","d MMM, uuuu",
+        "d MMMM, uuuu","d MMM uuuu, h:mm a","d MMMM uuuu, h:mm a","d MMM, uuuu, h:mm a",
+        "d MMM uuuu 'at' h:mm a","d MMMM uuuu 'at' h:mm a","uuuu-MM-dd HH:mm:ss","d MMMM, uuuu, h:mm a",
+        "d MMM, uuuu 'at' h:mm a","d MMMM, uuuu 'at' h:mm a","MMM d, uuuu","MMMM d, uuuu",
+        "MMM d, uuuu, h:mm a","MMMM d, uuuu, h:mm a","d MMM uuuu h:mm a","d MMMM uuuu h:mm a",
+        "d MMM uuuu, HH:mm","d MMMM uuuu, HH:mm","d MMM uuuu HH:mm","d MMMM uuuu HH:mm",
+        "d MMM uuuu, h:mma","d MMMM uuuu, h:mma","d MMM uuuu h:mma","d MMMM uuuu h:mma",
+        "d MMM, uuuu h:mm a","d MMMM, uuuu h:mm a","d-MMM-uuuu","d-MMMM-uuuu",
+        "EEE, d MMM uuuu","EEE, d MMM uuuu, h:mm a","MMM d uuuu","MMMM d uuuu",
+        "MMM d uuuu h:mm a","MMMM d uuuu h:mm a");
+    private static DateTimeFormatter[] formats(String... patterns){
+        DateTimeFormatter[] out=new DateTimeFormatter[patterns.length];
+        for(int i=0;i<out.length;i++)out[i]=new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(patterns[i]).toFormatter(EN).withResolverStyle(ResolverStyle.STRICT);
+        return out;
+    }
     private final LinkedHashMap<String,Row> rows=new LinkedHashMap<>();
     public static final class Row {
         public final String id;public final LocalDate date;public final MonthDay monthDay;public final BigDecimal amount;
@@ -33,25 +55,27 @@ public final class SpendingLedger {
     public static String identity(Object o){
         if(!(o instanceof String)&&!(o instanceof Integer)&&!(o instanceof Long))return null;
         String id=String.valueOf(o).trim();
-        return id.matches("[A-Za-z0-9_-]{1,128}")&&!id.matches("0+|(?i)null")?id:null;
+        return IDENTITY.matcher(id).matches()&&!EMPTY_IDENTITY.matcher(id).matches()?id:null;
     }
     public static BigDecimal amount(Object raw){
         if(!(raw instanceof String))return null;
         String v=((String)raw).trim().replace('\u00a0',' ');
         // Reject unlabelled numbers (minor units unknown), discounts, ranges and totals with extra prose.
-        if(!v.matches("(?i)(?:₹|INR|Rs\\.?)[ ]*(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{2})*,[0-9]{3}|[0-9]{1,3}(?:,[0-9]{3})+)(?:\\.[0-9]{1,2})?"))return null;
+        if(!AMOUNT.matcher(v).matches())return null;
         try{
-            BigDecimal a=new BigDecimal(v.replaceFirst("(?i)^(?:₹|INR|Rs\\.?)[ ]*","").replace(",",""));
-            return a.signum()>=0&&a.compareTo(new BigDecimal("10000000"))<=0?a:null;
+            BigDecimal a=new BigDecimal(CURRENCY.matcher(v).replaceFirst("").replace(",",""));
+            return a.signum()>=0&&a.compareTo(MAX_AMOUNT)<=0?a:null;
         }catch(NumberFormatException e){return null;}
     }
     public static LocalDate date(Object raw){
         if(!(raw instanceof String))return null;
-        String s=((String)raw).trim().replace('\u00a0',' ').replace('\u202f',' ').replaceAll("\\s+"," ");LocalDate d=null;
+        String s=SPACES.matcher(((String)raw).trim().replace('\u00a0',' ').replace('\u202f',' ')).replaceAll(" ");LocalDate d=null;
+        // Every accepted format contains a full year. Skip failed parses for other labels.
+        if(!YEAR.matcher(s).find())return null;
         try{d=Instant.parse(s).atZone(ZONE).toLocalDate();}catch(DateTimeException ignored){}
         if(d==null)try{d=OffsetDateTime.parse(s).atZoneSameInstant(ZONE).toLocalDate();}catch(DateTimeException ignored){}
-        if(d==null)for(String pattern:new String[]{"uuuu-MM-dd","d MMM uuuu","d MMMM uuuu","d MMM, uuuu","d MMMM, uuuu","d MMM uuuu, h:mm a","d MMMM uuuu, h:mm a","d MMM, uuuu, h:mm a","d MMM uuuu 'at' h:mm a","d MMMM uuuu 'at' h:mm a","uuuu-MM-dd HH:mm:ss","d MMMM, uuuu, h:mm a","d MMM, uuuu 'at' h:mm a","d MMMM, uuuu 'at' h:mm a","MMM d, uuuu","MMMM d, uuuu","MMM d, uuuu, h:mm a","MMMM d, uuuu, h:mm a","d MMM uuuu h:mm a","d MMMM uuuu h:mm a","d MMM uuuu, HH:mm","d MMMM uuuu, HH:mm","d MMM uuuu HH:mm","d MMMM uuuu HH:mm","d MMM uuuu, h:mma","d MMMM uuuu, h:mma","d MMM uuuu h:mma","d MMMM uuuu h:mma","d MMM, uuuu h:mm a","d MMMM, uuuu h:mm a","d-MMM-uuuu","d-MMMM-uuuu","EEE, d MMM uuuu","EEE, d MMM uuuu, h:mm a","MMM d uuuu","MMMM d uuuu","MMM d uuuu h:mm a","MMMM d uuuu h:mm a"}){
-            try{d=LocalDate.parse(s,new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(EN).withResolverStyle(ResolverStyle.STRICT));break;}catch(DateTimeException ignored){}
+        if(d==null)for(DateTimeFormatter format:DATE_FORMATS){
+            try{d=LocalDate.parse(s,format);break;}catch(DateTimeException ignored){}
         }
         return d!=null&&d.getYear()>=2013&&!d.isAfter(LocalDate.now(ZONE))?d:null;
     }

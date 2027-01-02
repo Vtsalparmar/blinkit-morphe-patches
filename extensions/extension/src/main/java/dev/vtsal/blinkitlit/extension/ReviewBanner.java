@@ -8,6 +8,7 @@ import android.view.ViewTreeObserver;
 import android.widget.TextView;
 import java.lang.ref.WeakReference;
 import java.util.WeakHashMap;
+import java.util.List;
 
 /** The home prompt is independent of the review dialog and the manual star widget. */
 public final class ReviewBanner implements View.OnAttachStateChangeListener,
@@ -16,7 +17,7 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
     private final View bar;
     private final int[] point=new int[2];
     private ViewTreeObserver tree;
-    private View hidden,title,action;
+    private View hidden,title,action,footer;
     private long next;
     private boolean queued;
     private int low,high,budget;
@@ -59,7 +60,7 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
     }
     private void restore(){
         if(hidden!=null&&hidden.getVisibility()==View.GONE)hidden.setVisibility(View.VISIBLE);
-        hidden=title=action=null;
+        hidden=title=action=footer=null;
     }
     private static boolean matches(View v,String expected){
         if(v==null)return false;
@@ -67,10 +68,68 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
         if(value!=null&&expected.equalsIgnoreCase(value.toString().trim()))return true;
         if(v instanceof TextView)value=((TextView)v).getText();
         else if("com.blinkit.blink.elements.ui.atoms.text.BlinkitTextView".equals(v.getClass().getName())){
-            try{value=(CharSequence)v.getClass().getMethod("getText").invoke(v);}
+            try{value=(CharSequence)MemberCache.call(v,"getText");}
             catch(ReflectiveOperationException|RuntimeException ignored){return false;}
         }else return false;
         return value!=null&&expected.equalsIgnoreCase(value.toString().trim());
+    }
+    // Refresh before a recycled sticky footer is rebound to a different model.
+    // Never suppress a replacement cart, tracking strip or unrelated sticky row.
+    public static void beforeStickyBind(View view){
+        if(view==null)return;
+        for(WeakReference<ReviewBanner> ref:watchers.values()){
+            ReviewBanner w=ref.get();
+            if(w!=null&&w.hidden!=null&&(inside(w.hidden,view)||inside(view,w.hidden))){
+                w.restore();w.onGlobalLayout();
+            }
+        }
+    }
+    private static final String FOOTER="com.blinkit.commons.ui.ui.customviews.stickyoverlay.suboverlays.";
+    private static boolean isFooter(View v){
+        String n=v.getClass().getName();return n.equals(FOOTER+"FloatingStickyFooterContainer")||n.equals(FOOTER+"StickyFooterContainer");
+    }
+    private static boolean singleFooterModel(View v){
+        if(!(v instanceof ViewGroup)||!isFooter(v))return false;
+        try{
+            Object list=v.getClass().getMethod("getMergedStickyList").invoke(v);
+            return list instanceof List&&((List<?>)list).size()==1;
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
+    }
+    private static boolean singleFooterItem(View v){
+        return singleFooterModel(v)&&((ViewGroup)v).getChildCount()==1;
+    }
+    private boolean promptBounds(View v){
+        if(v==null||!(v instanceof ViewGroup)||inside(bar,v)||v.getWidth()<bar.getWidth()*.70f||
+                v.getHeight()==0||v.getHeight()>bar.getHeight()*1.6f)return false;
+        v.getLocationInWindow(point);
+        return point[1]>=low&&point[1]+v.getHeight()<=high;
+    }
+    private static boolean onlyVisibleChild(ViewGroup parent,View child){
+        for(int i=0;i<parent.getChildCount();i++){
+            View v=parent.getChildAt(i);
+            if(v!=child&&v.getVisibility()==View.VISIBLE&&v.getWidth()>0&&v.getHeight()>0)return false;
+        }
+        return true;
+    }
+    private View outerPrompt(View inner,View root){
+        View candidate=inner;
+        // A floating sticky footer paints its own background separately from
+        // the child content. Collapse the complete footer only when it has
+        // exactly one native model/item, proved to be the review prompt.
+        boolean singleton=true;
+        for(View v=inner;v.getParent() instanceof ViewGroup;){
+            ViewGroup parent=(ViewGroup)v.getParent();
+            if(parent==root||!promptBounds(parent))break;
+            if(isFooter(parent)){
+                footer=parent;
+                if(singleFooterItem(parent))candidate=parent;
+                break;
+            }
+            singleton=singleton&&!parent.getClass().getName().contains("RecyclerView")&&onlyVisibleChild(parent,v);
+            if(singleton)candidate=parent;
+            v=parent;
+        }
+        return candidate;
     }
     private static final String PROMPT="Rate your order experience";
     private static boolean inside(View v,View parent){
@@ -94,7 +153,8 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
         if(tree==null||!bar.isShown()||bar.getWidth()==0||bar.getHeight()==0)return;
         if(hidden!=null){
             if(hidden.getVisibility()==View.GONE&&hidden.isAttachedToWindow()&&inside(title,hidden)&&inside(action,hidden)
-                    &&matches(title,PROMPT)&&matches(action,"Rate"))return;
+                    &&matches(title,PROMPT)&&matches(action,"Rate")
+                    &&(hidden!=footer||singleFooterModel(footer)))return;
             restore();
         }
         bar.getLocationInWindow(point);
@@ -105,10 +165,8 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
         if(title!=null&&action!=null){
             for(View v=title;v!=null&&v!=root;v=v.getParent() instanceof View?(View)v.getParent():null){
                 if(!inside(action,v)||v.getWidth()<bar.getWidth()*.70f)continue;
-                v.getLocationInWindow(point);
-                if(v instanceof ViewGroup&&!inside(bar,v)&&v.getHeight()<=bar.getHeight()*1.6f
-                        &&point[1]>=low&&point[1]+v.getHeight()<=high){
-                    hidden=v;v.setVisibility(View.GONE);return;
+                if(promptBounds(v)){
+                    hidden=outerPrompt(v,root);hidden.setVisibility(View.GONE);return;
                 }
                 break;
             }

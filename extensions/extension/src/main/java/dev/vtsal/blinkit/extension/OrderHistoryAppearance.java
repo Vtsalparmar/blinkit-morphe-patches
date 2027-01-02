@@ -21,6 +21,7 @@ final class OrderHistoryAppearance implements View.OnAttachStateChangeListener,
     private static final WeakHashMap<View,Boolean> addressRoots=new WeakHashMap<>();
     private ViewTreeObserver observer;
     private boolean pending;
+    private final android.util.SparseBooleanArray canvasIds=new android.util.SparseBooleanArray();
     private final WeakHashMap<Drawable,Integer> originals=new WeakHashMap<>();
     private final WeakHashMap<View,Integer> originalTints=new WeakHashMap<>();
     private OrderHistoryAppearance(View view,boolean address){root=view;this.address=address;}
@@ -39,8 +40,13 @@ final class OrderHistoryAppearance implements View.OnAttachStateChangeListener,
     }
     private boolean isAddressCanvas(View view){
         if(!address||view.getId()==View.NO_ID)return false;
-        try{return "corner_round_bg".equals(view.getResources().getResourceEntryName(view.getId()));}
-        catch(android.content.res.Resources.NotFoundException ignored){return false;}
+        int id=view.getId(),known=canvasIds.indexOfKey(id);
+        if(known>=0)return canvasIds.valueAt(known);
+        boolean canvas;
+        try{canvas="corner_round_bg".equals(view.getResources().getResourceEntryName(id));}
+        catch(android.content.res.Resources.NotFoundException ignored){canvas=false;}
+        canvasIds.put(id,canvas);
+        return canvas;
     }
     private int map(int stock,boolean canvas){
         return address?AmoledPalette.addressSurface(stock,true,true,canvas):

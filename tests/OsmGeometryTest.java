@@ -3,6 +3,16 @@ public class OsmGeometryTest {
     private static void check(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
         check(OsmGeometry.valid(22.7,72.8));
+        // Every page title the map bridge used to search for separately.
+        check(OsmGeometry.screenTitle(" review your DELIVERY pin ")==OsmGeometry.TITLE_REVIEW);
+        check(OsmGeometry.screenTitle("Confirm location")==OsmGeometry.TITLE_CONFIRM);
+        for(String t:new String[]{"Edit location","Change location","Edit delivery pin","Confirm delivery pin","Edit address","Choose delivery location"})
+            check(OsmGeometry.screenTitle(t)==OsmGeometry.TITLE_EDIT);
+        for(String t:new String[]{"Share current location","Share your location","Share location"})
+            check(OsmGeometry.screenTitle(t)==OsmGeometry.TITLE_SHARE);
+        for(String t:new String[]{"Getting your pin location...","Getting your pin location\u2026","Getting your pin location"})
+            check(OsmGeometry.screenTitle(t)==OsmGeometry.TITLE_LOADING);
+        check(OsmGeometry.screenTitle("Confirm location now")==0&&OsmGeometry.screenTitle("")==0&&OsmGeometry.screenTitle(null)==0);
         check(!OsmGeometry.valid(Double.NaN,72.8));
         check(!OsmGeometry.valid(90,0));
         check(!OsmGeometry.valid(0,181));

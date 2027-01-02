@@ -83,7 +83,7 @@ for ns in ("blinkit","blinkitlit"):
 order=(base/"OrderHistoryNavigation.java").read_text()
 assert "LocalCartStrip.attachHistoryController(a,controller)" in order
 assert 'Object root=field(controller,"b"),bar=field(controller,"d")' in local
-assert 'getMethod("getCurrentSelectedTab").invoke(bar)' in local
+assert 'MemberCache.call(bar,"getCurrentSelectedTab")' in local
 assert 'return "Order Again".equalsIgnoreCase(name)' in local
 assert "historyBindings" in local and "if(existing!=null)existing.dispose()" in local
 assert "Cart pill mounted" in local and "Waiting for visible selected history tab" in local

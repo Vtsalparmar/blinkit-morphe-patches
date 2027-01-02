@@ -106,9 +106,14 @@ public final class NativeHistorySync{
     private static Object field(Object o,String n)throws ReflectiveOperationException{
         Field f=o.getClass().getDeclaredField(n);f.setAccessible(true);return f.get(o);
     }
+    /** The app's own preference store. Share this single obfuscated accessor
+     * so automatic sync and manual history capture cannot diverge. */
+    static Object accountPreferences()throws ReflectiveOperationException{
+        return type("com.blinkit.preferences.a").getMethod("c").invoke(null);
+    }
     private static byte[] account(boolean observe){
         try{
-            Object pref=type("com.blinkit.preferences.a").getMethod("c").invoke(null);
+            Object pref=accountPreferences();
             if(observe){
                 Object nativePrefs=field(pref,"a");
                 if(nativePrefs instanceof SharedPreferences&&watched!=nativePrefs){
@@ -162,7 +167,7 @@ public final class NativeHistorySync{
     }
     static String details(){
         if(!RuntimePreferences.showDashboard()||!same(visibleAccount,account(false)))return status();
-        return "Blinkit Lit 0.1.0 · "+status()+"\nOrder Again cart: "+LocalCartStrip.diagnostic()+"\nCart glow: "+CartPillGlow.diagnostic()+"\nInsights navigation: "+InsightsNavigation.diagnostic()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
+        return PatchSettingsActivity.VERSION+" · "+status()+"\nOrder Again cart: "+LocalCartStrip.diagnostic()+"\nCart glow: "+CartPillGlow.diagnostic()+"\nInsights navigation: "+InsightsNavigation.diagnostic()+"\nRequest stage: "+requestStage+"\nNative model: "+modelKind+"\nRoute type: "+pathKind+"\nRequest method: "+methodKind+"\nHTTP status: "+(httpStatus==0?"Unavailable":String.valueOf(httpStatus))+"\nResponse type: "+responseKind+"\nFailure: "+failure+"\nPages received this run: "+pages+"\nUnparsed candidates: "+unknown+
             "\nCached orders: "+rows().size()+"\nOrders missing year: "+SpendingLedger.missingYears(rows())+"\nYear inference: newest-first sequence, anchored to scan date\nUnresolved order years: "+SpendingLedger.missingYears(SpendingLedger.estimateDates(rows(),snapshotDate()))+"\nSnapshot: "+(snapshot==null?"none":new java.text.SimpleDateFormat("dd MMM, HH:mm",Locale.ENGLISH).format(new Date(snapshot.timestamp)))+
             "\nTotals use delivered order values from available history.\nModel types / redacted field formats:\n"+String.join("\n",shapes);
     }

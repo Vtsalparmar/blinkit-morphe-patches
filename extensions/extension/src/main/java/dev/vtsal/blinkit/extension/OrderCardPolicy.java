@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.MonthDay;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.ResolverStyle;
 import java.util.*;
@@ -24,16 +25,23 @@ public final class OrderCardPolicy {
     private static final Pattern DURATION=Pattern.compile("(?i)^(?:order\\s+)?delivered(?:\\s+successfully)?(?:\\s+in\\s+(?:under\\s+|about\\s+|just\\s+)?[0-9]{1,4}\\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours)(?:\\s+[0-9]{1,2}\\s*(?:m|min|mins|minute|minutes))?)?[.!]?$");
     private static final Pattern STATUS_DATE=Pattern.compile("(?i)^((?:order\\s+)?(?:delivered(?:\\s+successfully)?(?:\\s+in\\s+[0-9]{1,4}\\s*(?:m|min|mins|minute|minutes|hr|hrs|hour|hours))?|cancelled|canceled|refunded|returned))\\s*(?:,|[-–—]|on\\b|at\\b)\\s*(.+)$");
     private static final Set<String> WORDS=new HashSet<>(Arrays.asList("order","orders","ordered","placed","on","at","date","delivered","delivery","successfully","in","under","about","just","min","mins","minute","minutes","m","h","hr","hrs","hour","hours","am","pm","today","yesterday","cancelled","canceled","refunded","returned","rejected","failed","partially","pending","payment","total","amount","paid","rs","inr","for","items","item","and","ago","completed","received","your","was","is","has","been","not","out","of","expected","estimated","refund","initiated","requested","return"));
+    private static final Pattern INVISIBLE=Pattern.compile("[\\u200b\\u200c\\u200d\\u200e\\u200f\\u2060\\ufeff]"),BOLD=Pattern.compile("\\*\\*([^*\\n]+)\\*\\*"),UNDERLINE=Pattern.compile("__([^_\\n]+)__");
+    private static final Pattern TOKEN=Pattern.compile("(?iu)[\\p{L}]+|[0-9]+|[₹.,:;|•·/()\\-–—'’*~]|\\s+|.");
+    private static final Pattern PAIR=Pattern.compile("^(.+)(?:\\s+[-–—]\\s+|,\\s+)(.+)$");
+    private static final DateTimeFormatter[] PARTIAL_FORMATS={partial("d MMM"),partial("d MMMM"),partial("MMM d"),partial("MMMM d")};
+    private static DateTimeFormatter partial(String pattern){
+        return new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
+    }
     private OrderCardPolicy(){}
     static String clean(String s){
-        return s.replace('\u00a0',' ').replace('\u202f',' ').replaceAll("[\\u200b\\u200c\\u200d\\u200e\\u200f\\u2060\\ufeff]","")
-            .replaceAll("\\*\\*([^*\\n]+)\\*\\*","$1").replaceAll("__([^_\\n]+)__","$1").trim();
+        s=INVISIBLE.matcher(s.replace('\u00a0',' ').replace('\u202f',' ')).replaceAll("");
+        return UNDERLINE.matcher(BOLD.matcher(s).replaceAll("$1")).replaceAll("$1").trim();
     }
     // Fixed vocabulary only. Never emit unknown words or actual digits.
     public static String template(Object raw){
         if(!(raw instanceof String))return "absent";
         String s=(String)raw;if(s.length()>512)return "long text";
-        Matcher m=Pattern.compile("(?iu)[\\p{L}]+|[0-9]+|[₹.,:;|•·/()\\-–—'’*~]|\\s+|.").matcher(s);
+        Matcher m=TOKEN.matcher(s);
         StringBuilder b=new StringBuilder();int tokens=0;
         while(m.find()&&tokens++<40){
             String v=m.group(),word=v.toLowerCase(Locale.ROOT);
@@ -65,8 +73,8 @@ public final class OrderCardPolicy {
         if(!SHORT_DATE.matcher(s).matches())return null;
         s=s.replaceFirst("(?i)[ ,]+(?:at )?[0-9]{1,2}:[0-9]{2}\\s*(?:am|pm)?$","")
             .replaceAll("[,/-]+"," ").replaceAll("\\s+"," ").trim();
-        for(String pattern:new String[]{"d MMM","d MMMM","MMM d","MMMM d"}){
-            try{return MonthDay.parse(s,new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT));}
+        for(DateTimeFormatter format:PARTIAL_FORMATS){
+            try{return MonthDay.parse(s,format);}
             catch(java.time.DateTimeException ignored){}
         }
         return null;
@@ -141,7 +149,7 @@ public final class OrderCardPolicy {
             if(v!=null){amounts.add(v.stripTrailingZeros());return;}
             // Split only when an entire half is a recognized status or
             // currency amount. Do not extract money from arbitrary sentences.
-            Matcher pair=Pattern.compile("^(.+)(?:\\s+[-–—]\\s+|,\\s+)(.+)$").matcher(s);
+            Matcher pair=PAIR.matcher(s);
             if(pair.matches()){
                 String first=pair.group(1),second=pair.group(2);
                 if(DURATION.matcher(first).matches()||EXCLUDED.matcher(first).matches()||

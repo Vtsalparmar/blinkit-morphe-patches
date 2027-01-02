@@ -188,9 +188,8 @@ val liveCartValue = patch(
             .sortedByDescending { it.first }.forEach { (index, hook) -> render.addInstructions(index, hook) }
         val change = CartChange.method
         check(change.accessFlags == 17 && change.implementation?.registerCount == 9)
-        val returns = checkNotNull(change.implementation).instructions.toList().indices.filter {
-            checkNotNull(change.implementation).instructions.toList()[it].opcode == Opcode.RETURN_OBJECT
-        }
+        val changeCode = checkNotNull(change.implementation).instructions.toList()
+        val returns = changeCode.indices.filter { changeCode[it].opcode == Opcode.RETURN_OBJECT }
         check(returns.size == 10)
         returns.asReversed().forEach { i ->
             change.addInstructions(i, "invoke-static {}, $HELPER->changed()V")

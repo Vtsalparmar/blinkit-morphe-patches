@@ -26,13 +26,13 @@ public final class SpendingHistoryCapture {
     private SpendingHistoryCapture(){}
     private static Object field(Object obj,String name){
         if(obj==null)return null;
-        try{Field f=obj.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(obj);}
+        try{Field f=MemberCache.declared(obj.getClass(),name);return f==null?null:f.get(obj);}
         catch(ReflectiveOperationException|RuntimeException|LinkageError e){return null;}
     }
     private static Object call(Object obj,String name)throws ReflectiveOperationException{return obj.getClass().getMethod(name).invoke(obj);}
     private static boolean accountCurrent(){
         try{
-            Object prefs=Class.forName("com.bumptech.glide.f").getMethod("M").invoke(null);
+            Object prefs=NativeHistorySync.accountPreferences();
             Object raw=prefs.getClass().getMethod("d",String.class,String.class).invoke(prefs,"cell","");
             if(!(raw instanceof String)||((String)raw).isEmpty()){clear();account=null;return false;}
             MessageDigest md=MessageDigest.getInstance("SHA-256");md.update(SALT);

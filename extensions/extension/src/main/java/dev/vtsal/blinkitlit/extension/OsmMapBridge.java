@@ -511,23 +511,23 @@ public final class OsmMapBridge {
         final View root;
         ActivityContext(View v){root=v;}
     }
-    private static boolean screenHeading(View v,int depth,String title){
-        if(v==null||depth>40||!v.isShown())return false;
-        if(v instanceof TextView){
-            CharSequence t=((TextView)v).getText();
-            if(t!=null&&title.equalsIgnoreCase(t.toString().trim()))return true;
-        }
+    // Collect every known page title in one pass over the visible hierarchy.
+    private static int screenTitles(View v,int depth){
+        if(v==null||depth>40||!v.isShown())return 0;
+        int found=0;
+        if(v instanceof TextView)found|=OsmGeometry.screenTitle(((TextView)v).getText());
         if("com.blinkit.blink.elements.ui.atoms.text.BlinkitTextView".equals(v.getClass().getName())){
-            try{Object t=call(v,"getText");if(t instanceof CharSequence&&title.equalsIgnoreCase(t.toString().trim()))return true;}
+            try{Object t=call(v,"getText");if(t instanceof CharSequence)found|=OsmGeometry.screenTitle((CharSequence)t);}
             catch(Exception|LinkageError ignored){}
         }
-        CharSequence d=v.getContentDescription();
-        if(d!=null&&title.equalsIgnoreCase(d.toString().trim()))return true;
+        found|=OsmGeometry.screenTitle(v.getContentDescription());
         if(v instanceof ViewGroup){
             ViewGroup g=(ViewGroup)v;
-            for(int i=0;i<g.getChildCount();i++)if(screenHeading(g.getChildAt(i),depth+1,title))return true;
+            // A review heading overrides every other title, so stop there.
+            for(int i=0;i<g.getChildCount()&&(found&OsmGeometry.TITLE_REVIEW)==0;i++)
+                found|=screenTitles(g.getChildAt(i),depth+1);
         }
-        return false;
+        return found;
     }
     // Runtime trace 12 proved the config marker arrived but the review remained
     // an S3 nested session: Google never ran the native pin/lock configuration.
@@ -539,18 +539,14 @@ public final class OsmMapBridge {
         if(!view.isAttachedToWindow()||!view.isShown())return false;
         ActivityContext activity=addressActivity(view);
         if(activity==null)return false;
-        boolean heading=screenHeading(activity.root,0,"Review your delivery pin");
-        boolean edit=!heading&&(screenHeading(activity.root,0,"Confirm location")||
-            screenHeading(activity.root,0,"Edit location")||screenHeading(activity.root,0,"Change location")||
-            screenHeading(activity.root,0,"Edit delivery pin")||screenHeading(activity.root,0,"Confirm delivery pin")||
-            screenHeading(activity.root,0,"Edit address")||screenHeading(activity.root,0,"Choose delivery location"));
-        s.shareSurface=!heading&&(s.trackingMapOrigin||screenHeading(activity.root,0,"Share current location")||
-            screenHeading(activity.root,0,"Share your location")||screenHeading(activity.root,0,"Share location"));
+        int titles=screenTitles(activity.root,0);
+        boolean heading=(titles&OsmGeometry.TITLE_REVIEW)!=0;
+        boolean edit=!heading&&(titles&(OsmGeometry.TITLE_CONFIRM|OsmGeometry.TITLE_EDIT))!=0;
+        s.shareSurface=!heading&&(s.trackingMapOrigin||(titles&OsmGeometry.TITLE_SHARE)!=0);
         seedShareMap(owner,s);
         s.editSurface=edit;
-        s.confirmSearch=edit&&screenHeading(activity.root,0,"Confirm location");
-        s.pinLoading=s.confirmSearch&&(screenHeading(activity.root,0,"Getting your pin location...")||
-            screenHeading(activity.root,0,"Getting your pin location…")||screenHeading(activity.root,0,"Getting your pin location"));
+        s.confirmSearch=edit&&(titles&OsmGeometry.TITLE_CONFIRM)!=0;
+        s.pinLoading=s.confirmSearch&&(titles&OsmGeometry.TITLE_LOADING)!=0;
         if(!s.confirmSearch)s.manualMode=false;
         else if(s.pinLoading)s.manualMode=true;
         s.reviewHeadingConfirmed=heading;
@@ -811,17 +807,19 @@ public final class OsmMapBridge {
 
     private static Object field(Object object, String name) throws ReflectiveOperationException {
         if (object == null) return null;
-        for(Class<?> type=object.getClass();type!=null;type=type.getSuperclass()){
-            try { Field f=type.getDeclaredField(name);f.setAccessible(true);return f.get(object); }
-            catch(NoSuchFieldException ignored){}
-        }
-        throw new NoSuchFieldException(name);
+        Field f=MemberCache.inherited(object.getClass(),name);
+        if(f==null)throw new NoSuchFieldException(name);
+        return f.get(object);
     }
     private static Object optionalField(Object o, String name) {
-        try { return field(o, name); } catch (Exception ignored) { return null; }
+        if (o == null) return null;
+        try {
+            Field f=MemberCache.inherited(o.getClass(),name);
+            return f==null?null:f.get(o);
+        } catch (Exception ignored) { return null; }
     }
     private static Object call(Object o, String name) throws ReflectiveOperationException {
-        return o.getClass().getMethod(name).invoke(o);
+        return MemberCache.call(o,name);
     }
     private static double number(Object n) {
         return n instanceof Number ? ((Number)n).doubleValue() : Double.NaN;

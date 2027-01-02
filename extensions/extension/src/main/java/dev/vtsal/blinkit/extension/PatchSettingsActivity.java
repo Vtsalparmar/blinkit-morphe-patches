@@ -18,6 +18,8 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 public final class PatchSettingsActivity extends Activity {
+    // The release build replaces this development version.
+    static final String VERSION="morphe blinkit 0.1.1";
     private static final String PREFIX="dev.vtsal.blinkit.patch.";
     private Bundle applied;
     private boolean renderedDark;
@@ -88,7 +90,7 @@ public final class PatchSettingsActivity extends Activity {
             }
         }
         createCard(24);
-        addLinkRow("vts:) patches","morphe blinkit 0.1.1",SettingsGlyph.REPOSITORY,
+        addLinkRow("vts:) patches",VERSION,SettingsGlyph.REPOSITORY,
             SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
         addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
             renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");

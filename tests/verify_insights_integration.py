@@ -70,4 +70,10 @@ for item in ("displayedEpoch!=NativeHistorySync.accountEpoch()", "auxDialog.dism
 assert 'Alpha 37' not in sync
 worker=sync.split('run.task=IO.submit(()->{')[1].split('MAIN.post(')[0]
 assert "SpendingHistoryCapture.parsePage(result)" in worker
+# 18.49.1 once left manual capture on a stale obfuscated account accessor.
+for package in ("blinkit","blinkitlit"):
+    folder=base.parent.parent/package/"extension"
+    capture=(folder/"SpendingHistoryCapture.java").read_text()
+    assert "NativeHistorySync.accountPreferences()" in capture and "Class.forName(" not in capture
+    assert (folder/"NativeHistorySync.java").read_text().count("accountPreferences()")==2
 print("Sign-out, account switching, dashboard cleanup and worker parsing guards passed")

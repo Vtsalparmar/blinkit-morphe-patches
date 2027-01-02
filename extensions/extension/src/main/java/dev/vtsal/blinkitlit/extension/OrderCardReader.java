@@ -23,7 +23,7 @@ final class OrderCardReader {
     private static boolean is(Object obj,String type){return obj!=null&&type.equals(obj.getClass().getName());}
     private static Object get(Object obj,String name){
         if(obj==null)return null;
-        try{Field f=obj.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(obj);}
+        try{Field f=MemberCache.declared(obj.getClass(),name);return f==null?null:f.get(obj);}
         catch(ReflectiveOperationException|RuntimeException|LinkageError e){return null;}
     }
     static boolean orderContainer(Object obj){

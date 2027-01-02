@@ -4,6 +4,21 @@ import java.util.ArrayList;
 
 public final class OsmGeometry {
     private OsmGeometry() {}
+    public static final int TITLE_REVIEW=1,TITLE_CONFIRM=2,TITLE_EDIT=4,TITLE_SHARE=8,TITLE_LOADING=16;
+    private static final String[] TITLES={"Review your delivery pin","Confirm location",
+        "Edit location","Change location","Edit delivery pin","Confirm delivery pin","Edit address","Choose delivery location",
+        "Share current location","Share your location","Share location",
+        "Getting your pin location...","Getting your pin location…","Getting your pin location"};
+    private static final int[] TITLE_KINDS={TITLE_REVIEW,TITLE_CONFIRM,
+        TITLE_EDIT,TITLE_EDIT,TITLE_EDIT,TITLE_EDIT,TITLE_EDIT,TITLE_EDIT,
+        TITLE_SHARE,TITLE_SHARE,TITLE_SHARE,TITLE_LOADING,TITLE_LOADING,TITLE_LOADING};
+    /** The kind of address page named by a complete, visible title, or 0. */
+    public static int screenTitle(CharSequence raw) {
+        if(raw==null)return 0;
+        String text=raw.toString().trim();
+        for(int i=0;i<TITLES.length;i++)if(TITLES[i].equalsIgnoreCase(text))return TITLE_KINDS[i];
+        return 0;
+    }
     // Both values must be present in the same explicit address payload.
     // Never mix a missing address coordinate with current device location.
     public static double[] explicitCoordinate(java.util.Map<?,?> params) {

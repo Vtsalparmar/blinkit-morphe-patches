@@ -68,7 +68,7 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
         if(value!=null&&expected.equalsIgnoreCase(value.toString().trim()))return true;
         if(v instanceof TextView)value=((TextView)v).getText();
         else if("com.blinkit.blink.elements.ui.atoms.text.BlinkitTextView".equals(v.getClass().getName())){
-            try{value=(CharSequence)v.getClass().getMethod("getText").invoke(v);}
+            try{value=(CharSequence)MemberCache.call(v,"getText");}
             catch(ReflectiveOperationException|RuntimeException ignored){return false;}
         }else return false;
         return value!=null&&expected.equalsIgnoreCase(value.toString().trim());

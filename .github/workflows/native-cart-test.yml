@@ -71,7 +71,7 @@ jobs:
       - name: Test scoped order card extraction
         run: |
           mkdir -p /tmp/blinkit-order-card-test
-          javac -d /tmp/blinkit-order-card-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/OrderCardPolicy.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/OrderCardReader.java tests/OrderCardPolicyTest.java
+          javac -d /tmp/blinkit-order-card-test extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/OrderCardPolicy.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/OrderCardReader.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/MemberCache.java tests/OrderCardPolicyTest.java
           java -cp /tmp/blinkit-order-card-test OrderCardPolicyTest
           javac -cp /tmp/blinkit-order-card-test -d /tmp/blinkit-order-card-test $(find tests/order-card-fixtures -name '*.java') tests/OrderCardReaderTest.java
           java -cp /tmp/blinkit-order-card-test dev.vtsal.blinkit.extension.OrderCardReaderTest
@@ -90,7 +90,7 @@ jobs:
           mkdir -p /tmp/blinkit-shopping-habits
           javac -d /tmp/blinkit-shopping-habits extensions/extension/src/main/java/dev/vtsal/blinkit/extension/SpendingLedger.java extensions/extension/src/main/java/dev/vtsal/blinkit/extension/ShoppingHabits.java tests/ShoppingHabitsTest.java
           java -cp /tmp/blinkit-shopping-habits ShoppingHabitsTest
-      - name: Test all 13 Lit runtime policies
+      - name: Test all 16 Lit runtime policies
         run: python3 tests/verify_lit_runtime.py
       - name: Verify Insights integration source contracts
         run: python3 tests/verify_insights_integration.py

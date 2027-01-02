@@ -38,6 +38,8 @@ private const val VIBRATION_GATE = "Ldev/vtsal/blinkitlit/extension/VibrationGat
 private fun vibrationTarget(ins: com.android.tools.smali.dexlib2.iface.instruction.Instruction): MethodReference? {
     if (ins.opcode != Opcode.INVOKE_VIRTUAL && ins.opcode != Opcode.INVOKE_VIRTUAL_RANGE && ins.opcode != Opcode.INVOKE_INTERFACE && ins.opcode != Opcode.INVOKE_INTERFACE_RANGE) return null
     val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference ?: return null
+    if (ref.definingClass != "Landroid/view/View;" && ref.definingClass != "Landroid/os/Vibrator;" &&
+        ref.definingClass != "Landroid/view/ScrollFeedbackProvider;") return null
     val args = ref.parameterTypes.map { it.toString() }
     return ref.takeIf {
         (ref.definingClass == "Landroid/view/ScrollFeedbackProvider;" && ref.returnType == "V" &&

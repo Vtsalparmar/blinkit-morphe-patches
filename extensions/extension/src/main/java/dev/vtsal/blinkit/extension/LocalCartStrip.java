@@ -41,7 +41,7 @@ final class LocalCartStrip {
     static String diagnostic(){return historyStage;}
     private static void reportHistory(String stage){if(!stage.equals(historyStage)){historyStage=stage;android.util.Log.i("BlinkitLocalCart","Order Again: "+stage);}}
     private static Binding historyBinding(Activity a){WeakReference<Binding> ref=historyBindings.get(a);return ref==null?null:ref.get();}
-    private static Object field(Object o,String name)throws ReflectiveOperationException{Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}
+    private static Object field(Object o,String name)throws ReflectiveOperationException{Field f=MemberCache.declared(o.getClass(),name);if(f==null)throw new NoSuchFieldException(name);return f.get(o);}
     private LocalCartStrip(){}
     // The existing Order Again replacement already receives the actual native
     // controller. Its original DEX fields b and d are the tab content
@@ -93,11 +93,11 @@ final class LocalCartStrip {
     private static String title(Object model)throws ReflectiveOperationException{
         if(model==null)return null;
         for(String method:new String[]{"B2","E2"}){
-            Object state=model.getClass().getMethod(method).invoke(model);
+            Object state=MemberCache.call(model,method);
             if(state==null)continue;
-            Object text=state.getClass().getMethod("getTitle").invoke(state);
+            Object text=MemberCache.call(state,"getTitle");
             if(text==null)continue;
-            Object name=text.getClass().getMethod("i3").invoke(text);
+            Object name=MemberCache.call(text,"i3");
             if(name instanceof String&&!((String)name).trim().isEmpty())return ((String)name).trim();
         }
         return null;
@@ -107,7 +107,7 @@ final class LocalCartStrip {
         // Native bar owns the current selection. Child model.l() is a
         // configuration flag and can remain unchanged after navigation.
         try{
-            Object current=bar.getClass().getMethod("getCurrentSelectedTab").invoke(bar);
+            Object current=MemberCache.call(bar,"getCurrentSelectedTab");
             String name=title(current);
             if(name!=null)return "Order Again".equalsIgnoreCase(name);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}

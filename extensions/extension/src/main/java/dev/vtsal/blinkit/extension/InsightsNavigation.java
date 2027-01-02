@@ -37,7 +37,7 @@ public final class InsightsNavigation {
     private InsightsNavigation(){}
     static boolean coveringStockCart(){return active!=null||exiting!=null;}
     private static Object field(Object obj,String name)throws ReflectiveOperationException{
-        Field f=obj.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(obj);
+        Field f=MemberCache.declared(obj.getClass(),name);if(f==null)throw new NoSuchFieldException(name);return f.get(obj);
     }
     private static boolean expected(View v,int i)throws ReflectiveOperationException{
         if(!TAB.equals(v.getClass().getName()))return false;
@@ -391,7 +391,7 @@ public final class InsightsNavigation {
         m.setAccessible(true);m.invoke(v,state);
     }
     private static void styleLocal(LocalTab tab,boolean selected){tab.activeVisual=selected;tab.setSelected(selected);tab.refresh();}
-    private static Object get(View v,String method)throws ReflectiveOperationException{return v.getClass().getMethod(method).invoke(v);}
+    private static Object get(View v,String method)throws ReflectiveOperationException{return MemberCache.call(v,method);}
     private static int titleColor(View v){try{return v instanceof TextView?((TextView)v).getCurrentTextColor():((Number)get(v,"getTextColor")).intValue();}catch(ReflectiveOperationException|RuntimeException e){return SettingsStyle.secondary(v.getContext());}}
     private static int titleWeight(View v){try{return v instanceof TextView?((TextView)v).getTypeface().getWeight():((Number)get(v,"getFontWeight")).intValue();}catch(ReflectiveOperationException|RuntimeException e){return 400;}}
     private static String titleFamily(View v){try{return v instanceof TextView?null:(String)get(v,"getFontFamily");}catch(ReflectiveOperationException|RuntimeException e){return null;}}

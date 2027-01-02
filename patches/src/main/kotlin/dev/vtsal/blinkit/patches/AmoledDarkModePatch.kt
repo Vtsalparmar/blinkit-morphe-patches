@@ -59,6 +59,11 @@ private fun patchPanels(){
 private const val HELPER = "Ldev/vtsal/blinkit/extension/AmoledTheme;"
 private const val COLOR = "Landroidx/compose/ui/graphics/u;"
 private const val SPEC = "Lcom/blinkit/blink/config/core/color/spec/d;"
+/** A color chosen by name, with an optional opacity for light and for dark mode. */
+private const val NAMED = "Lcom/blinkit/blink/config/core/color/spec/b;"
+private const val OPACITY = "Lcom/blinkit/blink/config/core/opacity/spec/c;"
+private const val THEME = "Lcom/blinkit/blink/config/compose/theme/context/a;"
+private const val RESOLVER = "Lcom/blinkit/blink/config/compose/color/resolver/a;"
 private object AddressPickerLifecycle : Fingerprint(
     definingClass = "Lcom/blinkit/consumerapp/ui/base/ViewBindingBottomSheetFragment;",
     name = "y3", parameters = listOf("Landroid/view/View;", "Landroid/os/Bundle;"), returnType = "V")
@@ -69,7 +74,7 @@ private object NativeThemeColor : Fingerprint(
     definingClass = "Lcom/zomato/ui/atomiclib/utils/v0;",
     name = "Q", parameters = listOf("Landroid/content/Context;", "I"), returnType = "I")
 private object ComposeThemeColor : Fingerprint(
-    definingClass = "Lcom/blinkit/blink/config/compose/theme/context/a;",
+    definingClass = THEME,
     name = "a", parameters = listOf(SPEC), returnType = COLOR)
 
 private const val DRAWABLE = "Lcom/blinkit/commons/ui/ui/customdrawable/l;"
@@ -198,9 +203,24 @@ val amoledDarkMode = patch(
         check(compose.accessFlags == 17 && compose.implementation?.registerCount == 3)
         check(initial.opcode == Opcode.INVOKE_VIRTUAL && first?.definingClass == "Ljava/lang/Object;" && first.name == "getClass")
         // v0 is a free local at entry. Unknown, explicit-opacity, and non-dark
-        // specs all continue into the original resolver.
+        // specs all continue into the original resolver. This runs for every color
+        // on a Compose screen, so the fields are read directly instead of by reflection.
         compose.addInstructions(0, """
-            invoke-static {p0, p1}, $HELPER->composeColor(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+            instance-of v0, p1, $NAMED
+            if-eqz v0, :stock_color
+            iget-object v0, p0, $THEME->b:$RESOLVER
+            if-eqz v0, :stock_color
+            iget-object v0, v0, $RESOLVER->b:Lcom/blinkit/blink/config/core/appearance/BlinkAppearance;
+            invoke-static {v0}, $HELPER->composeDark(Ljava/lang/Object;)Z
+            move-result v0
+            if-eqz v0, :stock_color
+            check-cast p1, $NAMED
+            iget-object v0, p1, $NAMED->b:$OPACITY
+            if-nez v0, :stock_color
+            iget-object v0, p1, $NAMED->c:$OPACITY
+            if-nez v0, :stock_color
+            iget-object v0, p1, $NAMED->a:Ljava/lang/String;
+            invoke-static {v0}, $HELPER->composeColor(Ljava/lang/String;)Ljava/lang/Object;
             move-result-object v0
             if-eqz v0, :stock_color
             check-cast v0, $COLOR

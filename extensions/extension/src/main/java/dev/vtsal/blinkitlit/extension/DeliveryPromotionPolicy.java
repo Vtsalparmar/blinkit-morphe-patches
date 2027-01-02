@@ -7,12 +7,14 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Remove only a positively identified standalone tracking promotion. */
 public final class DeliveryPromotionPolicy {
     private DeliveryPromotionPolicy(){}
+    private static final Pattern MARKS=Pattern.compile("[*_<>&!\\s]+");
     private static String normalize(String s){
-        return s.toLowerCase(Locale.ROOT).replaceAll("[*_<>&!]", " ").replaceAll("\\s+"," ").trim();
+        return MARKS.matcher(s.toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
     }
     static boolean voucher(String s){
         String n=normalize(s);

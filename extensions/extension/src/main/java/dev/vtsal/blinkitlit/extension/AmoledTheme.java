@@ -103,11 +103,6 @@ public final class AmoledTheme {
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return stock;}
     }
     private static final class Compose {
-        static final Field resolver=field("com.blinkit.blink.config.compose.theme.context.a","b");
-        static final Field mode=field("com.blinkit.blink.config.compose.color.resolver.a","b");
-        static final Field path=field("com.blinkit.blink.config.core.color.spec.b","a");
-        static final Field lightOpacity=field("com.blinkit.blink.config.core.color.spec.b","b");
-        static final Field darkOpacity=field("com.blinkit.blink.config.core.color.spec.b","c");
         static final Object black=box(AmoledPalette.BLACK),surface=box(AmoledPalette.SURFACE),
             elevated=box(AmoledPalette.ELEVATED),high=box(AmoledPalette.HIGH);
         private static Object box(int argb){
@@ -126,19 +121,12 @@ public final class AmoledTheme {
             }
         }
     }
+    // Both run for every colour on a Compose screen. The patch reads the theme mode and the
+    // colour name directly from the app and has already excluded colours with their own opacity.
+    public static boolean composeDark(Object mode){return active&&isDark(mode);}
     // Null is the explicit fail-open signal: the original resolver then runs unchanged.
-    public static Object composeColor(Object context,Object spec){
-        if(!active||context==null||spec==null||
-            !spec.getClass().getName().equals("com.blinkit.blink.config.core.color.spec.b"))return null;
-        try{
-            if(Compose.path==null||Compose.resolver==null||Compose.mode==null||
-                Compose.lightOpacity==null||Compose.darkOpacity==null)return null;
-            int role=AmoledPalette.token((String)Compose.path.get(spec));
-            if(role==0)return null;
-            if(Compose.lightOpacity.get(spec)!=null||Compose.darkOpacity.get(spec)!=null)return null;
-            Object resolver=Compose.resolver.get(context);
-            if(resolver==null||!isDark(Compose.mode.get(resolver)))return null;
-            return Compose.color(role);
-        }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
+    public static Object composeColor(String path){
+        int role=AmoledPalette.token(path);
+        return role==0?null:Compose.color(role);
     }
 }

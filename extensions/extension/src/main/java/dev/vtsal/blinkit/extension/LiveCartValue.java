@@ -38,14 +38,19 @@ public final class LiveCartValue {
         final Method getter,setter;
         private ViewTreeObserver tree;
         private String seen;
+        private int count=-1;
         private boolean visible;
         LabelWatch(View v) throws ReflectiveOperationException {
             view=new WeakReference<>(v);
             getter=v.getClass().getMethod("getText");
             setter=v.getClass().getMethod("setText",CharSequence.class);
         }
+        private CharSequence raw(View v) throws ReflectiveOperationException {
+            if(v instanceof android.widget.TextView)return ((android.widget.TextView)v).getText();
+            Object o=getter.invoke(v);return o instanceof CharSequence?(CharSequence)o:null;
+        }
         String text(View v) throws ReflectiveOperationException {
-            Object o=getter.invoke(v);return o instanceof CharSequence?o.toString():null;
+            CharSequence value=raw(v);return value==null?null:value.toString();
         }
         void attach(View v){
             if(tree!=null&&tree.isAlive())return;
@@ -65,10 +70,12 @@ public final class LiveCartValue {
             try{
                 boolean showing=v.isShown()&&v.getWindowVisibility()==View.VISIBLE;
                 if(!showing){visible=false;return true;}
-                String current=text(v);
-                boolean rebound=!visible||!java.util.Objects.equals(current,seen);
-                visible=true;seen=current;
-                int count=CartValuePolicy.count(current);
+                // This runs for every frame, so an unchanged label is only compared, not parsed again.
+                CharSequence current=raw(v);
+                boolean edited=seen==null?current!=null:current==null||!seen.contentEquals(current);
+                boolean rebound=!visible||edited;
+                visible=true;
+                if(rebound){seen=current==null?null:current.toString();count=CartValuePolicy.count(seen);}
                 if(count>0){if(rebound)changed();else retryMissing(count);}
             }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
             return true;
@@ -78,11 +85,12 @@ public final class LiveCartValue {
             if(old==null)return;
             String next=CartValuePolicy.label(old,snapshot.forCount(CartValuePolicy.count(old)));
             if(!old.equals(next))setter.invoke(v,next);
-            seen=next;
+            seen=next;count=CartValuePolicy.count(next);
         }
     }
     private static volatile String diagnostic="Waiting for cart";
     private static Object liveData, observer, composeState;
+    private static Method copyText;
     private static Method getState, setState;
     private static Snapshot latest=Snapshot.EMPTY;
     private static Reader reader;
@@ -106,7 +114,7 @@ public final class LiveCartValue {
     static long localQuantity(){return latest.quantity;}
     static String localLabel(){Snapshot s=latest;return enabled()&&s.amount!=null&&s.quantity>0?CartValuePolicy.label(s.quantity+(s.quantity==1?" item":" items"),s.amount):null;}
     static List<String> localImages(){return enabled()?latest.images:java.util.Collections.emptyList();}
-    private static boolean enabled(){return RuntimePreferences.enabled("cart_value");}
+    private static boolean enabled(){return RuntimePreferences.cartValue();}
     private static void report(String next){
         if(!next.equals(diagnostic)){diagnostic=next;android.util.Log.i("BlinkitCartValue",next);}
     }
@@ -341,8 +349,8 @@ public final class LiveCartValue {
         if(stock==null||!COMPOSE_TEXT.equals(stock.getClass().getName()))return stock;
         try{
             Class<?> type=stock.getClass();
-            Field field=type.getDeclaredField("a");field.setAccessible(true);
-            Object value=field.get(stock);
+            Field field=MemberCache.declared(type,"a");
+            Object value=field==null?null:field.get(stock);
             if(!(value instanceof String))return stock;
             String old=(String)value;
             int count=CartValuePolicy.count(old);
@@ -365,12 +373,12 @@ public final class LiveCartValue {
             if(enabled()&&snapshot.forCount(count)==null)retryMissing(count);
             String next=CartValuePolicy.label(old,enabled()?snapshot.forCount(count):null);
             if(old.equals(next))return stock;
-            for(Method m:type.getDeclaredMethods()){
+            if(copyText==null)for(Method m:type.getDeclaredMethods()){
                 Class<?>[] p=m.getParameterTypes();
                 if("a".equals(m.getName())&&java.lang.reflect.Modifier.isStatic(m.getModifiers())&&
-                    p.length==12&&p[0]==type&&p[1]==String.class&&p[11]==int.class&&m.getReturnType()==type)
-                    return m.invoke(null,stock,next,null,null,0,null,null,null,null,null,null,0x3fffe);
+                    p.length==12&&p[0]==type&&p[1]==String.class&&p[11]==int.class&&m.getReturnType()==type){copyText=m;break;}
             }
+            if(copyText!=null)return copyText.invoke(null,stock,next,null,null,0,null,null,null,null,null,null,0x3fffe);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
         return stock;
     }

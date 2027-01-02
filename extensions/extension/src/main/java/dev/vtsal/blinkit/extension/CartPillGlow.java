@@ -18,11 +18,18 @@ public final class CartPillGlow {
     private static final float HALO_DP=48f;
     private static final long seed=new Random().nextLong();
     private static final long FRAME_DELAY_MS=24L;
+    // Between price changes the colors only drift slowly, so fewer frames look the same.
+    private static final long CALM_DELAY_MS=40L;
     private static WeakReference<android.app.Activity> foreground=new WeakReference<>(null);
     static void resumed(android.app.Activity a){
         foreground=new WeakReference<>(a);
+        redraw();
+    }
+    /** Ask every mounted halo for one new frame. */
+    private static void redraw(){
         for(Legacy l:new ArrayList<>(legacy.values()))if(l!=null&&l.visible())l.bloom.invalidateSelf();
         if(frameState!=null)try{stateSet.invoke(frameState,SystemClock.uptimeMillis());}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+        LocalCartStrip.redraw();
     }
     static void paused(android.app.Activity a){
         if(foreground.get()!=a)return;
@@ -52,38 +59,36 @@ public final class CartPillGlow {
         if(frameState!=null&&lastComposeDraw>0&&changedAt-lastComposeDraw<150)
             try{stateSet.invoke(frameState,changedAt);}catch(ReflectiveOperationException|RuntimeException ignored){}
     }
+    private static long frameDelay(long now){return animating(now)?FRAME_DELAY_MS:CALM_DELAY_MS;}
+    static long frameDelay(){return frameDelay(SystemClock.uptimeMillis());}
     private static boolean animating(long now){return changedAt>0&&now>=changedAt&&now-changedAt<PULSE_MS&&flowEnabled();}
     private static float pulse(long now){return animating(now)?Math.min(1f,(float)(1.5*(1-Math.exp(-.015*(now-changedAt)))*Math.exp(-.0013*(now-changedAt)))):0f;}
     private static boolean dimensions(float w,float h,float d){
         return d>0&&Float.isFinite(w)&&Float.isFinite(h)&&h>=24*d&&h<=104*d&&w>=h*1.65f;
     }
-    // Main-thread renderer shared by Compose, native strips and local tab pills.
+    // Renderer shared by Compose, native strips and local tab pills.
     // Shader coordinates use the measured pill, never a fixed screenshot size.
-    // A bounded, reusable alpha texture in normalized pill coordinates.
-    private static final int W=384,H=160,N=512;
+    // A background thread paints the next frame while the main thread only draws
+    // the last finished one, so the glow can never delay scrolling or a tap.
+    // Bounded, reusable alpha textures in normalized pill coordinates: one is on
+    // screen, one may still be uploading and one is being painted.
+    private static final int W=256,H=108,N=512;
     private static final Paint rim=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
     private static final RectF dest=new RectF();
-    private static final int[] pixels=new int[W*H],phase=new int[W*H],rgb=new int[2*N];
-    private static final float[] distance=new float[W*H],power=new float[2*N],spread=new float[2*N],fall=new float[1025];
-    private static Bitmap texture;
+    private static final android.os.Handler MAIN=new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final Runnable PAINT=CartPillGlow::paint,REDRAW=CartPillGlow::redraw;
+    private static volatile Bitmap finished;
+    private static volatile boolean painting;
+    // The requested frame. Only the main thread writes it, and never while a frame is being painted.
+    private static float nextRatio,nextPulse;
+    private static long nextTime;
+    private static boolean nextDark;
+    // Everything below belongs to the one paint that is running.
+    private static final Bitmap[] frames=new Bitmap[3];
+    private static int turn;
     private static float lastRatio;
-    private static long textureTime = -1;
-    private static boolean textureDark;
-    private static final class Shape {
-        final int[] phases=new int[W*H];
-        final float[] distances=new float[W*H];
-        final float ratio;
-        Shape(float r){ratio=r;}
-    }
-    private static volatile Shape ready;
-    private static volatile boolean preparing;
-    private static void prepareShape(float ratio) {
-        try {
-            Shape next=new Shape(ratio);
-            compute(next.phases,next.distances,ratio);
-            ready=next;
-        } finally { preparing=false; }
-    }
+    private static int[] pixels,phase,rgb;
+    private static float[] distance,power,spread,fall;
     private static final float[] hues=new float[8],levels=new float[8],widths=new float[8];
     private static float blend(float[] values,int index){
         float u=index*(8f/N);
@@ -93,27 +98,19 @@ public final class CartPillGlow {
         return values[a]+(values[(a+1)&7]-values[a])*u;
     }
     private static void geometry(float ratio){
-        if(texture==null){
-            texture=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
-            for(int i=0;i<fall.length;i++){
+        if(fall==null){
+            pixels=new int[W*H];phase=new int[W*H];rgb=new int[2*N];
+            distance=new float[W*H];power=new float[2*N];spread=new float[2*N];
+            float[] curve=new float[1025];
+            for(int i=0;i<curve.length;i++){
                 double z=i/320.;
-                fall[i]=(float)(.75*Math.exp(-z*z)+.25*Math.exp(-4.8*z*z));
+                curve[i]=(float)(.75*Math.exp(-z*z)+.25*Math.exp(-4.8*z*z));
             }
+            fall=curve;
         }
         if(lastRatio==ratio)return;
-        Shape next=ready;
-        if(next!=null){
-            ready=null;
-            System.arraycopy(next.phases,0,phase,0,phase.length);
-            System.arraycopy(next.distances,0,distance,0,distance.length);
-            lastRatio=next.ratio;
-            textureTime=-1;
-        }
-        if(lastRatio!=ratio && !preparing){
-            preparing=true;
-            try { android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(()->prepareShape(ratio)); }
-            catch(RuntimeException ignored){preparing=false;}
-        }
+        compute(phase,distance,ratio);
+        lastRatio=ratio;
     }
     private static void compute(int[] phase,float[] distance,float ratio){
         for(int j=0,k=0;j<H;j++)for(int i=0;i<W;i++,k++){
@@ -157,17 +154,43 @@ public final class CartPillGlow {
     }
     private static void border(Canvas c,float w,float h,float d,float pulse,float opacity,boolean dark){
         if(w<=0||h<=0)return;
-        float ratio=Math.max(1,w/h);
-        // Keep drawing the last smooth texture during native width transitions.
-        ratio=Math.round(ratio*32f)/32f;
-        geometry(ratio);
-        if(lastRatio==0){
-            if(!flowEnabled()){compute(phase,distance,ratio);lastRatio=ratio;}
-            else return;
-        }
-        long time=flowEnabled()?SystemClock.uptimeMillis():0L;
-        if(textureTime<0||time<textureTime||time-textureTime>=FRAME_DELAY_MS||textureDark!=dark){
-        textureTime=time;textureDark=dark;
+        float ratio=Math.round(Math.max(1,w/h)*32f)/32f;
+        boolean flow=flowEnabled();
+        long time=flow?SystemClock.uptimeMillis():0L;
+        // The last finished frame stays while the page is paused or the pill changes its width.
+        Bitmap texture=finished;
+        if(!painting&&(nextRatio!=ratio||nextDark!=dark||texture==null||flow&&time-nextTime>=FRAME_DELAY_MS))
+            request(ratio,time,pulse,dark);
+        if(texture==null)return;
+        float pad=.75f*h;
+        dest.set(-pad,-pad,w+pad,h+pad);
+        rim.setAlpha(Math.round(255*opacity));
+        c.drawBitmap(texture,null,dest,rim);
+    }
+    private static void request(float ratio,long time,float pulse,boolean dark){
+        nextRatio=ratio;nextTime=time;nextPulse=pulse;nextDark=dark;
+        painting=true;
+        try{android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(PAINT);}
+        catch(RuntimeException busy){nextRatio=0;painting=false;}
+    }
+    private static void paint(){
+        long time=nextTime;
+        try{
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            geometry(nextRatio);
+            Bitmap texture=frames[turn];
+            if(texture==null)texture=frames[turn]=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
+            shade(time,nextPulse,nextDark);
+            texture.setPixels(pixels,0,W,0,0,W,H);
+            texture.prepareToDraw();
+            turn=(turn+1)%frames.length;
+            finished=texture;
+        }catch(RuntimeException|LinkageError|OutOfMemoryError ignored){}
+        finally{painting=false;}
+        // Without animations nothing else would ask for the frame that is now ready.
+        if(time==0){MAIN.removeCallbacks(REDRAW);MAIN.postDelayed(REDRAW,CALM_DELAY_MS);}
+    }
+    private static void shade(long time,float pulse,boolean dark){
         int[] palette=dark?DARK_HALO:LIGHT_HALO;
         // Each region evolves locally. No common rotation or synchronized reset.
         for(int j=0;j<8;j++){
@@ -197,12 +220,6 @@ public final class CartPillGlow {
             }
             pixels[k]=glowPixel(rgb[i],(int)fade);
         }
-        texture.setPixels(pixels,0,W,0,0,W,H);
-        }
-        float pad=.75f*h;
-        dest.set(-pad,-pad,w+pad,h+pad);
-        rim.setAlpha(Math.round(255*opacity));
-        c.drawBitmap(texture,null,dest,rim);
     }
     private static void prepareCompose()throws ReflectiveOperationException{
         if(outerCallback!=null)return;
@@ -259,7 +276,7 @@ public final class CartPillGlow {
             long now=SystemClock.uptimeMillis();
             if(now-lastComposeDraw>1000||!flowEnabled())return;
             try{stateSet.invoke(frameState,now);}catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
-        },FRAME_DELAY_MS);
+        },frameDelay());
     }
     private static Object field(Object o,String name)throws ReflectiveOperationException{
         Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);
@@ -314,8 +331,12 @@ public final class CartPillGlow {
             for(View a=v;a!=null;a=a.getParent() instanceof View?(View)a.getParent():null)if(a.getAlpha()<.03f)return false;
             if(l==null)return false;
             try{
-                if(labelGetter==null)labelGetter=l.getClass().getMethod("getText");
-                Object text=labelGetter.invoke(l);
+                Object text;
+                if(l instanceof android.widget.TextView)text=((android.widget.TextView)l).getText();
+                else{
+                    if(labelGetter==null)labelGetter=l.getClass().getMethod("getText");
+                    text=labelGetter.invoke(l);
+                }
                 if(!(text instanceof CharSequence))return false;
                 if(countLabel==null||!countLabel.contentEquals((CharSequence)text)){
                     countLabel=text.toString();hasCount=CartValuePolicy.count(countLabel)>0;
@@ -357,7 +378,16 @@ public final class CartPillGlow {
             View h=haloHost.get();if(h!=null)h.getOverlay().remove(bloom);
             haloHost=new WeakReference<>(null);
         }
+        private int placedX,placedY,placedW,placedH;
+        private long placedAt;
+        private boolean placed(View v){
+            View h=haloHost.get();
+            if(h==null||!h.isAttachedToWindow()||!h.isShown()||SystemClock.uptimeMillis()-placedAt>=400)return false;
+            v.getLocationInWindow(pillPos);
+            return pillPos[0]==placedX&&pillPos[1]==placedY&&v.getWidth()==placedW&&v.getHeight()==placedH;
+        }
         void updateBloom(View v){
+            if(placed(v))return;
             View h=hostFor(v),previous=haloHost.get();
             if(h!=previous){
                 removeBloom();
@@ -367,6 +397,7 @@ public final class CartPillGlow {
             v.getLocationInWindow(pillPos);h.getLocationInWindow(hostPos);
             int pad=(int)Math.ceil(HALO_DP*v.getResources().getDisplayMetrics().density);
             int x=pillPos[0]-hostPos[0],y=pillPos[1]-hostPos[1];
+            placedX=pillPos[0];placedY=pillPos[1];placedW=v.getWidth();placedH=v.getHeight();placedAt=SystemClock.uptimeMillis();
             Rect b=bloom.getBounds();
             if(b.left!=x-pad||b.top!=y-pad||b.right!=x+v.getWidth()+pad||b.bottom!=y+v.getHeight()+pad)
                 bloom.setBounds(x-pad,y-pad,x+v.getWidth()+pad,y+v.getHeight()+pad);
@@ -412,7 +443,7 @@ public final class CartPillGlow {
             finally{c.restoreToCount(save);}
             legacyReport("Outer halo drawn");
             stopFrames();
-            if(flowEnabled()&&watchVisible())scheduleSelf(tick,now+FRAME_DELAY_MS);
+            if(flowEnabled()&&watchVisible())scheduleSelf(tick,now+frameDelay(now));
         }
         @Override public void setAlpha(int a){}
         @Override public void setColorFilter(ColorFilter f){}

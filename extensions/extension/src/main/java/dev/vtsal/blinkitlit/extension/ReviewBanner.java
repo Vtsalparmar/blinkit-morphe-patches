@@ -20,7 +20,7 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
     private View hidden,title,action,footer;
     private long next;
     private boolean queued;
-    private int low,high,budget;
+    private int low,high,budget,empty;
 
     private ReviewBanner(View bar){this.bar=bar;}
     public static void bind(View bar,Activity activity){
@@ -40,7 +40,7 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
     }
     private void refresh(){
         if(tree!=null&&tree.isAlive())tree.removeOnGlobalLayoutListener(this);
-        tree=null;bar.removeCallbacks(this);queued=false;next=0;
+        tree=null;bar.removeCallbacks(this);queued=false;next=0;empty=0;
         if(!bar.isAttachedToWindow()||!RuntimePreferences.enabled("post_delivery_review")){
             restore();return;
         }
@@ -79,10 +79,16 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
         if(view==null)return;
         for(WeakReference<ReviewBanner> ref:watchers.values()){
             ReviewBanner w=ref.get();
-            if(w!=null&&w.hidden!=null&&(inside(w.hidden,view)||inside(view,w.hidden))){
-                w.restore();w.onGlobalLayout();
-            }
+            if(w==null)continue;
+            if(w.hidden!=null&&(inside(w.hidden,view)||inside(view,w.hidden)))w.restore();
+            w.soon();
         }
+    }
+    /** The new footer may be the prompt, so do not wait for the slower interval. */
+    private void soon(){
+        if(tree==null)return;
+        empty=0;next=Math.min(next,SystemClock.uptimeMillis()+350);
+        bar.removeCallbacks(this);queued=false;onGlobalLayout();
     }
     private static final String FOOTER="com.blinkit.commons.ui.ui.customviews.stickyoverlay.suboverlays.";
     private static boolean isFooter(View v){
@@ -149,7 +155,8 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
         }
     }
     public void run(){
-        queued=false;next=SystemClock.uptimeMillis()+350;
+        // Scrolling reports a layout for almost every frame. Look less often while there is no prompt.
+        queued=false;next=SystemClock.uptimeMillis()+(350L<<Math.min(2,empty/3));
         if(tree==null||!bar.isShown()||bar.getWidth()==0||bar.getHeight()==0)return;
         if(hidden!=null){
             if(hidden.getVisibility()==View.GONE&&hidden.isAttachedToWindow()&&inside(title,hidden)&&inside(action,hidden)
@@ -166,11 +173,11 @@ public final class ReviewBanner implements View.OnAttachStateChangeListener,
             for(View v=title;v!=null&&v!=root;v=v.getParent() instanceof View?(View)v.getParent():null){
                 if(!inside(action,v)||v.getWidth()<bar.getWidth()*.70f)continue;
                 if(promptBounds(v)){
-                    hidden=outerPrompt(v,root);hidden.setVisibility(View.GONE);return;
+                    empty=0;hidden=outerPrompt(v,root);hidden.setVisibility(View.GONE);return;
                 }
                 break;
             }
         }
-        title=action=null;
+        title=action=null;empty++;
     }
 }

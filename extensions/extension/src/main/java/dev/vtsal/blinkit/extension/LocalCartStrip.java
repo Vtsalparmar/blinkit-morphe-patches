@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.drawable.RippleDrawable;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -87,6 +88,9 @@ final class LocalCartStrip {
     static void refresh(){
         for(Binding b:new ArrayList<>(bindings.values()))if(b!=null)b.update();
     }
+    static void redraw(){
+        for(Binding b:new ArrayList<>(bindings.values()))if(b!=null&&b.frame!=null)b.frame.invalidate();
+    }
     static void paused(Activity a){
         for(Binding b:new ArrayList<>(bindings.values()))if(b!=null&&b.activity.get()==a)b.hide();
     }
@@ -162,12 +166,47 @@ final class LocalCartStrip {
                 if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
             }
         }
-        @Override public boolean onPreDraw(){update();return true;}
+        private static final long CHECK_MS=200L;
+        private WeakReference<View> foundBar=new WeakReference<>(null);
+        private final int[] barAt=new int[2];
+        private boolean late,focused,rootShown,barShown,open;
+        private int barY,height;
+        private Object tab;
+        private long checkedAt;
+        private final Runnable lateCheck=()->{late=false;update();};
+        private View bar(FrameLayout content){
+            View bar=barRef.get();if(bar!=null)return bar;
+            bar=foundBar.get();
+            if(bar==null||!bar.isAttachedToWindow()){bar=content.findViewById(BAR_ID);foundBar=new WeakReference<>(bar);}
+            return bar;
+        }
+        /** Whatever can hide or move the pill at once: another tab, a dialog, or a moved bottom bar. */
+        private boolean moved(View root){
+            Activity a=activity.get();FrameLayout content=host.get();
+            View bar=content==null?null:bar(content);
+            if(a==null||bar==null)return true;
+            boolean focus=a.hasWindowFocus(),shown=root.isShown(),shownBar=bar.isShown(),active=this.active.getAsBoolean();
+            bar.getLocationInWindow(barAt);
+            Object selected=null;
+            if(history)try{selected=MemberCache.call(bar,"getCurrentSelectedTab");}
+            catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){}
+            boolean same=focus==focused&&shown==rootShown&&shownBar==barShown&&active==open&&barAt[1]==barY&&content.getHeight()==height&&selected==tab;
+            focused=focus;rootShown=shown;barShown=shownBar;open=active;barY=barAt[1];height=content.getHeight();tab=selected;
+            return !same;
+        }
+        // The full check searches the page for a stock pill, which is too much work for every frame of a scroll.
+        @Override public boolean onPreDraw(){
+            View root=anchor.get();
+            if(root==null||moved(root)||SystemClock.uptimeMillis()-checkedAt>=CHECK_MS)update();
+            else if(!late){late=true;root.postDelayed(lateCheck,CHECK_MS);}
+            return true;
+        }
         void update(){
             if(disposed)return;
+            checkedAt=SystemClock.uptimeMillis();
             Activity a=activity.get();View root=anchor.get();FrameLayout content=host.get();
             if(a==null||root==null||content==null||a.isDestroyed()||a.isFinishing()){dispose();return;}
-            View bar=barRef.get();if(bar==null)bar=content.findViewById(BAR_ID);
+            View bar=bar(content);
             try{
                 boolean allowed=LiveCartValue.glowEnabled()&&a.hasWindowFocus()&&active.getAsBoolean()&&visible(root)&&visible(bar)&&BAR.equals(bar.getClass().getName());
                 if(allowed&&history){
@@ -292,7 +331,7 @@ final class LocalCartStrip {
             int save=c.save();
             try{c.translate(pill.getLeft(),pill.getTop());CartPillGlow.drawLocal(c,pill);}
             finally{c.restoreToCount(save);}
-            if(CartPillGlow.localMotion(activity))postInvalidateDelayed(24);
+            if(CartPillGlow.localMotion(activity))postInvalidateDelayed(CartPillGlow.frameDelay());
         }
     }
 }

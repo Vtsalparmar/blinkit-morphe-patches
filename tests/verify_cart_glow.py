@@ -54,7 +54,12 @@ assert "drift(time" in glow and "texture.setPixels" in glow and "rim.setStrokeWi
 assert glow.count("Bitmap.createBitmap")==1 and "if(texture==null)" in glow
 assert "postFrameCallbackDelayed" in glow and "FRAME_DELAY_MS=24L" in glow
 assert "now-lastComposeDraw>1000||!flowEnabled()" in glow
-assert "scheduleSelf(tick,now+FRAME_DELAY_MS)" in glow and "bloom.stopFrames()" in glow
+assert "scheduleSelf(tick,now+frameDelay(now))" in glow and "bloom.stopFrames()" in glow
+# The main thread only draws a finished frame. A worker paints the next one in a bounded set of textures.
+assert "return animating(now)?FRAME_DELAY_MS:CALM_DELAY_MS;" in glow and "CALM_DELAY_MS=40L" in glow
+assert "THREAD_POOL_EXECUTOR.execute(PAINT)" in glow and "frames=new Bitmap[3]" in glow
+body=glow[glow.index("private static void border("):glow.index("private static void request(")]
+assert not any(x in body for x in ("setPixels","compute(","geometry(","shade(","new ")), "border() must stay free of pixel work"
 assert "CartPillGlow.resumed(a)" in cart and "CartPillGlow.paused(a)" in cart
 assert "foreground.get()!=null&&LiveCartValue.glowEnabled()&&ValueAnimator.areAnimatorsEnabled()" in glow
 local=(base/"LocalCartStrip.java").read_text()

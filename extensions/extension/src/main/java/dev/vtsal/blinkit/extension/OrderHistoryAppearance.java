@@ -21,6 +21,7 @@ final class OrderHistoryAppearance implements View.OnAttachStateChangeListener,
     private static final WeakHashMap<View,Boolean> addressRoots=new WeakHashMap<>();
     private ViewTreeObserver observer;
     private boolean pending;
+    private final ArrayDeque<View> queue=new ArrayDeque<>();
     private final android.util.SparseBooleanArray canvasIds=new android.util.SparseBooleanArray();
     private final WeakHashMap<Drawable,Integer> originals=new WeakHashMap<>();
     private final WeakHashMap<View,Integer> originalTints=new WeakHashMap<>();
@@ -79,7 +80,7 @@ final class OrderHistoryAppearance implements View.OnAttachStateChangeListener,
     }
     private void refresh(){
         boolean dark=AmoledTheme.darkActive();
-        ArrayDeque<View> queue=new ArrayDeque<>();
+        queue.clear();
         queue.add(root);
         int budget=1024;
         while(!queue.isEmpty()&&budget-->0){
@@ -99,6 +100,7 @@ final class OrderHistoryAppearance implements View.OnAttachStateChangeListener,
                 for(int i=0;i<group.getChildCount()&&queue.size()<1024;i++)queue.addLast(group.getChildAt(i));
             }
         }
+        queue.clear();
     }
     private void tint(View view,boolean dark,boolean canvas){
         ColorStateList tint=view.getBackgroundTintList();

@@ -6,12 +6,14 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Removes banners, offer carousels and featured strips from the Home feed.
  * Only recognised promotions are removed. Every unknown row stays as supplied.
  */
 public final class HomePromotionPolicy {
+    private static final Pattern MARKUP=Pattern.compile("<[^>]*>|[*_]");
     private HomePromotionPolicy(){}
     /** KEEP: real content. SPACE: separator. STRIP: banner only when beside a promotion. */
     private enum Kind {KEEP,SPACE,STRIP,PROMO}
@@ -48,61 +50,53 @@ public final class HomePromotionPolicy {
         return false;
     }
 
-    private static Object get(Object o,String name){
+    static Object get(Object o,String name){
         if(o==null)return null;
-        for(Class<?> c=o.getClass();c!=null&&c!=Object.class;c=c.getSuperclass()){
-            try{Field f=c.getDeclaredField(name);f.setAccessible(true);return f.get(o);}
-            catch(NoSuchFieldException ignored){}
-            catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
-        }
-        return null;
+        try{Field f=MemberCache.inherited(o.getClass(),name);return f==null?null:f.get(o);}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return null;}
     }
-    private static boolean set(Object o,String name,Object value){
-        for(Class<?> c=o.getClass();c!=null&&c!=Object.class;c=c.getSuperclass()){
-            try{Field f=c.getDeclaredField(name);f.setAccessible(true);f.set(o,value);return true;}
-            catch(NoSuchFieldException ignored){}
-            catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
-        }
-        return false;
+    static boolean set(Object o,String name,Object value){
+        try{Field f=MemberCache.inherited(o.getClass(),name);if(f==null)return false;f.set(o,value);return true;}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError ignored){return false;}
     }
-    private static String type(Object row){
+    static String type(Object row){
         Object t=get(row,"type");
         return t instanceof String?(String)t:"";
     }
-    private static List<?> items(Object row){
+    static List<?> items(Object row){
         Object list=get(get(row,"data"),"items");
         return list instanceof List?(List<?>)list:null;
     }
-    private static String title(Object row){
+    static String title(Object row){
         Object data=get(row,"data"),t=get(data,"titleData");
         if(t==null)t=get(data,"title");
         Object text=t instanceof String?t:get(t,"text");
-        return text instanceof String?((String)text).replaceAll("<[^>]*>|[*_]"," ").trim():"";
+        return text instanceof String?MARKUP.matcher((String)text).replaceAll(" ").trim():"";
     }
     private static boolean featured(Object row){
         String t=title(row).toLowerCase(Locale.ROOT);
         return header(type(row))&&(t.startsWith("featured")||t.startsWith("sponsored")||t.startsWith("in the spotlight"));
     }
-    private static boolean header(String t){
+    static boolean header(String t){
         return t.startsWith("image_text_vr_type_header")||t.startsWith("header_type_")||t.equals("header")||
             t.equals("media_header")||t.equals("flipper_header")||t.equals("appearance_header");
     }
-    private static boolean space(String t){
+    static boolean space(String t){
         return t.equals("snippet_separator_vr")||t.equals("separator")||t.equals("separator_v2_data")||
             t.equals("shadow_snippet")||t.startsWith("placeholder");
     }
-    private static boolean carousel(String t){
+    static boolean carousel(String t){
         return t.equals("b_carousel_snippet")||t.equals("carousal_list_vr")||t.equals("carousel");
     }
-    private static boolean horizontal(String t){return t.equals("horizontal_list")||t.equals("horizontal_container");}
-    private static boolean grid(String t){return t.equals("grid_container_vr")||t.equals("grid_container");}
+    static boolean horizontal(String t){return t.equals("horizontal_list")||t.equals("horizontal_container");}
+    static boolean grid(String t){return t.equals("grid_container_vr")||t.equals("grid_container");}
     private static boolean offer(String t){
         return t.startsWith("story_snippet_type_")||t.equals("story")||t.equals("stories_container")||
             t.equals("video_banner_snippet")||t.equals("video_banner")||t.equals("b_promo_carousel_snippet")||
             t.startsWith("promo_card_")||t.equals("promo_voucher")||t.startsWith("multiple_offer_")||
             t.equals("multi_offer_carousel")||t.equals("spin_wheel")||t.startsWith("scratch_card_offer_");
     }
-    private static boolean media(String t){
+    static boolean media(String t){
         return t.equals("v2_image_text_snippet_type_19")||t.equals("image_text_snippet_type_19")||
             t.equals("v2_image_text_snippet_type_68")||t.equals("v2_image_text_snippet_type_30")||
             t.equals("z_v3_image_text_snippet_type_30")||t.equals("media_snippet")||t.equals("media_snippet_type_1")||
@@ -118,14 +112,14 @@ public final class HomePromotionPolicy {
     private static boolean structure(String t){
         return t.startsWith("search_bar")||t.startsWith("tab_")||t.contains("promise_time");
     }
-    private static boolean full(Object row){
+    static boolean full(Object row){
         Object data=get(row,"data"),count=get(data,"sectionCount"),cards=get(data,"visibleCards"),
             weight=get(get(row,"layoutConfig"),"weight");
         return !(count instanceof Number&&((Number)count).intValue()>1)&&
             !(cards instanceof Number&&((Number)cards).floatValue()>=2f)&&
             !(weight instanceof Number&&((Number)weight).floatValue()<12f);
     }
-    private static boolean clickable(Object row){
+    static boolean clickable(Object row){
         Object data=get(row,"data"),more=get(data,"secondaryClickActions");
         return get(data,"clickAction")!=null||(more instanceof Collection&&!((Collection<?>)more).isEmpty())||
             get(row,"interactions")!=null||get(get(get(data,"mediaContent"),"mediaData"),"clickAction")!=null;
@@ -145,14 +139,15 @@ public final class HomePromotionPolicy {
     private static Kind kind(Object row,String parent,int depth){
         String t=type(row);
         if(space(t))return Kind.SPACE;
-        if(DeliveryPromotionPolicy.essential(title(row)))return Kind.KEEP;
+        String title=title(row);
+        if(!title.isEmpty()&&DeliveryPromotionPolicy.essential(title))return Kind.KEEP;
         if(offer(t))return Kind.PROMO;
         if(media(t)){
             if(carousel(parent)||campaign(row))return Kind.PROMO;
             // An unclickable picture is decoration, not an advertisement.
             if(!full(row))return Kind.KEEP;
             if(!clickable(row))return Kind.STRIP;
-            return horizontal(parent)&&!title(row).isEmpty()?Kind.STRIP:Kind.PROMO;
+            return horizontal(parent)&&!title.isEmpty()?Kind.STRIP:Kind.PROMO;
         }
         if(strip(t))return carousel(parent)||full(row)?Kind.STRIP:Kind.KEEP;
         if(depth>3||!(carousel(t)||horizontal(t)||grid(t)))return Kind.KEEP;
@@ -193,7 +188,11 @@ public final class HomePromotionPolicy {
             else if(grid(type(row)))filterGrid(row);
             afterFeatured=f;
         }
-        if(!changed)return rows;
+        return changed?prune(rows,drop):rows;
+    }
+    /** Takes out the marked rows, then headings and separators that lost their content. */
+    static List<?> prune(List<?> rows,boolean[] drop){
+        int n=rows.size();
         // A heading left without the strip it introduced goes too.
         for(int i=0;i<n;i++){
             if(drop[i]||!header(type(rows.get(i))))continue;
@@ -224,19 +223,23 @@ public final class HomePromotionPolicy {
         }
         return false;
     }
-    /** Banners placed inside a mixed container, such as the search and category header. */
-    private static void filterGrid(Object row){
-        List<?> children=items(row);
-        if(children==null)return;
+    /** Sticky rows are addressed by position, so nothing before them may move. */
+    static int movable(Object row){
         int first=0;
-        boolean top=false;
-        for(int i=0;i<children.size();i++)if(structure(type(children.get(i)))){first=i+1;top=true;}
-        // Sticky rows are addressed by position, so nothing before them may move.
         Object sticky=get(get(row,"layoutDetails"),"stickyItems");
         if(sticky instanceof List)for(Object s:(List<?>)sticky){
             Object at=get(s,"positionInParent");
             if(at instanceof Number)first=Math.max(first,((Number)at).intValue()+1);
         }
+        return first;
+    }
+    /** Banners placed inside a mixed container, such as the search and category header. */
+    private static void filterGrid(Object row){
+        List<?> children=items(row);
+        if(children==null)return;
+        int first=movable(row);
+        boolean top=false;
+        for(int i=0;i<children.size();i++)if(structure(type(children.get(i)))){first=Math.max(first,i+1);top=true;}
         boolean only=top,promo=false;
         for(int i=first;i<children.size();i++){
             Kind k=kind(children.get(i),type(row),1);

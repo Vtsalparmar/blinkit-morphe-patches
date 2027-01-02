@@ -8,6 +8,8 @@ import android.os.Bundle;
 public final class RuntimePreferences {
     private static volatile SharedPreferences prefs;
     private static volatile Bundle installed;
+    // Read for every frame, so it is kept ready.
+    private static volatile boolean cartValue;
     private static final String PREFIX="dev.vtsal.blinkit.patch.";
     private RuntimePreferences() {}
     public static synchronized void install(Application a) {
@@ -17,7 +19,9 @@ public final class RuntimePreferences {
             installed=metadata==null?new Bundle():new Bundle(metadata);
         } catch(PackageManager.NameNotFoundException | RuntimeException e) {installed=new Bundle();}
         prefs=a.getSharedPreferences("blinkit_community_runtime", Context.MODE_PRIVATE);
+        refresh();
     }
+    private static void refresh(){cartValue=enabled("cart_value");}
     public static boolean enabled(String key) {
         SharedPreferences p=prefs;
         Bundle applied=installed;
@@ -37,6 +41,7 @@ public final class RuntimePreferences {
         Bundle applied=installed;
         if(p==null||applied==null||!applied.getBoolean(PREFIX+key,false))return;
         p.edit().putBoolean(key,value).apply();
+        refresh();
         if("post_delivery_review".equals(key))ReviewBanner.settingChanged();
         if("cart_value".equals(key))LiveCartValue.changed();
         if("spending_dashboard".equals(key)){
@@ -58,6 +63,7 @@ public final class RuntimePreferences {
         // Any failure leaves the stock page as it was.
         try{HomePromotionPolicy.filterPage(vm,page);}catch(RuntimeException|LinkageError ignored){}
     }
+    static boolean cartValue(){return cartValue;}
     public static boolean haptics(){return enabled("haptics");}
     public static boolean allowPostDeliveryReview(boolean eligible){return eligible&&!enabled("post_delivery_review");}
     public static boolean skipPostDeliveryReview(boolean finishing){return finishing||enabled("post_delivery_review");}

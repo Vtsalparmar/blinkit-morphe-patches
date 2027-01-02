@@ -11,6 +11,7 @@ import android.os.Build;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.lang.reflect.Method;
 
 final class SettingsStyle {
     private SettingsStyle(){}
@@ -23,12 +24,21 @@ final class SettingsStyle {
             return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         }
         try {
-            Class<?> appearance=Class.forName("com.google.android.gms.maps.internal.d");
-            boolean follow=Boolean.TRUE.equals(appearance.getMethod("V").invoke(null));
-            if(follow)return (Resources.getSystem().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-            return Boolean.TRUE.equals(appearance.getMethod("U").invoke(null));
-        }catch(ReflectiveOperationException | RuntimeException | LinkageError ignored){
-            return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+            if(Appearance.follows!=null&&Appearance.night!=null){
+                if(Boolean.TRUE.equals(Appearance.follows.invoke(null)))return (Resources.getSystem().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+                return Boolean.TRUE.equals(Appearance.night.invoke(null));
+            }
+        }catch(ReflectiveOperationException | RuntimeException | LinkageError ignored){}
+        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+    }
+    /** Found once, asked every time: the cart glow needs the answer for each frame. */
+    private static final class Appearance {
+        static final Method follows=find("V"),night=find("U");
+        private static Method find(String name){
+            try{
+                Class<?> appearance=Class.forName("com.google.android.gms.maps.internal.d");
+                return appearance.getMethod(name);
+            }catch(ReflectiveOperationException | RuntimeException | LinkageError ignored){return null;}
         }
     }
     static boolean amoled(Context c){return AmoledTheme.active()&&dark(c);}
@@ -41,10 +51,13 @@ final class SettingsStyle {
     static int selected(Context c){return dark(c)?0xff203c2b:0xfff0faf2;}
     static int inactive(Context c){return dark(c)?0xff777777:0xffbdbdbd;}
     static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
+    private static final Typeface[] fonts=new Typeface[2];
     static Typeface font(Context c,boolean bold){
+        int slot=bold?1:0;
+        if(fonts[slot]!=null)return fonts[slot];
         try {
             int id=c.getResources().getIdentifier(bold?"okra_semibold":"okra_regular","font",c.getPackageName());
-            if(id!=0 && Build.VERSION.SDK_INT>=26)return c.getResources().getFont(id);
+            if(id!=0 && Build.VERSION.SDK_INT>=26)return fonts[slot]=c.getResources().getFont(id);
         }catch(RuntimeException ignored){}
         return Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL);
     }

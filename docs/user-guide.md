@@ -7,7 +7,7 @@
 1. Install [Morphe Manager](https://github.com/MorpheApp/morphe-manager/releases).
 2. In Sources, add `https://github.com/Vtsalparmar/blinkit-morphe-patches` or [use the one-tap link](https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches).
 3. Select Blinkit or Blinkit Lit and supply the matching original ARM64-v8a APKM or APK.
-4. Select patches, patch and install. All 21 compatible patches for each app are selected by default.
+4. Select patches, patch and install. All 22 compatible patches for each app are selected by default.
 5. Open Profile → Patches Settings to manage supported controls.
 
 You can also import the MPP from [Releases](https://github.com/Vtsalparmar/blinkit-morphe-patches/releases) as a local patch source. MPP is not an APK.
@@ -37,7 +37,7 @@ Both ARM64-v8a targets passed owner-reported device testing with the unified can
 
 - Insights replaces District while enabled; spending insights depend on available history. Automatic sync can reuse older orders from a complete scan less than 24 hours old when recent orders match. Choose **Sync now** to rescan all pages, including older cancellations and refunds.
 - Live cart value excludes checkout charges.
-- Privacy patches reduce selected AppsFlyer analytics, not all tracking.
+- Block trackers stops AppsFlyer and Firebase analytics, the advertising ID and the log of products you look at. Blinkit still records taps, searches and orders for your account, so this is not all tracking. Login, payments and notifications are not touched.
 - Smoother app stops Blinkit's background self-checks and error logging, turns on its own faster drawing options and saves settings in the background. Reopen Blinkit after changing it. How smooth it feels still depends on your device and network.
 - Refresh rate depends on your Android device.
 - Runtime icon switching requires Android 13 or later; the original icon is default.

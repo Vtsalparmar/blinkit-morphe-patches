@@ -92,6 +92,10 @@ public final class PatchSettingsActivity extends Activity {
                     "Not set · Get a warning before you overspend",insights?()->BudgetDialog.show(this,null,this::refresh):null);
             }
         }
+        if(installed("trackers")){
+            section("Privacy");
+            toggle("Block trackers","trackers","Stop AppsFlyer and Firebase analytics, and the log of products you look at. Login, payments and notifications stay. Reopen Blinkit to apply.");
+        }
         if(installed("home_promotions")){
             section("Home");
             toggle("Hide banners and offers","home_promotions","Hide banners, offer carousels and featured strips on Home. Pull down on Home to refresh.");
@@ -178,7 +182,7 @@ public final class PatchSettingsActivity extends Activity {
             if(!applied)return;
             if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);
             else RuntimePreferences.set(this,key,checked);
-            if("amoled".equals(key)||"hide_district".equals(key)||"spending_dashboard".equals(key)||"smooth".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
+            if("amoled".equals(key)||"hide_district".equals(key)||"spending_dashboard".equals(key)||"smooth".equals(key)||"trackers".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
             if("spending_dashboard".equals(key))button.post(this::refresh); // the budget row depends on it
         });
         r.addView(s);if(applied)r.setOnClickListener(v->s.setChecked(!s.isChecked()));card.addView(r);

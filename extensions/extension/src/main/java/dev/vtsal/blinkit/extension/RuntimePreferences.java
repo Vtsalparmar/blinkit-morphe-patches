@@ -9,7 +9,7 @@ public final class RuntimePreferences {
     private static volatile SharedPreferences prefs;
     private static volatile Bundle installed;
     // Read on every event, list bind or frame, so they are kept ready.
-    private static volatile boolean smooth,cartValue;
+    private static volatile boolean trackers,smooth,cartValue;
     private static final String PREFIX="dev.vtsal.blinkit.patch.";
     private RuntimePreferences() {}
     public static synchronized void install(Application a) {
@@ -21,7 +21,7 @@ public final class RuntimePreferences {
         prefs=a.getSharedPreferences("blinkit_community_runtime", Context.MODE_PRIVATE);
         refresh();
     }
-    private static void refresh(){smooth=enabled("smooth");cartValue=enabled("cart_value");}
+    private static void refresh(){trackers=enabled("trackers");smooth=enabled("smooth");cartValue=enabled("cart_value");}
     public static boolean enabled(String key) {
         SharedPreferences p=prefs;
         Bundle applied=installed;
@@ -90,6 +90,15 @@ public final class RuntimePreferences {
     public static void filterCart(Object vm,Object page){
         if(page==null||!enabled("cart_cleanup"))return;
         try{CartCleanupPolicy.filterPage(vm,page);}catch(RuntimeException|LinkageError ignored){}
+    }
+    /** Advertising and viewing analytics. Login, orders, payments and notifications do not pass through here. */
+    public static boolean blockTrackers(){return trackers;}
+    public static boolean dropEvent(String table){return trackers&&TrackerPolicy.drop(table);}
+    /** Without these two values an event looks like one from a phone that has location switched off. */
+    public static void trimHeader(org.json.JSONObject header){
+        if(!trackers||header==null)return;
+        org.json.JSONObject place=header.optJSONObject("location_info");
+        if(place!=null){place.remove("current_latitude");place.remove("current_longitude");}
     }
     /** Less background work and Blinkit's own faster drawing. What the screens show stays the same. */
     public static boolean smooth(){return smooth;}

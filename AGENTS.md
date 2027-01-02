@@ -3,6 +3,7 @@
 Follow the official [Morphe patches template](https://github.com/MorpheApp/morphe-patches-template) and its README for every release.
 
 - Develop on dev using semantic commits. Merge dev into main with a merge commit, never squash or rebase release history.
+- When merging dev into main, keep main's patches-bundle.json in the merge commit (`git merge --no-ff --no-commit origin/dev && git checkout origin/main -- patches-bundle.json`, then commit). Otherwise stable users are served the dev bundle until the stable release finishes. Semantic Release then updates the file.
 - Use the template's release.yml and .releaserc; never upload releases manually or replace them with version-specific release scripts.
 - Never manually edit or commit generated CHANGELOG.md, patches-list.json, patches-bundle.json or PATCHES.md. Let Semantic Release generate these files.
 - Preserve all existing published tags, releases, source URLs and version history; fix release issues by publishing a new version.

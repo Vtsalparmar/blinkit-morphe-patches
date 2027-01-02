@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.4.0",
+  "version": "0.5.0-dev.1",
   "patches": [
     {
       "name": "AMOLED dark mode",
@@ -119,6 +119,64 @@
       "options": []
     },
     {
+      "name": "Block trackers",
+      "description": "Stops AppsFlyer and Firebase analytics events, the advertising ID, product view tracking and live location in Blinkit's event log. Login, payments and notifications are not touched.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Block trackers (Lit)",
+      "description": "Stops AppsFlyer and Firebase analytics events, the advertising ID, product view tracking and live location in Blinkit's event log. Login, payments and notifications are not touched.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Choose startup page",
       "description": "Adds a Patches Settings option to open Order Again or Categories when Blinkit starts. Home stays the default.",
       "default": true,
@@ -150,6 +208,64 @@
     {
       "name": "Choose startup page (Lit)",
       "description": "Adds a Patches Settings option to open Order Again or Categories when Blinkit starts. Home stays the default.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Clean up cart",
+      "description": "Hides product suggestions and picture banners in the cart. Items, bill, coupons, address and payment stay.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Clean up cart (Lit)",
+      "description": "Hides product suggestions and picture banners in the cart. Items, bill, coupons, address and payment stay.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -699,6 +815,64 @@
       "options": []
     },
     {
+      "name": "Hide ads in search and categories",
+      "description": "Hides products marked as ads and the banners between products. A brand you search for by name always stays.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide ads in search and categories (Lit)",
+      "description": "Hides products marked as ads and the banners between products. A brand you search for by name always stays.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Hide app-rating dialog",
       "description": "Hides the app rating prompt.",
       "default": true,
@@ -990,7 +1164,7 @@
     },
     {
       "name": "Show spending dashboard",
-      "description": "Adds an Insights tab to view spending, order trends and shopping habits.",
+      "description": "Adds an Insights tab to view spending, order trends and shopping habits, with an optional monthly budget and in-app warnings.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -1019,7 +1193,65 @@
     },
     {
       "name": "Show spending dashboard (Lit)",
-      "description": "Adds an Insights tab to view spending, order trends and shopping habits.",
+      "description": "Adds an Insights tab to view spending, order trends and shopping habits, with an optional monthly budget and in-app warnings.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Smoother app",
+      "description": "Stops Blinkit's background self-checks and error logging, turns on its own faster drawing options, saves settings in the background and reuses repeated layout work.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Smoother app (Lit)",
+      "description": "Stops Blinkit's background self-checks and error logging, turns on its own faster drawing options, saves settings in the background and reuses repeated layout work.",
       "default": true,
       "category": null,
       "compatiblePackages": [

@@ -23,10 +23,10 @@ final class SettingsStyle {
             return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         }
         try {
-            Class<?> appearance=Class.forName("com.google.android.libraries.places.api.a");
-            boolean follow=Boolean.TRUE.equals(appearance.getMethod("L").invoke(null));
+            Class<?> appearance=Class.forName("com.google.android.gms.maps.internal.d");
+            boolean follow=Boolean.TRUE.equals(appearance.getMethod("V").invoke(null));
             if(follow)return (Resources.getSystem().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-            return Boolean.TRUE.equals(appearance.getMethod("K").invoke(null));
+            return Boolean.TRUE.equals(appearance.getMethod("U").invoke(null));
         }catch(ReflectiveOperationException | RuntimeException | LinkageError ignored){
             return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         }

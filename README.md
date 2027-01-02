@@ -65,7 +65,7 @@ Use the matching supported build (Blinkit 280180491; Lit 280180491). [Compatibil
 <summary>Release & patch metadata</summary>
 
 <!-- PATCHES_START -->
-> **[v0.4.0-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/tag/v0.4.0-dev.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**36 patches** across **2 apps**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v0.4.0](https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/tag/v0.4.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**36 patches** across **2 apps**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|

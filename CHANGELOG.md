@@ -1,3 +1,10 @@
+## [0.4.0](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.3.1...v0.4.0) (2027-01-02)
+
+### ✨ New Features
+
+* choose the page Blinkit opens on ([76a42c0](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/76a42c0fd97e3cd3c33ed27e031ad1858a429fe3)), closes [#7](https://github.com/Vtsalparmar/blinkit-morphe-patches/issues/7)
+* hide banners and offers on Home ([da3a522](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/da3a522fd7600ff2ee659836032b98ba7bb5dea1)), closes [#7](https://github.com/Vtsalparmar/blinkit-morphe-patches/issues/7)
+
 ## [0.4.0-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.3.1...v0.4.0-dev.1) (2027-01-02)
 
 ### ✨ New Features

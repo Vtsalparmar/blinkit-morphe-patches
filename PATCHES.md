@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.2.1-dev.1** (`dev`) · **32 patches** across **2 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.3.0-dev.1** (`dev`) · **32 patches** across **2 apps** · back to [README](README.md)
 
 ---
 
@@ -10,7 +10,7 @@
 
 | Patch | Details |
 |---|---|
-| **AMOLED dark mode** | Adds optional pure-black backgrounds when Dark mode is active. Enable in Patches Settings and reopen the app. |
+| **AMOLED dark mode** | Uses pure-black backgrounds when Dark mode is active. On by default; turn off in Patches Settings and reopen the app. |
 | **AppsFlyer advertising identifier opt-out** | Requests advertising identifier opt-out from AppsFlyer. |
 | **Complete themed app icon support** | Adds support for themed launcher icons. |
 | **Custom app icon** | Choose a launcher icon in Patches Settings. Keeps the original icon by default. |
@@ -35,7 +35,7 @@
 
 | Patch | Details |
 |---|---|
-| **AMOLED dark mode (Lit)** | Adds optional pure-black backgrounds when Dark mode is active. Enable in Patches Settings and reopen the app. |
+| **AMOLED dark mode (Lit)** | Uses pure-black backgrounds when Dark mode is active. On by default; turn off in Patches Settings and reopen the app. |
 | **AppsFlyer advertising identifier opt-out (Lit)** | Requests advertising identifier opt-out from AppsFlyer. |
 | **Complete themed app icon support (Lit)** | Adds support for themed launcher icons. |
 | **Custom app icon (Lit)** | Choose a launcher icon in Patches Settings. Keeps the original icon by default. |

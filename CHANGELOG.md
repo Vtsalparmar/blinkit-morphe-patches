@@ -1,3 +1,13 @@
+## [0.3.0-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.2.1-dev.1...v0.3.0-dev.1) (2027-01-02)
+
+### ✨ New Features
+
+* enable AMOLED dark mode by default ([ebe007a](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/ebe007ad589762a7d94e3367b939fd924be3b8e0))
+
+### 🐛 Bug Fixes
+
+* repair manual history capture and icon preselection, speed up runtime checks ([cd244eb](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/cd244eb20a7d3618c58299aa3e8951794b75c437))
+
 ## [0.2.1-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.2.0...v0.2.1-dev.1) (2026-12-29)
 
 ### 🐛 Bug Fixes

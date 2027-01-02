@@ -210,6 +210,13 @@ public final class InsightsNavigation {
         View indicator = parent.findViewById(id);
         return indicator != null && indicator.getParent() == parent ? indicator : null;
     }
+    /** Click a positively identified stock tab on a ready bar. */
+    static boolean selectStock(ViewGroup bar,int index){
+        if(!BAR.equals(bar.getClass().getName())||!bar.isAttachedToWindow()||index<0||index>=TITLES.length||bar.getChildCount()<=index)return false;
+        View v=bar.getChildAt(index);
+        try{return expected(v,index)&&v.isLaidOut()&&v.isShown()&&v.isEnabled()&&v.performClick();}
+        catch(ReflectiveOperationException|RuntimeException|LinkageError e){return false;}
+    }
     static boolean returnTo(Activity activity,int index){
         ViewGroup bar=host.get();
         if(bar==null||boundActivity.get()!=activity||!bar.isAttachedToWindow()||index<0||index>=4||bar.getChildCount()<4)return false;

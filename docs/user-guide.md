@@ -25,6 +25,7 @@ Both ARM64-v8a targets passed owner-reported device testing with the unified can
 
 ## Feature notes
 
+- To open Order Again (your orders) or Categories when Blinkit starts, choose Startup page in Patches Settings. Links and notifications still open their own page.
 - AMOLED dark mode (pure black backgrounds) is on by default in Dark or System Default (night) mode. To use the stock dark theme, turn it off in Patches Settings and reopen the app.
 - Disable app vibrations controls in-app feedback. Keyboard and notification vibrations follow system settings.
 

@@ -44,6 +44,15 @@ public final class RuntimePreferences {
             NativeHistorySync.preferenceChanged(value);
         }
     }
+    static int startupPage(){
+        SharedPreferences p=prefs;
+        if(!enabled("startup_page"))return 0;
+        try{return StartupPolicy.page(p.getInt("startup_page_index",0));}catch(ClassCastException e){return 0;}
+    }
+    static void setStartupPage(int page){
+        SharedPreferences p=prefs;
+        if(p!=null)p.edit().putInt("startup_page_index",StartupPolicy.page(page)).apply();
+    }
     public static boolean haptics(){return enabled("haptics");}
     public static boolean allowPostDeliveryReview(boolean eligible){return eligible&&!enabled("post_delivery_review");}
     public static boolean skipPostDeliveryReview(boolean finishing){return finishing||enabled("post_delivery_review");}

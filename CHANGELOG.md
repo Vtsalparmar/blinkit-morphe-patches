@@ -1,3 +1,9 @@
+## [0.5.0-dev.2](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.5.0-dev.1...v0.5.0-dev.2) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* show the glow on the newer cart pill in release builds ([bf0c411](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/bf0c411c6cf428aee8ed46dea42a7ecbacd1f0e4))
+
 ## [0.5.0-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.4.0...v0.5.0-dev.1) (2027-01-02)
 
 ### ✨ New Features

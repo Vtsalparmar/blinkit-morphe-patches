@@ -219,13 +219,14 @@ final class LocalCartStrip {
     private static final class GlowFrame extends FrameLayout {
         final Activity activity;final LinearLayout pill;final FrameLayout pictures;
         final TextView subtitle;
-        final int pad;
         final List<ImageView> images=new ArrayList<>();
         List<String> shown=Collections.emptyList();
         String lastLabel;
         GlowFrame(Activity a,Runnable click){
-            super(a);activity=a;pad=SettingsStyle.dp(a,18);
-            setWillNotDraw(false);setPadding(pad,pad,pad,pad);setClickable(false);
+            super(a);activity=a;
+            // Enough room for the bloom to fade out. Below the pill it ends at the bottom bar.
+            int room=SettingsStyle.dp(a,28);
+            setWillNotDraw(false);setPadding(room,room,room,SettingsStyle.dp(a,18));setClickable(false);
             pill=new LinearLayout(a);pill.setOrientation(LinearLayout.HORIZONTAL);pill.setGravity(Gravity.CENTER_VERTICAL);
             pill.setPadding(dp(7),0,dp(8),0);
             boolean night=SettingsStyle.dark(a);

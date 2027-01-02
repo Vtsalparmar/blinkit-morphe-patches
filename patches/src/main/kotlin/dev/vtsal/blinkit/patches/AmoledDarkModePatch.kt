@@ -162,7 +162,7 @@ private fun refineHeaderAndNav() {
 @Suppress("unused")
 val amoledDarkMode = patch(
     name = "AMOLED dark mode",
-    description = "Adds optional pure-black backgrounds when Dark mode is active. Enable in Patches Settings and reopen the app.",
+    description = "Uses pure-black backgrounds when Dark mode is active. On by default; turn off in Patches Settings and reopen the app.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit", packageName = "com.grofers.customerapp",

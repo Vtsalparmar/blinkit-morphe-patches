@@ -25,7 +25,7 @@ Both ARM64-v8a targets passed owner-reported device testing with the unified can
 
 ## Feature notes
 
-- For pure black backgrounds, enable AMOLED dark mode in Patches Settings and reopen the app in Dark or System Default (night) mode.
+- AMOLED dark mode (pure black backgrounds) is on by default in Dark or System Default (night) mode. To use the stock dark theme, turn it off in Patches Settings and reopen the app.
 - Disable app vibrations controls in-app feedback. Keyboard and notification vibrations follow system settings.
 
 - Fix maps restores address selection and live delivery tracking using OpenStreetMap data through OpenFreeMap. No personal API key is needed. Map detail depends on available regional data. Tile requests reveal the viewed map area to the tile service; Blinkit's original address and delivery APIs remain in use.

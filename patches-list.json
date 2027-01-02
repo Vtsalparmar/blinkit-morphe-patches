@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.3.1",
+  "version": "0.4.0-dev.1",
   "patches": [
     {
       "name": "AMOLED dark mode",
@@ -92,6 +92,64 @@
     {
       "name": "AppsFlyer advertising identifier opt-out (Lit)",
       "description": "Requests advertising identifier opt-out from AppsFlyer.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Choose startup page",
+      "description": "Adds a Patches Settings option to open Order Again or Categories when Blinkit starts. Home stays the default.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Choose startup page (Lit)",
+      "description": "Adds a Patches Settings option to open Order Again or Categories when Blinkit starts. Home stays the default.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -556,6 +614,64 @@
     {
       "name": "Hide District shortcut (Lit)",
       "description": "Hides the District shortcut in the bottom navigation.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp.lit",
+          "name": "Blinkit Lit",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Home banners and offers",
+      "description": "Hides banners, offer carousels and featured strips on Home. Search, categories and products stay.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.grofers.customerapp",
+          "name": "Blinkit",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#F8CB46",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "18.49.1",
+              "versionCodes": {
+                "ARM64_V8A": 280180491
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Home banners and offers (Lit)",
+      "description": "Hides banners, offer carousels and featured strips on Home. Search, categories and products stay.",
       "default": true,
       "category": null,
       "compatiblePackages": [

@@ -1,3 +1,9 @@
+## [0.3.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.3.0...v0.3.1) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* show the released patches version in settings ([a97a1fe](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/a97a1fe6571675a723ae5ac8ac2f2f6f045aa592))
+
 ## [0.3.1-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.3.0...v0.3.1-dev.1) (2027-01-02)
 
 ### 🐛 Bug Fixes

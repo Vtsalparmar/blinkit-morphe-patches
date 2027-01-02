@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.3.1** (`main`) · **32 patches** across **2 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.4.0-dev.1** (`dev`) · **36 patches** across **2 apps** · back to [README](README.md)
 
 ---
 
@@ -12,6 +12,7 @@
 |---|---|
 | **AMOLED dark mode** | Uses pure-black backgrounds when Dark mode is active. On by default; turn off in Patches Settings and reopen the app. |
 | **AppsFlyer advertising identifier opt-out** | Requests advertising identifier opt-out from AppsFlyer. |
+| **Choose startup page** | Adds a Patches Settings option to open Order Again or Categories when Blinkit starts. Home stays the default. |
 | **Complete themed app icon support** | Adds support for themed launcher icons. |
 | **Custom app icon** | Choose a launcher icon in Patches Settings. Keeps the original icon by default. |
 | **Default to system appearance** | Follows your device theme by default and keeps your manual theme choice. |
@@ -20,6 +21,7 @@
 | **Fix maps** | Displays OpenStreetMap-based maps, smooths delivery tracking, and removes tracking promotions while keeping native controls. |
 | **Force highest refresh rate** | Requests the highest supported refresh rate, up to 120 Hz. |
 | **Hide District shortcut** | Hides the District shortcut in the bottom navigation. |
+| **Hide Home banners and offers** | Hides banners, offer carousels and featured strips on Home. Search, categories and products stay. |
 | **Hide app-rating dialog** | Hides the app rating prompt. |
 | **Hide post-delivery review prompt** | Hides automatic in-app review prompts after delivery. Manual order ratings remain available. |
 | **In-app patch settings** | Adds Patches Settings to your profile to manage supported features. |
@@ -37,6 +39,7 @@
 |---|---|
 | **AMOLED dark mode (Lit)** | Uses pure-black backgrounds when Dark mode is active. On by default; turn off in Patches Settings and reopen the app. |
 | **AppsFlyer advertising identifier opt-out (Lit)** | Requests advertising identifier opt-out from AppsFlyer. |
+| **Choose startup page (Lit)** | Adds a Patches Settings option to open Order Again or Categories when Blinkit starts. Home stays the default. |
 | **Complete themed app icon support (Lit)** | Adds support for themed launcher icons. |
 | **Custom app icon (Lit)** | Choose a launcher icon in Patches Settings. Keeps the original icon by default. |
 | **Default to system appearance (Lit)** | Follows your device theme by default and keeps your manual theme choice. |
@@ -45,6 +48,7 @@
 | **Fix maps (Lit)** | Displays OpenStreetMap-based maps, smooths delivery tracking, and removes tracking promotions while keeping native controls. |
 | **Force highest refresh rate (Lit)** | Requests the highest supported refresh rate, up to 120 Hz. |
 | **Hide District shortcut (Lit)** | Hides the District shortcut in the bottom navigation. |
+| **Hide Home banners and offers (Lit)** | Hides banners, offer carousels and featured strips on Home. Search, categories and products stay. |
 | **Hide app-rating dialog (Lit)** | Hides the app rating prompt. |
 | **Hide post-delivery review prompt (Lit)** | Hides automatic in-app review prompts after delivery. Manual order ratings remain available. |
 | **In-app patch settings (Lit)** | Adds Patches Settings to your profile to manage supported features. |

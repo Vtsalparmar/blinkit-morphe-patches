@@ -82,8 +82,13 @@ public final class PatchSettingsActivity extends Activity {
             section("Shopping");
             toggle("Show live cart value","cart_value");
         }
-        if(installed("hide_district")||installed("spending_dashboard")){
+        if(installed("home_promotions")){
+            section("Home");
+            toggle("Hide banners and offers","home_promotions","Hide banners, offer carousels and featured strips on Home. Pull down on Home to refresh.");
+        }
+        if(installed("hide_district")||installed("spending_dashboard")||installed("startup_page")){
             section("Navigation");
+            if(installed("startup_page"))addRow("Startup page",StartupPolicy.LABELS[RuntimePreferences.startupPage()]+" · Opens when Blinkit starts",this::chooseStartupPage);
             if(installed("hide_district"))toggle("Hide District shortcut","hide_district","Hide District when Insights is off. Reopen Blinkit to apply.");
             if(installed("spending_dashboard")){
                 toggle("Insights · Spending dashboard","spending_dashboard","Show spending insights in the bottom navigation instead of District. Reopen Blinkit to apply.");
@@ -94,6 +99,13 @@ public final class PatchSettingsActivity extends Activity {
             SettingsStyle.ink(this),"https://github.com/Vtsalparmar/blinkit-morphe-patches");
         addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
             renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");
+    }
+    private void chooseStartupPage(){
+        new android.app.AlertDialog.Builder(this,renderedDark?android.R.style.Theme_DeviceDefault_Dialog_Alert:android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle("Startup page")
+            .setSingleChoiceItems(StartupPolicy.LABELS,RuntimePreferences.startupPage(),(dialog,which)->{
+                RuntimePreferences.setStartupPage(which);dialog.dismiss();render();
+            }).setNegativeButton("Cancel",null).show();
     }
     private void section(String title){
         TextView t=SettingsStyle.text(this,title,16,SettingsStyle.ink(this),true);

@@ -61,8 +61,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          version=$(sed -n 's/^version *= *//p' gradle.properties)
+          # Label this workspace only, so a test bundle is never mistaken for a release.
+          version=$(sed -n 's/^version *= *//p' gradle.properties)-test.${{ github.run_number }}
+          sed -i "s/^version *=.*/version = $version/" gradle.properties
           find extensions -name PatchSettingsActivity.java -exec sed -i "s/\(morphe blinkit\( lit\)\?\) 0[.]1[.]1\"/\1 $version\"/" {} +
+          ./gradlew generatePatchesList --no-daemon
+          for f in patches-list.json patches-bundle.json; do
+            jq --arg v "$version" '.version=$v' $f > $f.tmp && mv $f.tmp $f
+          done
           ./gradlew :patches:buildAndroid --no-daemon
           python3 tests/verify_release_bundle.py "$version"
 

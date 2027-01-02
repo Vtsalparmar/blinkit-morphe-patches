@@ -107,7 +107,7 @@ jobs:
         run: ./gradlew :patches:buildAndroid --no-daemon
       - name: Verify nine approved icon assets and picker registration in MPP
         run: python3 tests/verify_icon_assets.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: verification-bundle
           path: patches/build/libs/patches-0.1.11.mpp
@@ -133,7 +133,7 @@ jobs:
         run: |
           (cd release-staging && sha256sum patches-0.1.11.mpp) > release-staging/SHA256SUMS
       - name: Upload stable-target candidate MPP
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lit-18.49.1-0.1.11-tracking-candidate-mpp
           path: release-staging/
@@ -141,7 +141,7 @@ jobs:
           retention-days: 14
 
       - name: Upload candidate source metadata
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: 0.1.11-tracking-candidate-metadata
           path: release-metadata/

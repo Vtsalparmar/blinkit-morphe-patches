@@ -7,7 +7,7 @@
 1. Install [Morphe Manager](https://github.com/MorpheApp/morphe-manager/releases).
 2. In Sources, add `https://github.com/Vtsalparmar/blinkit-morphe-patches` or [use the one-tap link](https://morphe.software/add-source?github=Vtsalparmar/blinkit-morphe-patches).
 3. Select Blinkit or Blinkit Lit and supply the matching original ARM64-v8a APKM or APK.
-4. Select patches, patch and install. All 19 compatible patches for each app are selected by default.
+4. Select patches, patch and install. All 21 compatible patches for each app are selected by default.
 5. Open Profile → Patches Settings to manage supported controls.
 
 You can also import the MPP from [Releases](https://github.com/Vtsalparmar/blinkit-morphe-patches/releases) as a local patch source. MPP is not an APK.
@@ -27,6 +27,8 @@ Both ARM64-v8a targets passed owner-reported device testing with the unified can
 
 - To open Order Again (your orders) or Categories when Blinkit starts, choose Startup page in Patches Settings. Links and notifications still open their own page.
 - Home banners, offer carousels and featured strips are hidden by default. To show them, turn off Hide banners and offers in Patches Settings, then pull down on Home to refresh. Search, categories, Frequently bought and products always stay.
+- Products marked as ads and the banners between products are hidden in search and categories. A brand you search for by name stays. To show them, turn off Hide ads in search and categories.
+- Clean up cart hides product suggestions and picture banners in the cart. Items, bill, coupons, address and payment stay. Reopen the cart after changing it.
 - AMOLED dark mode (pure black backgrounds) is on by default in Dark or System Default (night) mode. To use the stock dark theme, turn it off in Patches Settings and reopen the app.
 - Disable app vibrations controls in-app feedback. Keyboard and notification vibrations follow system settings.
 

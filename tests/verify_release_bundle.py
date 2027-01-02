@@ -11,7 +11,7 @@ version = sys.argv[1]
 bundle = Path(f"patches/build/libs/patches-{version}.mpp")
 metadata = json.loads(Path("patches-list.json").read_text())
 assert metadata["version"] == version, "Patch-list version mismatch"
-assert len(metadata["patches"]) == 38 and all("Fixed Order Again tab" not in p["name"] for p in metadata["patches"])
+assert len(metadata["patches"]) == 42 and all("Fixed Order Again tab" not in p["name"] for p in metadata["patches"])
 assert json.loads(Path("patches-bundle.json").read_text())["version"] == version
 packages = {c["packageName"] for p in metadata["patches"] for c in p.get("compatiblePackages") or []}
 assert {"com.grofers.customerapp", "com.grofers.customerapp.lit"} <= packages

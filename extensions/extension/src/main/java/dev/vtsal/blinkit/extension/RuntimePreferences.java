@@ -63,6 +63,14 @@ public final class RuntimePreferences {
         // Any failure leaves the stock page as it was.
         try{HomePromotionPolicy.filterPage(vm,page);}catch(RuntimeException|LinkageError ignored){}
     }
+    public static void filterListing(Object vm,Object params,Object page){
+        if(page==null||!enabled("listing_ads"))return;
+        try{ListingAdPolicy.filterPage(vm,params,page);}catch(RuntimeException|LinkageError ignored){}
+    }
+    public static void filterCart(Object vm,Object page){
+        if(page==null||!enabled("cart_cleanup"))return;
+        try{CartCleanupPolicy.filterPage(vm,page);}catch(RuntimeException|LinkageError ignored){}
+    }
     /** Less background work and Blinkit's own faster drawing. What the screens show stays the same. */
     public static boolean smooth(){return smooth;}
     /** Null keeps the answer from Blinkit's server. */

@@ -79,9 +79,11 @@ public final class PatchSettingsActivity extends Activity {
         section("Feedback");
         toggle("Disable app vibrations","haptics");
         if(installed("post_delivery_review"))toggle("Hide post-delivery review prompt","post_delivery_review","Hide automatic in-app review prompts after delivery.");
-        if(installed("cart_value")){
+        if(installed("cart_value")||installed("cart_cleanup")||installed("listing_ads")){
             section("Shopping");
-            toggle("Show live cart value","cart_value");
+            if(installed("listing_ads"))toggle("Hide ads in search and categories","listing_ads","Hide products marked as ads and ad banners. A brand you search for by name stays.");
+            if(installed("cart_cleanup"))toggle("Clean up cart","cart_cleanup","Hide suggested products and promo banners in the cart. Bill, coupons, address and payment stay.");
+            if(installed("cart_value"))toggle("Show live cart value","cart_value");
         }
         if(installed("home_promotions")){
             section("Home");

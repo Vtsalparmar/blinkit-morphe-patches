@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-29T08:38:12",
-  "description": "## [0.2.1-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.2.0...v0.2.1-dev.1) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* restore delivery location sharing and remove empty review footer ([00770d0](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/00770d0d61072037facf64fda55fafc4e4681cd6))",
-  "download_url": "https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/download/v0.2.1-dev.1/patches-0.2.1-dev.1.mpp",
+  "created_at": "2027-01-02T07:24:30",
+  "description": "## [0.3.0-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.2.1-dev.1...v0.3.0-dev.1) (2027-01-02)\n\n### ✨ New Features\n\n* enable AMOLED dark mode by default ([ebe007a](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/ebe007ad589762a7d94e3367b939fd924be3b8e0))\n\n### 🐛 Bug Fixes\n\n* repair manual history capture and icon preselection, speed up runtime checks ([cd244eb](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/cd244eb20a7d3618c58299aa3e8951794b75c437))",
+  "download_url": "https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/download/v0.3.0-dev.1/patches-0.3.0-dev.1.mpp",
   "signature_download_url": "",
-  "version": "0.2.1-dev.1"
+  "version": "0.3.0-dev.1"
 }

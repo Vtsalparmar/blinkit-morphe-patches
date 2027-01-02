@@ -1,7 +1,7 @@
 {
-  "created_at": "2027-01-02T19:26:06",
-  "description": "## [0.5.0-dev.1](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.4.0...v0.5.0-dev.1) (2027-01-02)\n\n### ✨ New Features\n\n* add a monthly budget with warnings inside the app ([8e71333](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/8e71333cfa4d057ab22e46c8b679f5c484f35dd9))\n* add Smoother app to cut background work while scrolling ([5bb8e68](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/5bb8e6878c19809332f6f9b19a57057e5f2962a6))\n* block Firebase analytics, the advertising ID and product view tracking ([626c3b2](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/626c3b2855c388099251aa4778c61c20bf679c66))\n* hide ads in search and categories and clean up the cart ([bcc2f77](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/bcc2f77393b379f3dca569b79cd42aba2663f082))\n\n### 🔧 Improvements\n\n* draw the cart glow in the background and do less work per frame ([8fc6bfc](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/8fc6bfcfe0742d4859c42d14071b402053632cce))\n\n### 🐛 Bug Fixes\n\n* follow Blinkit's own dark mode setting in Blinkit Lit ([d4ac09c](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/d4ac09cf35e742ef0e611eb5626704b2c94ac6ca))\n* keep the cart glow from being cut off above the pill ([9cb030e](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/9cb030e1dbdd5110bbfa54954a8d00db595c3265))",
-  "download_url": "https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/download/v0.5.0-dev.1/patches-0.5.0-dev.1.mpp",
+  "created_at": "2027-01-02T20:08:52",
+  "description": "## [0.5.0-dev.2](https://github.com/Vtsalparmar/blinkit-morphe-patches/compare/v0.5.0-dev.1...v0.5.0-dev.2) (2027-01-02)\n\n### 🐛 Bug Fixes\n\n* show the glow on the newer cart pill in release builds ([bf0c411](https://github.com/Vtsalparmar/blinkit-morphe-patches/commit/bf0c411c6cf428aee8ed46dea42a7ecbacd1f0e4))",
+  "download_url": "https://github.com/Vtsalparmar/blinkit-morphe-patches/releases/download/v0.5.0-dev.2/patches-0.5.0-dev.2.mpp",
   "signature_download_url": "",
-  "version": "0.5.0-dev.1"
+  "version": "0.5.0-dev.2"
 }

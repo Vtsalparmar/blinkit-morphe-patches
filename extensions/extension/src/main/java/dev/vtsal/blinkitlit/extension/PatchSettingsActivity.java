@@ -82,6 +82,10 @@ public final class PatchSettingsActivity extends Activity {
             section("Shopping");
             toggle("Show live cart value","cart_value");
         }
+        if(installed("home_promotions")){
+            section("Home");
+            toggle("Hide banners and offers","home_promotions","Hide banners, offer carousels and featured strips on Home. Pull down on Home to refresh.");
+        }
         if(installed("hide_district")||installed("spending_dashboard")||installed("startup_page")){
             section("Navigation");
             if(installed("startup_page"))addRow("Startup page",StartupPolicy.LABELS[RuntimePreferences.startupPage()]+" · Opens when Blinkit starts",this::chooseStartupPage);

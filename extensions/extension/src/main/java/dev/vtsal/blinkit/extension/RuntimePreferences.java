@@ -53,6 +53,11 @@ public final class RuntimePreferences {
         SharedPreferences p=prefs;
         if(p!=null)p.edit().putInt("startup_page_index",StartupPolicy.page(page)).apply();
     }
+    public static void filterHome(Object vm,Object page){
+        if(page==null||!enabled("home_promotions"))return;
+        // Any failure leaves the stock page as it was.
+        try{HomePromotionPolicy.filterPage(vm,page);}catch(RuntimeException|LinkageError ignored){}
+    }
     public static boolean haptics(){return enabled("haptics");}
     public static boolean allowPostDeliveryReview(boolean eligible){return eligible&&!enabled("post_delivery_review");}
     public static boolean skipPostDeliveryReview(boolean finishing){return finishing||enabled("post_delivery_review");}

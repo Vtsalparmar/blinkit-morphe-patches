@@ -56,6 +56,7 @@ public final class NativeHistorySync{
     private NativeHistorySync(){}
     public static void install(Application a){
         RuntimePreferences.install(a);if(installed)return;installed=true;app=a;
+        BudgetAlerts.install(a);
         a.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
             @Override public void onActivityCreated(Activity a,Bundle b){}
             @Override public void onActivityStarted(Activity a){

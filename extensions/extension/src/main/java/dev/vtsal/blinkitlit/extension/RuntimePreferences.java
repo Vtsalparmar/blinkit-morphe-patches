@@ -58,6 +58,26 @@ public final class RuntimePreferences {
         SharedPreferences p=prefs;
         if(p!=null)p.edit().putInt("startup_page_index",StartupPolicy.page(page)).apply();
     }
+    /** Monthly limit in rupees, 0 when off. It counts the orders Insights has synced. */
+    static int budget(){
+        SharedPreferences p=prefs;
+        if(!showDashboard())return 0;
+        try{return Math.max(0,p.getInt("budget_limit",0));}catch(ClassCastException e){return 0;}
+    }
+    static void setBudget(int limit){
+        SharedPreferences p=prefs;
+        if(p==null)return;
+        if(limit>0)p.edit().putInt("budget_limit",limit).apply();else p.edit().remove("budget_limit").apply();
+        BudgetAlerts.limitChanged();
+    }
+    static String budgetSeen(){
+        SharedPreferences p=prefs;
+        try{return p==null?"":p.getString("budget_seen","");}catch(ClassCastException e){return "";}
+    }
+    static void budgetSeen(String mark){
+        SharedPreferences p=prefs;
+        if(p!=null)p.edit().putString("budget_seen",mark).apply();
+    }
     public static void filterHome(Object vm,Object page){
         if(page==null||!enabled("home_promotions"))return;
         // Any failure leaves the stock page as it was.

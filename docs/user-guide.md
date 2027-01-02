@@ -29,6 +29,7 @@ Both ARM64-v8a targets passed owner-reported device testing with the unified can
 - Home banners, offer carousels and featured strips are hidden by default. To show them, turn off Hide banners and offers in Patches Settings, then pull down on Home to refresh. Search, categories, Frequently bought and products always stay.
 - Products marked as ads and the banners between products are hidden in search and categories. A brand you search for by name stays. To show them, turn off Hide ads in search and categories.
 - Clean up cart hides product suggestions and picture banners in the cart. Items, bill, coupons, address and payment stay. Reopen the cart after changing it.
+- To get a warning before you overspend, set Monthly budget in Patches Settings or Insights. It compares your delivered orders of this month and the open cart with your limit, and shows a note inside the app at 80% and 100%. It needs Insights and never stops an order.
 - AMOLED dark mode (pure black backgrounds) is on by default in Dark or System Default (night) mode. To use the stock dark theme, turn it off in Patches Settings and reopen the app.
 - Disable app vibrations controls in-app feedback. Keyboard and notification vibrations follow system settings.
 

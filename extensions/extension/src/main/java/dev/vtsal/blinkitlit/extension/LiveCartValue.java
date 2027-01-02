@@ -308,6 +308,7 @@ public final class LiveCartValue {
         // Include the first item added to an empty cart; repeated refreshes of
         // the same snapshot do not restart the pulse.
         if(snapshot.amount!=null&&snapshot.quantity>0&&!old.equals(snapshot))CartPillGlow.valueChanged();
+        if(!old.equals(snapshot))BudgetAlerts.cartChanged(snapshot.quantity>0?snapshot.amount:null);
         CartPillGlow.refreshLegacy();
         LocalCartStrip.refresh();
         try{

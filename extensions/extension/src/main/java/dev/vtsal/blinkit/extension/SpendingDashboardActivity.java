@@ -160,6 +160,7 @@ final class SpendingDashboardActivity {
         line(hero,0xffc4a34f);
         LinearLayout sub=horizontal();sub.setPadding(0,dp(8),0,0);
         weight(sub,metric("Last month",display(previous,previousZero),heroMuted,heroInk));gap(sub,12);weight(sub,metric("This year",display(year,yearZero),heroMuted,heroInk));hero.addView(sub);add(main,hero,0);
+        View budget=budget();add(main,budget,8);
         LinearLayout stats=horizontal();
         weight(stats,stat("Orders this month",SpendingPresentation.count(month,monthZero),5,dark?0xff372c40:0xffefddf7,dark?0xffdbb7f2:0xff885ba0,dark?0xffead4fa:0xff583d6c));gap(stats,8);
         weight(stats,stat("Average order",SpendingPresentation.average(month,monthZero),6,dark?0xff234034:0xffd9efdf,dark?0xffabdcb8:0xff528560,dark?0xffd9f4df:0xff315c3e));add(main,stats,8);
@@ -182,10 +183,40 @@ final class SpendingDashboardActivity {
         syncNote=txt(syncText(),11,muted,false);
         syncNote.setGravity(Gravity.CENTER);click(syncNote,this::diagnostics);add(main,syncNote,8);
         if(firstReveal){
-            reveal(hero,0);reveal(stats,45);reveal(chart,90);reveal(life,135);reveal(calendarCard,180);
+            reveal(hero,0);reveal(budget,25);reveal(stats,45);reveal(chart,90);reveal(life,135);reveal(calendarCard,180);
         }
         hasRendered=true;
         if(restoreScroll>0)scroll.post(()->scroll.scrollTo(0,restoreScroll));
+    }
+    private View budget(){
+        int limit=RuntimePreferences.budget(),link=dark?GOLD:0xff76560f;
+        LinearLayout box=card(surface,12),heading=horizontal();
+        box.setBackground(new RippleDrawable(ColorStateList.valueOf(dark?0x20ffffff:0x12000000),SettingsStyle.rounded(activity,surface,18),null));
+        weight(heading,txt("Monthly budget",15,ink,true));heading.addView(txt(limit>0?"Change":"Set limit",12,link,true));box.addView(heading);
+        if(limit>0){
+            BigDecimal used=SpendingPresentation.visible(month,monthZero);
+            int percent=BudgetPolicy.percent(used,limit),level=BudgetPolicy.level(used,limit);
+            int tone=level==BudgetPolicy.FULL?dark?0xffff8f84:0xffc23b2e:level==BudgetPolicy.NEAR?dark?GOLD:0xffa06f06:dark?0xff8fd39b:0xff2e7d43;
+            LinearLayout numbers=horizontal();
+            weight(numbers,txt((used==null?"":SpendingLedger.money(used)+" of ")+BudgetPolicy.money(limit),19,ink,true));
+            if(used!=null)numbers.addView(txt(percent+"%",15,tone,true));
+            add(box,numbers,8);
+            LinearLayout track=new LinearLayout(activity);track.setBackground(SettingsStyle.rounded(activity,dark?0xff363639:0xffe6e8e2,4));
+            int filled=percent==0?0:Math.max(3,Math.min(100,percent));
+            View bar=new View(activity);bar.setBackground(SettingsStyle.rounded(activity,tone,4));
+            track.addView(bar,new LinearLayout.LayoutParams(0,-1,filled));track.addView(new View(activity),new LinearLayout.LayoutParams(0,-1,100-filled));
+            add(box,track,8);track.getLayoutParams().height=dp(8);
+        }
+        TextView note=txt(limit>0?BudgetPolicy.status(SpendingPresentation.visible(month,monthZero),limit,today):
+            "Get a warning in the app before you overspend",11,muted,false);
+        note.setPadding(0,dp(8),0,0);box.addView(note);
+        click(box,this::editBudget);return box;
+    }
+    private void editBudget(){
+        if(isFinishing()||isDestroyed())return;
+        if(auxDialog!=null)auxDialog.dismiss();
+        BigDecimal last=SpendingPresentation.visible(previous,previousZero);
+        auxDialog=BudgetDialog.show(activity,last==null?null:"Last month you spent "+SpendingLedger.money(last)+".",this::render);
     }
     private boolean zero(LocalDate from,LocalDate until){return SpendingPresentation.zeroSupported(dated,from,until,asOf,scanComplete,allDated);}
     private String display(SpendingLedger.Totals t,boolean zero){return SpendingPresentation.money(SpendingPresentation.visible(t,zero));}

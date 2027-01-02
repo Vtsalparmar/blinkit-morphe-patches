@@ -24,6 +24,7 @@ public final class PatchSettingsActivity extends Activity {
     private Bundle applied;
     private boolean renderedDark;
     private LinearLayout content,root,card;
+    private ScrollView scroll;
     @Override public void onCreate(Bundle b){
         renderedDark=SettingsStyle.dark(this);
         setTheme(renderedDark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
@@ -67,23 +68,29 @@ public final class PatchSettingsActivity extends Activity {
         heading.setIncludeFontPadding(false);
         toolbar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(56)));
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+        scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(16),dp(16),dp(24));
         scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();
         section("Appearance");
         if(installed("amoled"))toggle("AMOLED dark mode","amoled","Pure black backgrounds in Dark mode. Fully close and reopen Blinkit to apply.");
-        addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,()->render()));
+        addRow("Custom icon",ProfileIconPicker.currentLabel(this)+" · View icon gallery",()->ProfileIconPicker.choose(this,this::refresh));
         section("Performance");
         if(installed("smooth"))toggle("Smoother app","smooth","Less background work and faster drawing while you scroll. Reopen Blinkit to apply.");
         toggle("Force highest refresh rate","refresh");
         section("Feedback");
         toggle("Disable app vibrations","haptics");
         if(installed("post_delivery_review"))toggle("Hide post-delivery review prompt","post_delivery_review","Hide automatic in-app review prompts after delivery.");
-        if(installed("cart_value")||installed("cart_cleanup")||installed("listing_ads")){
+        if(installed("cart_value")||installed("cart_cleanup")||installed("listing_ads")||installed("spending_dashboard")){
             section("Shopping");
             if(installed("listing_ads"))toggle("Hide ads in search and categories","listing_ads","Hide products marked as ads and ad banners. A brand you search for by name stays.");
             if(installed("cart_cleanup"))toggle("Clean up cart","cart_cleanup","Hide suggested products and promo banners in the cart. Bill, coupons, address and payment stay.");
             if(installed("cart_value"))toggle("Show live cart value","cart_value");
+            if(installed("spending_dashboard")){
+                int limit=RuntimePreferences.budget();
+                boolean insights=RuntimePreferences.showDashboard();
+                addRow("Monthly budget",!insights?"Turn on Insights to set a limit":limit>0?BudgetPolicy.money(limit)+" a month · Warning at 80% and 100%":
+                    "Not set · Get a warning before you overspend",insights?()->BudgetDialog.show(this,null,this::refresh):null);
+            }
         }
         if(installed("home_promotions")){
             section("Home");
@@ -103,11 +110,17 @@ public final class PatchSettingsActivity extends Activity {
         addLinkRow("Join Telegram group","Request features and report bugs",SettingsGlyph.PLANE,
             renderedDark?0xff64c4f5:0xff147cae,"https://t.me/vtspatches");
     }
+    /** Show changed values without losing the scroll position. */
+    private void refresh(){
+        int y=scroll.getScrollY();
+        render();
+        ScrollView next=scroll;next.post(()->next.scrollTo(0,y));
+    }
     private void chooseStartupPage(){
         new android.app.AlertDialog.Builder(this,renderedDark?android.R.style.Theme_DeviceDefault_Dialog_Alert:android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
             .setTitle("Startup page")
             .setSingleChoiceItems(StartupPolicy.LABELS,RuntimePreferences.startupPage(),(dialog,which)->{
-                RuntimePreferences.setStartupPage(which);dialog.dismiss();render();
+                RuntimePreferences.setStartupPage(which);dialog.dismiss();refresh();
             }).setNegativeButton("Cancel",null).show();
     }
     private void section(String title){
@@ -166,6 +179,7 @@ public final class PatchSettingsActivity extends Activity {
             if("refresh".equals(key))RefreshPreference.setEnabled(this,checked);
             else RuntimePreferences.set(this,key,checked);
             if("amoled".equals(key)||"hide_district".equals(key)||"spending_dashboard".equals(key)||"smooth".equals(key))Toast.makeText(this,"Fully close and reopen Blinkit to apply",Toast.LENGTH_LONG).show();
+            if("spending_dashboard".equals(key))button.post(this::refresh); // the budget row depends on it
         });
         r.addView(s);if(applied)r.setOnClickListener(v->s.setChecked(!s.isChecked()));card.addView(r);
     }

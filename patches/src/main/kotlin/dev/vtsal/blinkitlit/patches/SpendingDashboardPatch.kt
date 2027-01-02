@@ -50,7 +50,7 @@ private object LegacyHistoryResponse : Fingerprint(definingClass = LEGACY_VM, na
 @Suppress("unused")
 val spendingDashboard = patch(
     name = "Show spending dashboard (Lit)",
-    description = "Adds an Insights tab to view spending, order trends and shopping habits.",
+    description = "Adds an Insights tab to view spending, order trends and shopping habits, with an optional monthly budget and in-app warnings.",
     default = true
 ) {
     compatibleWith(Compatibility(name = "Blinkit Lit", packageName = "com.grofers.customerapp.lit",

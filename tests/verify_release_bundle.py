@@ -1,11 +1,14 @@
 """Verify Android-ready MPP and generated metadata before semantic-release publishes."""
 import json
+import re
 import struct
 import hashlib
 import sys
 import zipfile
 import zlib
 from pathlib import Path
+
+from verify_amoled_apk_contract import read_dex
 
 version = sys.argv[1]
 bundle = Path(f"patches/build/libs/patches-{version}.mpp")
@@ -28,6 +31,12 @@ with zipfile.ZipFile(bundle) as z:
         assert struct.unpack_from("<I", data, 32)[0] == len(data), name
         assert hashlib.sha1(data[32:]).digest() == data[12:32], name
         assert zlib.adler32(data[12:]) == struct.unpack_from("<I", data, 8)[0], name
+    # Blinkit's own classes have shortened member names. A direct use such as kotlin/Unit;->INSTANCE
+    # works in this build and fails inside the app, so the extension must look those members up there.
+    fields, methods = read_dex(ext)[3:]
+    own = re.compile(r"L(dev/vtsal|app/template|android|java|javax|org/json|org/intellij|org/jetbrains)/|\[")
+    direct = sorted({f"{owner}->{name}" for owner, name, *_ in fields + methods if not own.match(owner)})
+    assert not direct, f"The extension uses app classes directly: {direct}"
     for asset in ("index.html", "map.js", "maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt"):
         name = f"blinkit/osm/{asset}"
         assert z.read(name) == (Path("patches/src/main/resources") / name).read_bytes(), name

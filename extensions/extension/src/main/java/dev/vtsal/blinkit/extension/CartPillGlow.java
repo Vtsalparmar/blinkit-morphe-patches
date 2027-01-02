@@ -229,8 +229,9 @@ public final class CartPillGlow {
         drawContent=scope.getMethod("a");scopeSize=scope.getMethod("h");density=scope.getMethod("getDensity");
         drawContext=scope.getMethod("s0");canvasGetter=drawContext.getReturnType().getMethod("s");
         nativeCanvas=Class.forName("androidx.compose.ui.graphics.c").getMethod("b",canvasGetter.getReturnType());
-        // Obfuscated original APK uses Unit.a, not Unit.INSTANCE.
-        unit=Class.forName("kotlin.Unit").getField("a").get(null);
+        // Obfuscated original APK uses Unit.a, not Unit.INSTANCE. With Class.forName here the release
+        // build adds a direct use of INSTANCE, which fails inside the app and leaves the pill without a glow.
+        unit=fn.getClassLoader().loadClass("kotlin.Unit").getField("a").get(null);
         frameState=Class.forName("androidx.compose.runtime.g").getMethod("v",Object.class).invoke(null,0L);
         stateGet=Class.forName("androidx.compose.runtime.q2").getMethod("getValue");
         stateSet=Class.forName("androidx.compose.runtime.c1").getMethod("setValue",Object.class);
